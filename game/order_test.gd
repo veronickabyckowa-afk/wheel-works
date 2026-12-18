@@ -25,6 +25,8 @@ func run():
 		s.show_job()
 		if w.size()==3:
 			s.advance()
+			if s.busy>0:
+				for tick in 245:s.update_shift(1.0/60)
 			print("Step ",s.step," at ",p.position)
 			if s.step!=w[2]:
 				quit(1)

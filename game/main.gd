@@ -12,7 +12,19 @@ func _ready() -> void:
 	if model == null:
 		push_error("Workshop geometry missing")
 		return
-	add_child(model.instantiate())
+	var hall=model.instantiate()
+	add_child(hall)
+	add_child(spindle)
+	spindle.position=Vector3(-6.99,1.6,-8)
+	for obj in hall.get_children():
+		if (str(obj.name).begins_with("Chuck") or str(obj.name).begins_with("Spindle")) and obj.position.distance_to(spindle.position)<.5:obj.reparent(spindle)
+	var staff=load("res://assets/team.glb").instantiate()
+	add_child(staff)
+	for person in staff.get_children():
+		var center=person.position+Vector3.UP*.88
+		collider(center,Vector3(.58,1.76,.49))
+		people.append(person)
+		angles.append(person.rotation.y)
 	var raw = JSON.parse_string(FileAccess.get_file_as_string("res://layout.json"))
 	if not raw is Dictionary:
 		push_error("Layout data missing")
@@ -72,14 +84,14 @@ func _ready() -> void:
 	var hud := CanvasLayer.new()
 	add_child(hud)
 	var title := Label.new()
-	title.text="WHEEL WORKS     /     Прототип планировки 0.4"
+	title.text="WHEEL WORKS     /     Смена  /  05"
 	title.position=Vector2(26,22)
 	title.add_theme_font_size_override("font_size",20)
 	title.add_theme_color_override("font_shadow_color",Color.BLACK)
 	title.add_theme_constant_override("shadow_outline_size",3)
 	hud.add_child(title)
 	var help := Label.new()
-	help.text="WASD — движение  ·  мышь — обзор  ·  E — осмотр  ·  Esc — курсор"
+	help.text="WASD — движение  ·  мышь — обзор  ·  H — каска  ·  E — осмотр  ·  Esc — курсор"
 	help.position=Vector2(26,52)
 	help.add_theme_font_size_override("font_size",16)
 	help.add_theme_color_override("font_shadow_color",Color.BLACK)
@@ -102,6 +114,24 @@ func _ready() -> void:
 	panel.content_margin_bottom=12
 	order.add_theme_stylebox_override("normal",panel)
 	hud.add_child(order)
+	status=Label.new()
+	status.position=Vector2(26,158)
+	status.add_theme_font_size_override("font_size",19)
+	status.add_theme_color_override("font_shadow_color",Color.BLACK)
+	status.add_theme_constant_override("shadow_outline_size",4)
+	hud.add_child(status)
+	end_screen=ColorRect.new()
+	end_screen.color=Color("191728f5")
+	hud.add_child(end_screen)
+	end_screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var message=Label.new()
+	message.text="СМЕНА ПРЕРВАНА\n\nНесчастный случай у токарного станка. Персонаж погиб.\nДождись полной остановки перед осмотром.\n\nR    /    Начать смену заново"
+	message.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	message.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	message.add_theme_font_size_override("font_size",27)
+	end_screen.add_child(message)
+	message.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	end_screen.hide()
 	Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
 
 func collider(p:Vector3,s:Vector3,angle:float=0.) -> void:
@@ -117,6 +147,9 @@ func collider(p:Vector3,s:Vector3,angle:float=0.) -> void:
 
 func _unhandled_input(event:InputEvent) -> void:
 	if not is_instance_valid(player): return
+	if end_screen.visible:
+		if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode==KEY_R: restart()
+		return
 	if event is InputEventMouseMotion and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED:
 		yaw-=event.relative.x*.0024
 		pitch=clamp(pitch-event.relative.y*.0024,-1.35,1.35)
@@ -125,13 +158,21 @@ func _unhandled_input(event:InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.physical_keycode==KEY_ESCAPE:
 			Input.mouse_mode=Input.MOUSE_MODE_VISIBLE if Input.mouse_mode==Input.MOUSE_MODE_CAPTURED else Input.MOUSE_MODE_CAPTURED
-		if event.physical_keycode==KEY_E: inspected=not inspected
+		if event.physical_keycode==KEY_H:
+			helmet=not helmet
+			if helmet: penalized=false
+		if event.physical_keycode==KEY_E:
+			if busy>0 and available():
+				end_screen.show()
+			else: inspected=not inspected
 		if event.physical_keycode==KEY_F: advance()
 	if event is InputEventMouseButton and event.pressed:
 		Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
 
 func _physics_process(delta:float) -> void:
 	if not is_instance_valid(player):return
+	if end_screen.visible:return
+	update_shift(delta)
 	var v:=Vector2.ZERO
 	if Input.is_physical_key_pressed(KEY_W):v.y-=1
 	if Input.is_physical_key_pressed(KEY_S):v.y+=1
@@ -177,10 +218,17 @@ func available() -> bool:
 	return hit.is_empty() or hit.collider.position.distance_to(dest)<1.9
 
 func advance():
+	if end_screen.visible or busy>0:return
 	if step==route.size():step=0
-	elif available():step+=1
+	elif available():
+		check_helmet()
+		if step==1:busy=4.0
+		else:step+=1
 
 func show_job():
+	if busy>0:
+		order.text="  ТОКАРНЫЙ  /  Вращение   %.1f с    ·    Дождись остановки. Осмотр во время вращения смертельно опасен.  " % busy
+		return
 	if step==route.size():
 		order.text="  01    /    Колесо отгружено     ·     F    Повторить заказ  "
 		return
@@ -189,3 +237,49 @@ func show_job():
 	var arrow=["↑","↗","→","↘","↓","↙","←","↖"][posmod(roundi(atan2(local.x,-local.z)*4/PI),8)]
 	var hint="F    "+jobs[step] if available() else "%s    %.1f м" % [arrow,local.length()]
 	order.text="  КОЛЕСО    /    %02d из 09      %s       ·       %s  " % [step+1,points[route[step]].title,hint]
+
+var helmet=true
+var penalized=false
+var fines=0
+var people=[]
+var angles=[]
+var busy=0.0
+var status:Label
+var end_screen:ColorRect
+var spindle=Node3D.new()
+
+func check_helmet():
+	if not helmet and not penalized:
+		fines+=100
+		penalized=true
+
+func update_shift(dt):
+	if player.position.y<2 and -player.position.z>5 and player.position.x<9:check_helmet()
+	status.text=("КАСКА НАДЕТА" if helmet else "БЕЗ КАСКИ    /    H   Надеть")+"     ·     Штрафы за смену   "+str(fines)+" ₽"
+	status.modulate=Color.WHITE if helmet else Color("ff969a")
+	for i in people.size():
+		var person=people[i]
+		var diff=player.position-person.position
+		var target=angles[i]+.09*sin(Time.get_ticks_msec()*.0016+i)
+		if diff.length()<3.4:target=angles[i]+clampf(wrapf(atan2(diff.x,diff.z)-angles[i],-PI,PI),-.65,.65)
+		person.rotation.y=lerp_angle(person.rotation.y,target,minf(1,dt*3))
+	if busy>0:
+		spindle.rotate_x(minf(dt,busy)*TAU*1.5)
+		busy=maxf(0,busy-dt)
+		if busy==0:step+=1
+
+func restart():
+	step=0
+	busy=0
+	spindle.rotation=Vector3.ZERO
+	fines=0
+	helmet=true
+	penalized=false
+	inspected=false
+	player.position=Vector3(0,.04,-1)
+	player.velocity=Vector3.ZERO
+	yaw=0
+	pitch=0
+	player.rotation=Vector3.ZERO
+	camera.rotation=Vector3.ZERO
+	end_screen.hide()
