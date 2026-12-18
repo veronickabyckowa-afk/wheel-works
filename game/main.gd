@@ -84,14 +84,14 @@ func _ready() -> void:
 	var hud := CanvasLayer.new()
 	add_child(hud)
 	var title := Label.new()
-	title.text="WHEEL WORKS     /     Смена  /  05"
+	title.text="WHEEL WORKS     /     Смена  /  05.1"
 	title.position=Vector2(26,22)
 	title.add_theme_font_size_override("font_size",20)
 	title.add_theme_color_override("font_shadow_color",Color.BLACK)
 	title.add_theme_constant_override("shadow_outline_size",3)
 	hud.add_child(title)
 	var help := Label.new()
-	help.text="WASD — движение  ·  мышь — обзор  ·  H — каска  ·  E — осмотр  ·  Esc — курсор"
+	help.text="WASD — движение  ·  мышь — обзор  ·  H — каска  ·  E — осмотр  ·  Esc — курсор  ·  F5 — сохранить  ·  F9 — загрузить"
 	help.position=Vector2(26,52)
 	help.add_theme_font_size_override("font_size",16)
 	help.add_theme_color_override("font_shadow_color",Color.BLACK)
@@ -120,6 +120,9 @@ func _ready() -> void:
 	status.add_theme_color_override("font_shadow_color",Color.BLACK)
 	status.add_theme_constant_override("shadow_outline_size",4)
 	hud.add_child(status)
+	notice.position=Vector2(26,202)
+	notice.add_theme_constant_override("outline_size",5)
+	hud.add_child(notice)
 	end_screen=ColorRect.new()
 	end_screen.color=Color("191728f5")
 	hud.add_child(end_screen)
@@ -156,6 +159,11 @@ func _unhandled_input(event:InputEvent) -> void:
 		player.rotation.y=yaw
 		camera.rotation.x=pitch
 	if event is InputEventKey and event.pressed and not event.echo:
+		if event.physical_keycode==KEY_F5 or event.physical_keycode==KEY_F9:
+			if event.physical_keycode==KEY_F5: notice.text="Смена сохранена" if save_shift() else "Не удалось записать смену"
+			else: notice.text="Смена загружена" if load_shift() else "Нет доступной записи этой смены"
+			until_ms=Time.get_ticks_msec()+2700
+			return
 		if event.physical_keycode==KEY_ESCAPE:
 			Input.mouse_mode=Input.MOUSE_MODE_VISIBLE if Input.mouse_mode==Input.MOUSE_MODE_CAPTURED else Input.MOUSE_MODE_CAPTURED
 		if event.physical_keycode==KEY_H:
@@ -172,6 +180,7 @@ func _unhandled_input(event:InputEvent) -> void:
 func _physics_process(delta:float) -> void:
 	if not is_instance_valid(player):return
 	if end_screen.visible:return
+	if Time.get_ticks_msec()>until_ms:notice.text=""
 	update_shift(delta)
 	var v:=Vector2.ZERO
 	if Input.is_physical_key_pressed(KEY_W):v.y-=1
@@ -283,3 +292,57 @@ func restart():
 	player.rotation=Vector3.ZERO
 	camera.rotation=Vector3.ZERO
 	end_screen.hide()
+
+var notice=Label.new()
+var until_ms=0
+var save_path="user://shift_v1.ww"
+
+func save_shift() -> bool:
+	if end_screen.visible or player.position.y < -.1:return false
+	var snapshot=[1,player.position,player.velocity,yaw,pitch,step,busy,helmet,penalized,fines,spindle.rotation]
+	var payload=var_to_bytes(snapshot)
+	var hash_ctx=HashingContext.new()
+	hash_ctx.start(HashingContext.HASH_SHA256)
+	hash_ctx.update(payload)
+	var out=FileAccess.open(save_path+".tmp",FileAccess.WRITE)
+	if not out:return false
+	out.store_buffer(hash_ctx.finish())
+	out.store_buffer(payload)
+	out.flush()
+	var ok=out.get_error()==OK
+	out.close()
+	if not ok:return false
+	return DirAccess.rename_absolute(ProjectSettings.globalize_path(save_path+".tmp"),ProjectSettings.globalize_path(save_path))==OK
+
+func load_shift() -> bool:
+	var file=FileAccess.open(save_path,FileAccess.READ)
+	if not file or file.get_length()<=32 or file.get_length()>8192:return false
+	var digest=file.get_buffer(32)
+	var payload=file.get_buffer(file.get_length()-32)
+	file.close()
+	var hash_ctx=HashingContext.new()
+	hash_ctx.start(HashingContext.HASH_SHA256)
+	hash_ctx.update(payload)
+	if digest!=hash_ctx.finish():return false
+	var d=bytes_to_var(payload)
+	if not d is Array or d.size()!=11:return false
+	var types=[TYPE_INT,TYPE_VECTOR3,TYPE_VECTOR3,TYPE_FLOAT,TYPE_FLOAT,TYPE_INT,TYPE_FLOAT,TYPE_BOOL,TYPE_BOOL,TYPE_INT,TYPE_VECTOR3]
+	for i in types.size():
+		if typeof(d[i])!=types[i]:return false
+	if d[0]!=1 or not d[1].is_finite() or not d[2].is_finite() or not d[10].is_finite():return false
+	if d[5]<0 or d[5]>route.size() or d[6]<0 or d[6]>4 or (d[6]>0 and d[5]!=1) or d[9]<0:return false
+	player.position=d[1]
+	player.velocity=d[2]
+	yaw=d[3]
+	pitch=d[4]
+	player.rotation.y=yaw
+	camera.rotation.x=pitch
+	step=d[5]
+	busy=d[6]
+	helmet=d[7]
+	penalized=d[8]
+	fines=d[9]
+	spindle.rotation=d[10]
+	inspected=false
+	end_screen.hide()
+	return true
