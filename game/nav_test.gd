@@ -30,4 +30,24 @@ func run():
 		if p.is_on_floor(): p.velocity.y=0
 		p.move_and_slide()
 	print("WAREHOUSE RESULT: ",p.position)
+	p.position=Vector3(1.42,.04,-1)
+	p.velocity=Vector3.ZERO
+	for i in range(624):
+		await physics_frame
+		p.velocity.x=0
+		p.velocity.z=-2.5
+		p.velocity.y-=9.8/60.
+		if p.is_on_floor(): p.velocity.y=0
+		p.move_and_slide()
+	print("AISLE RESULT: ",p.position)
+	p.position=Vector3(1.42,.04,-15)
+	p.velocity=Vector3.ZERO
+	for i in range(471):
+		await physics_frame
+		p.velocity.x=2.5
+		p.velocity.z=0
+		p.velocity.y-=9.8/60.
+		if p.is_on_floor(): p.velocity.y=0
+		p.move_and_slide()
+	print("TRANSFER RESULT: ",p.position)
 	quit()

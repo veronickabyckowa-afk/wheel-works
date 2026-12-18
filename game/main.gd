@@ -72,7 +72,7 @@ func _ready() -> void:
 	var hud := CanvasLayer.new()
 	add_child(hud)
 	var title := Label.new()
-	title.text="WHEEL WORKS     /     Прототип планировки 0.3"
+	title.text="WHEEL WORKS     /     Прототип планировки 0.4"
 	title.position=Vector2(26,22)
 	title.add_theme_font_size_override("font_size",20)
 	title.add_theme_color_override("font_shadow_color",Color.BLACK)
@@ -91,6 +91,17 @@ func _ready() -> void:
 	zone_label.add_theme_color_override("font_shadow_color",Color.BLACK)
 	zone_label.add_theme_constant_override("shadow_outline_size",4)
 	hud.add_child(zone_label)
+	order=Label.new()
+	order.position=Vector2(26,787)
+	order.add_theme_font_size_override("font_size",22)
+	var panel=StyleBoxFlat.new()
+	panel.bg_color=Color("202638")
+	panel.border_color=Color("b83e58")
+	panel.border_width_left=7
+	panel.content_margin_top=12
+	panel.content_margin_bottom=12
+	order.add_theme_stylebox_override("normal",panel)
+	hud.add_child(order)
 	Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
 
 func collider(p:Vector3,s:Vector3,angle:float=0.) -> void:
@@ -115,6 +126,7 @@ func _unhandled_input(event:InputEvent) -> void:
 		if event.physical_keycode==KEY_ESCAPE:
 			Input.mouse_mode=Input.MOUSE_MODE_VISIBLE if Input.mouse_mode==Input.MOUSE_MODE_CAPTURED else Input.MOUSE_MODE_CAPTURED
 		if event.physical_keycode==KEY_E: inspected=not inspected
+		if event.physical_keycode==KEY_F: advance()
 	if event is InputEventMouseButton and event.pressed:
 		Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
 
@@ -132,6 +144,7 @@ func _physics_process(delta:float) -> void:
 	player.velocity.y-=9.8*delta
 	if player.is_on_floor():player.velocity.y=0
 	player.move_and_slide()
+	show_job()
 	if player.position.y < -3 or player.position.z>2:
 		player.position=Vector3(0,.1,-1.0)
 		player.velocity=Vector3.ZERO
@@ -148,3 +161,31 @@ func _physics_process(delta:float) -> void:
 		inspected=false
 	else:
 		zone_label.text=str(nearest["title"])+( "\n"+str(nearest["desc"]) if inspected else "   [E]")
+
+const route = [13,1,10,8,7,27,16,14,0]
+const jobs = ["Отрезать заготовку","Выточить ступицу","Подготовить поверхность","Залить колесо","Выдержать форму","Подать воздух","Запрессовать подшипники","Собрать колесо","Передать на отгрузку"]
+var step := 0
+var order: Label
+
+func available() -> bool:
+	if step>=route.size():return false
+	var a=points[route[step]].p
+	var dest=Vector3(a[0],a[1]+1.0,a[2])
+	if player.position.distance_to(dest)>2.48:return false
+	var ray=PhysicsRayQueryParameters3D.create(camera.global_position,dest,1,[player.get_rid()])
+	var hit=get_world_3d().direct_space_state.intersect_ray(ray)
+	return hit.is_empty() or hit.collider.position.distance_to(dest)<1.9
+
+func advance():
+	if step==route.size():step=0
+	elif available():step+=1
+
+func show_job():
+	if step==route.size():
+		order.text="  01    /    Колесо отгружено     ·     F    Повторить заказ  "
+		return
+	var a=points[route[step]].p
+	var local=player.to_local(Vector3(a[0],0,a[2]))
+	var arrow=["↑","↗","→","↘","↓","↙","←","↖"][posmod(roundi(atan2(local.x,-local.z)*4/PI),8)]
+	var hint="F    "+jobs[step] if available() else "%s    %.1f м" % [arrow,local.length()]
+	order.text="  КОЛЕСО    /    %02d из 09      %s       ·       %s  " % [step+1,points[route[step]].title,hint]

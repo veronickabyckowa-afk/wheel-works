@@ -1,0 +1,34 @@
+extends SceneTree
+func _initialize():
+	call_deferred("run")
+func run():
+	var s=load("res://Main.tscn").instantiate()
+	root.add_child(s)
+	await physics_frame
+	await physics_frame
+	s.set_physics_process(false)
+	var p:CharacterBody3D=s.player
+	s.advance()
+	assert(s.step==0)
+	for w in [[0,10.3,1],[0,6.6],[-6.2,6.6,2],[0,6.6],[0,13.95],[5.55,13.95,3],[1.42,13.95],[1.42,4.45],[4.75,4.45,4],[6.65,4.45],[6.65,3.4,5],[6.65,4.45],[1.42,4.45],[1.42,33.15],[2.35,33.15,6],[4.2,33.15,7],[2.7,33.15],[2.7,28],[5.1,28,8],[1.42,28],[1.42,3.1],[-5.5,3.1,9]]:
+		for i in range(900):
+			await physics_frame
+			var d=Vector3(w[0]-p.position.x,0,-w[1]-p.position.z)
+			if d.length()<.05:break
+			p.velocity=d.normalized()*2.5
+			p.velocity.y=-.3
+			p.move_and_slide()
+			if i==899:
+				print("BLOCK ",w,p.position)
+				quit(1)
+				return
+		s.show_job()
+		if w.size()==3:
+			s.advance()
+			print("Step ",s.step," at ",p.position)
+			if s.step!=w[2]:
+				quit(1)
+				return
+	s.show_job()
+	print(s.order.text)
+	quit()
