@@ -31,8 +31,8 @@ red=mat('Safety switch red',(.48,.025,.038),.33,0)
 blue=mat('Air hose / muted blue',(.065,.17,.27),.53,0)
 mark=mat('Floor markings / chalk white',(.66,.67,.67),.75,0,.15,32)
 mat_dark=mat('Tool cabinet / graphite',(.075,.085,.10),.58,.22,.08,32)
-light=mat('Linear light diffuser',(.84,.87,.91),.22,0); p=light.node_tree.nodes.get('Principled BSDF'); p.inputs['Emission Color'].default_value=(.85,.92,1,1);p.inputs['Emission Strength'].default_value=3
-sky=mat('Window daylight backing',(.44,.55,.66),.65);p=sky.node_tree.nodes.get('Principled BSDF');p.inputs['Emission Color'].default_value=(.52,.68,.85,1);p.inputs['Emission Strength'].default_value=.85
+light=mat('Linear light diffuser',(.84,.87,.91),.22,0); p=light.node_tree.nodes.get('Principled BSDF'); p.inputs['Emission Color'].default_value=(.85,.92,1,1);p.inputs['Emission Strength'].default_value=1.6
+sky=mat('Window daylight backing',(.44,.55,.66),.65);p=sky.node_tree.nodes.get('Principled BSDF');p.inputs['Emission Color'].default_value=(.52,.68,.85,1);p.inputs['Emission Strength'].default_value=.20
 # mesh routines
 
 def box(n,loc,dim,m,bev=.025):
@@ -171,7 +171,8 @@ def lathe(x,y):
  rod('Task lamp arm',(x-1.5,y+.35,1.93),(x-1.3,y+.43,2.35),.026,beam);rod('Task lamp arm',(x-1.3,y+.43,2.35),(x-.8,y+.07,2.32),.025,beam)
  B('Task light',(-.8,.07,2.30),(.33,.21,.10),mat_dark)
  area('Lathe task light',(x-.8,y+.03,2.23),(x-.1,y,1.45),34,.26,(1,.98,.93),.16)
-lathe(-4.25,.4)
+lathe(-4.15,-.25)
+lathe(-4.15,2.25)
 # assembly workbench
 
 def wheel(n,p,r,w,axis='z',color=tire):
@@ -212,7 +213,8 @@ def workbench(x,y):
   ring('Spanner ring',(x-.59+i*.13,y+.40,1.053),.043,.010,bright)
  B('Parts tray',(.55,-.26,1.06),(.40,.27,.045),mat_dark)
  for i in range(6):cyl('Socket head screw',(x+.42+(i%3)*.10,y-.32+(i//3)*.10,1.10),.028,.04,metal,vertices=6)
-workbench(-.03,1.85)
+workbench(0,6.25)
+workbench(0,8.35)
 # shelving banks, stock of molds, packaging and wheel hubs
 
 def shelf(x,y,w=2.4,d=.68,h=2.85,kind='stock'):
@@ -236,9 +238,9 @@ def shelf(x,y,w=2.4,d=.68,h=2.85,kind='stock'):
     box('Carton closure tape',(xx,y,z+.034+hh),(.055,dd,.008),white,.002)
     box('Storage label',(xx,y-dd/2-.006,z+.03+hh*.55),(.13,.006,.07),white,.002)
     text('Bin label',f'{i+1:02d}-{j+1:02d}',(xx,y-dd/2-.013,z+.03+hh*.55),.035,m=beam)
-shelf(-4.65,5.0,2.65,.8,2.85,'stock');shelf(-4.65,6.25,2.65,.8,2.85,'stock');shelf(5.35,5.4,2.1,.75,2.85,'mold');shelf(.0,7.9,2.8,.8,2.85,'stock')
+shelf(-4.75,7.0,2.65,.8,2.85,'stock');shelf(-4.75,8.6,2.65,.8,2.85,'stock');shelf(5.15,-3.65,2.1,.75,2.85,'mold');shelf(4.7,7.0,2.6,.8,2.85,'stock')
 # drill press, casting station and compressor
-x,y=-4.9,3.18
+x,y=-5.0,4.65
 box('Drill base',(x,y,.09),(.67,.65,.18),mat_dark);cyl('Drill column',(x,y+.12,1.05),.07,1.82,metal)
 box('Adjustable drill table',(x,y-.13,.99),(.58,.58,.10),metal)
 for xx in [-.17,0,.17]:box('Drill table T slots',(x+xx,y-.13,1.045),(.032,.49,.012),mat_dark,.003)
@@ -247,7 +249,7 @@ for a in [0,2*pi/3,4*pi/3]:
  rod('Quill lever',(x+.27,y,1.98),(x+.44,y+.22*cos(a),1.98+.22*sin(a)),.017,bright)
 box('Drill controls',(x-.09,y-.413,1.98),(.25,.04,.16),lightpaint);cyl('Drill stop',(x-.09,y-.45,1.98),.035,.045,red,'y')
 # Casting oven and mixer (concept geometry)
-x,y=4.45,1.65
+x,y=5.0,-6.25
 box('Oven bottom plinth',(x,y,.14),(1.35,.93,.28),mat_dark)
 box('Oven metal enclosure',(x,y,1.14),(1.35,.95,1.84),lightpaint,.038)
 box('Oven door',(x-.14,y-.49,1.28),(.93,.09,1.34),paint,.025)
@@ -262,7 +264,7 @@ box('Temperature display',(x+.49,y-.542,1.63),(.15,.012,.085),black,.005);text('
 for z in [1.42,1.29,1.16]:cyl('Oven controls',(x+.49,y-.558,z),.033,.035,red if z==1.16 else bright,'y')
 text('Oven id','THERMAL',(x-.14,y-.547,1.99),.085)
 # casting mixer
-x,y=4.5,3.43
+x,y=-2.9,-5.7
 box('Mixer base',(x,y,.12),(1.2,.92,.24),mat_dark)
 for dx in [-.48,.48]:box('Mixer upright',(x+dx,y+.25,1.05),(.12,.13,1.9),paint)
 box('Motor support',(x,y+.25,2.02),(1.08,.22,.16),paint)
@@ -275,7 +277,7 @@ cyl('Vessel inside',(x,y,1.319),.32,.014,mat_dark)
 for a in [0,pi]:rod('Tank grip',(x+.40*cos(a),y-.15,1.17),(x+.40*cos(a),y+.15,1.17),.025,metal)
 box('Mixer controller',(x+.48,y-.29,1.63),(.25,.20,.31),lightpaint);cyl('Mixer emergency switch',(x+.48,y-.41,1.63),.038,.052,red,'y')
 # compressor station near rear wall
-x,y=-4.4,8.45
+x,y=5.0,8.65
 cyl('Air receiver',(x,y,.50),.40,1.42,paint,'x',56)
 for dx in [-.52,.52]:box('Compressor feet',(x+dx,y,.14),(.19,.63,.24),mat_dark)
 box('Compressor mounted frame',(x,y,.92),(1.08,.64,.14),beam)
@@ -283,45 +285,86 @@ cyl('Air compressor motor',(x-.27,y,1.16),.24,.38,mat_dark,'x')
 for i in range(7):box('Cooling fin',(x+.23,y,1.05+i*.055),(.45,.44,.025),metal,.004)
 ring('Air hose coil',(x+.77,y,.63),.24,.025,blue,'x')
 # small tool trolley
-x,y=-2.6,-1.85
+x,y=-2.5,4.15
 box('Tool trolley body',(x,y,.55),(.72,.49,.91),mat_dark,.04)
 for z in [.31,.45,.59,.73,.87]:
  box('Tool drawer front',(x,y-.255,z),(.66,.04,.113),lightpaint,.01);box('Drawer handle',(x,y-.285,z),(.35,.03,.023),bright,.005)
 box('Tool trolley top',(x,y,1.02),(.78,.55,.06),black)
 for xx in [-.25,.25]:
  for yy in [-.18,.18]:cyl('Trolley caster',(x+xx,y+yy,.075),.07,.055,black,'x')
-# background welding screen and booth
-x,y=-2.8,7.1
-box('Welding workstation',(x,y,.93),(2.05,.84,.10),metal)
-for dx in [-.9,.9]:
- for dy in [-.34,.34]:box('Welding table leg',(x+dx,y+dy,.45),(.07,.07,.9),beam)
-for dx in [-1.1,1.1]:box('Weld booth side frame',(x+dx,y,1.31),(.06,.9,2.55),beam);box('Weld booth screen',(x+dx,y+.03,1.53),(.045,.82,1.75),mat_dark)
-box('Weld booth rear',(x,y+.46,1.53),(2.24,.07,1.75),mat_dark)
+# Two welding posts on the right
+def weld_booth(x,y):
+ box('Welding workstation',(x,y,.93),(2.05,.84,.10),metal)
+ for dx in [-.9,.9]:
+  for dy in [-.34,.34]:box('Welding table leg',(x+dx,y+dy,.45),(.07,.07,.9),beam)
+ for dx in [-1.1,1.1]:box('Weld booth side frame',(x+dx,y,1.31),(.06,.9,2.55),beam);box('Weld booth screen',(x+dx,y+.03,1.53),(.045,.82,1.75),mat_dark)
+ box('Weld booth rear',(x,y+.46,1.53),(2.24,.07,1.75),mat_dark)
+
+weld_booth(4.45,.1)
+weld_booth(4.45,3.35)
 # pallet and labeled workshop zone boards (functional)
-for x,y in [(3.5,8.2),(-2.2,8.75)]:
+for x,y in [(3.3,8.6),(-2.0,8.9)]:
  for i in range(5):box('Pallet deck',(x-.48+i*.24,y,.12),(.20,.97,.055),wood,.01)
  for dy in [-.34,0,.34]: box('Pallet bearer',(x,y+dy,.055),(1.2,.12,.09),wood)
-for x,y,body in [(-4.6,4.53,'02  /  STOCK'),(0,7.48,'01  /  COMPONENTS'),(5.35,4.97,'03  /  MOULDS')]:
+for x,y,body in [(-4.75,6.53,'STOCK'),(4.7,6.54,'COMPONENTS'),(5.15,-4.08,'MOULDS')]:
  box('Zone location plate',(x,y,2.83),(1.10,.025,.16),mat_dark,.013);text('Zone label',body,(x,y-.02,2.83),.075)
+# Fully separated casting room at the front. Main circulation/portal remains in the center.
+for xx in [-4.16,4.16]:
+ box('Casting partition / full height',(xx,-2.35,2.71),(5.68,.22,5.42),wall,.012)
+ box('Casting partition lower skirting',(xx,-2.22,.13),(5.68,.06,.24),mat_dark,.008)
+ box('Casting partition lower skirting',(xx,-2.48,.13),(5.68,.06,.24),mat_dark,.008)
+box('Casting entrance lintel',(0,-2.35,4.17),(2.64,.25,2.5),wall,.012)
+for xx in [-1.34,1.34]:box('Casting entrance jamb',(xx,-2.35,1.45),(.12,.28,2.9),beam,.01)
+box('Casting entrance identification',(0,-2.5,3.14),(2.14,.045,.30),mat_dark,.012)
+text('Casting room sign','CASTING  /  POURING',(0,-2.531,3.14),.12,m=white)
+# Front facade with access opening; internal partition has an open sliding-door portal.
+for xx in [-4.22,4.22]:box('Front wall',(xx,-7.95,2.71),(5.55,.22,5.42),wall,.01)
+box('Front lintel',(0,-7.95,4.18),(2.9,.22,2.48),wall,.012)
+for xx in [-1.44,1.44]:box('Front door jamb',(xx,-7.95,1.46),(.12,.26,2.92),beam,.01)
+# Large dosing/mixing station, concept placeholder based on a general two-tank configuration.
+X,Y=-5.3,-5.7
+box('Large station skid',(X,Y,.13),(1.86,1.15,.26),mat_dark,.025)
+for dx in [-.47,.47]:
+ cyl('Dosing reservoir',(X+dx,Y+.12,1.13),.365,1.55,bright,vertices=48)
+ cyl('Dosing reservoir lid',(X+dx,Y+.12,1.93),.39,.08,metal,vertices=48)
+ cyl('Metering pump motor',(X+dx,Y-.34,.52),.17,.29,mat_dark,'x')
+ cyl('Tank level port',(X+dx,Y-.22,1.57),.048,.06,blue,'y')
+ rod('Transfer piping',(X+dx,Y+.12,1.97),(X+dx,Y+.12,2.2),.027,bright)
+ rod('Transfer piping',(X+dx,Y+.12,2.2),(X,Y-.23,2.2),.027,bright)
+box('Dosing support frame',(X,Y+.47,1.76),(1.8,.10,2.65),beam,.018)
+box('Dosing cross member',(X,Y,2.3),(1.8,.12,.12),beam,.014)
+box('Dosing cabinet',(X+.93,Y-.1,1.08),(.44,.55,1.45),lightpaint,.035)
+box('Dosing controller panel',(X+.93,Y-.397,1.5),(.34,.035,.43),mat_dark,.015)
+box('Dosing screen',(X+.93,Y-.425,1.62),(.25,.02,.15),black,.007)
+for z in [1.32,1.42]:cyl('Dosing button',(X+.93,Y-.447,z),.036,.05,red if z==1.32 else bright,'y')
+rod('Dispense head',(X,Y-.23,2.2),(X,Y-.23,1.49),.04,bright)
+box('Mould loading table',(X,Y-.76,.81),(1.32,.62,.09),metal,.02)
+for xx in [-.57,.57]:
+ for yy in [-1.02,-.52]:box('Loading table leg',(X+xx,Y+yy,.4),(.065,.065,.80),beam,.008)
+# casting mould station with worktop and cup (no invented technical workflow).
+box('Manual station bench',(1.8,-5.45,.95),(1.5,.75,.07),wood,.025)
+for dx in [-.66,.66]:
+ for dy in [-.28,.28]:box('Manual station leg',(1.8+dx,-5.45+dy,.46),(.07,.07,.92),beam,.008)
+for dx in [-.36,.15]:tube('Prepared mould',(1.8+dx,-5.4,1.10),.23,.15,.23,metal)
 # camera and render
 scene=bpy.context.scene
 world=bpy.data.worlds.new('Overcast high windows');world.use_nodes=True;world.node_tree.nodes['Background'].inputs[0].default_value=(.65,.76,.9,1);world.node_tree.nodes['Background'].inputs[1].default_value=.32;scene.world=world
+for L in bpy.data.lights:
+ if L.type=='AREA': L.energy*=.62
 # open-sided foreground wall intentionally excluded, virtual workshop camera
 
 def cam(n,p,t,lens):
  d=bpy.data.cameras.new(n);o=bpy.data.objects.new(n,d);bpy.context.collection.objects.link(o);o.location=p;o.rotation_euler=(Vector(t)-o.location).to_track_quat('-Z','Y').to_euler();d.lens=lens;d.clip_end=90;return o
-main=cam('01 Eye-level / machining and casting',(3.7,-5.65,1.67),(-.58,3.3,1.43),28)
-close=cam('02 Eye-level / lathe and assembly',(-.75,-2.5,1.60),(-3.9,.83,1.18),37)
+main=cam('01 Main hall from entrance',(0,-1.65,1.72),(0,6.4,1.45),24)
+close=cam('02 Casting room',(2.3,-7.4,1.68),(-3.9,-5.2,1.46),28)
 scene.camera=main
 scene.render.engine='CYCLES';scene.cycles.samples=36;scene.cycles.use_denoising=False;scene.cycles.max_bounces=5
 scene.render.resolution_x=1440;scene.render.resolution_y=900;scene.render.resolution_percentage=100
-scene.view_settings.view_transform='AgX';scene.view_settings.look='AgX - Medium High Contrast';scene.view_settings.exposure=.65
+scene.view_settings.view_transform='AgX';scene.view_settings.look='AgX - Medium High Contrast';scene.view_settings.exposure=-.25
 scene.render.image_settings.file_format='PNG';scene.render.filepath=os.path.join(ROOT,'renders','workshop_view.png')
 # save scene and render target
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(ROOT,'Workshop_3D.blend'))
-bpy.ops.render.render(write_still=True)
-# second view at reduced samples
-scene.camera=close;scene.cycles.samples=24;scene.render.filepath=os.path.join(ROOT,'renders','workshop_detail.png');bpy.ops.render.render(write_still=True)
+# Rendering separated to keep reusable source and preview independent.
 # export existing 3D geometry with PBR base values to glTF. Lights/cameras are recreated in game.
 for o in bpy.context.selected_objects:o.select_set(False)
 for o in bpy.context.scene.objects:

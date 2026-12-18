@@ -2,18 +2,22 @@ extends Node3D
 
 var player: CharacterBody3D
 var camera: Camera3D
-var yaw := 0.45
+var yaw := 0.0
 var pitch := 0.0
 var zone_label: Label
 var velocity_y := 0.0
 var points: Array = [
-	[Vector3(-4.25, 0, -0.4), "Токарный участок · 16К20", "Станина, шпиндель, патрон и суппорт."],
-	[Vector3(-0.03, 0, -1.85), "Сборочный участок", "Колёса, втулки, крепёж и кронштейны."],
-	[Vector3(4.5, 0, -2.5), "Заливочный участок", "Печь, смеситель и формы. Концептуальные модели."],
-	[Vector3(-4.65, 0, -5.0), "Склад", "Стеллажи, коробки и комплектующие."],
-	[Vector3(-4.9, 0, -3.18), "Сверлильный участок", "Вертикальный сверлильный станок."],
-	[Vector3(-2.8, 0, -7.1), "Сварочный участок", "Рабочий стол и защитные экраны."],
-	[Vector3(-4.4, 0, -8.45), "Компрессорная зона", "Ресивер, компрессор и распределение воздуха."]
+	[Vector3(-4.15,0,.25), "Токарная группа · 16К20", "Два токарных станка. Расположение согласуется с новой схемой."],
+	[Vector3(-4.15,0,-2.25), "Токарная группа", "Второй рабочий пост."],
+	[Vector3(0,0,-6.25), "Слесарный участок", "Верстаки, колёса, втулки, крепёж и кронштейны."],
+	[Vector3(-2.9,0,5.7), "Ручная заливочная станция", "Концептуальная модель смесителя."],
+	[Vector3(-5.3,0,5.7), "Большая заливочная станция", "Концептуальная модель станции. Требуются фотографии и параметры оборудования."],
+	[Vector3(5,0,6.25), "Термическая зона", "Печь и формы."],
+	[Vector3(-4.75,0,-7.), "Склад", "Стеллажи, коробки и комплектующие."],
+	[Vector3(-5,0,-4.65), "Сверлильный участок", "Вертикальный сверлильный станок."],
+	[Vector3(4.45,0,-.1), "Сварочная группа", "Первый сварочный пост."],
+	[Vector3(4.45,0,-3.35), "Сварочная группа", "Второй сварочный пост."],
+	[Vector3(5,0,-8.65), "Компрессорная зона", "Ресивер, компрессор и распределение воздуха."]
 ]
 var inspected := false
 
@@ -49,24 +53,34 @@ func _ready() -> void:
 			lamp.light_color = Color("f2f4f7")
 			lamp.shadow_enabled = false
 			add_child(lamp)
-	# Collision geometry matches the principal walls and machine footprints.
-	collider(Vector3(0,-0.15,-1), Vector3(14,0.3,18))
+	# Colliders for revised geometry and portal openings.
+	collider(Vector3(0,-0.15,-1),Vector3(14,.3,18))
 	collider(Vector3(-7,2.7,-1),Vector3(.3,5.4,18))
 	collider(Vector3(7,2.7,-1),Vector3(.3,5.4,18))
 	collider(Vector3(0,2.7,-9.95),Vector3(14,5.4,.3))
-	collider(Vector3(0,2.7,8),Vector3(14,5.4,.25))
-	collider(Vector3(-4.25,1,-.4),Vector3(4.1,2.0,1.1))
-	collider(Vector3(-.03,.75,-1.85),Vector3(2.65,1.5,1.0))
-	collider(Vector3(4.45,1.05,-1.65),Vector3(1.35,2.1,1.0))
-	collider(Vector3(4.5,1.15,-3.43),Vector3(1.2,2.3,.92))
-	for p in [[-4.65,-5.,2.7],[-4.65,-6.25,2.7],[5.35,-5.4,2.1],[0.,-7.9,2.8]]:
+	for x in [-4.16,4.16]:
+		collider(Vector3(x,2.71,2.35),Vector3(5.68,5.42,.22))
+	collider(Vector3(0,4.17,2.35),Vector3(2.64,2.5,.25))
+	for x in [-4.22,4.22]:
+		collider(Vector3(x,2.71,7.95),Vector3(5.55,5.42,.22))
+	collider(Vector3(0,2.7,8.5),Vector3(14,5.4,.25))
+	for z in [.25,-2.25]:
+		collider(Vector3(-4.15,1,z),Vector3(4.1,2.,1.1))
+	for z in [-6.25,-8.35]:
+		collider(Vector3(0,.75,z),Vector3(2.65,1.5,1.0))
+	collider(Vector3(5,1.05,6.25),Vector3(1.35,2.1,1.0))
+	collider(Vector3(-2.9,1.15,5.7),Vector3(1.2,2.3,.92))
+	collider(Vector3(-5.3,1.3,5.9),Vector3(2.3,2.6,1.6))
+	collider(Vector3(1.8,.65,5.45),Vector3(1.5,1.3,.8))
+	for p in [[-4.75,-7.,2.7],[-4.75,-8.6,2.7],[5.15,3.65,2.1],[4.7,-7.,2.6]]:
 		collider(Vector3(p[0],1.45,p[1]),Vector3(p[2],2.9,.85))
-	collider(Vector3(-4.9,1.1,-3.18),Vector3(.7,2.2,.7))
-	collider(Vector3(-2.6,.5,1.85),Vector3(.8,1,.6))
-	collider(Vector3(-2.8,1.3,-7.1),Vector3(2.3,2.6,.92))
-	collider(Vector3(-4.4,.65,-8.45),Vector3(1.55,1.3,.83))
+	collider(Vector3(-5,1.1,-4.65),Vector3(.7,2.2,.7))
+	collider(Vector3(-2.5,.5,-4.15),Vector3(.8,1,.6))
+	for z in [-.1,-3.35]:
+		collider(Vector3(4.45,1.3,z),Vector3(2.3,2.6,.92))
+	collider(Vector3(5,.65,-8.65),Vector3(1.55,1.3,.83))
 	player = CharacterBody3D.new()
-	player.position = Vector3(3.7,.0,5.65)
+	player.position = Vector3(0,.0,1.6)
 	player.floor_snap_length = .25
 	var shape := CollisionShape3D.new()
 	var cap := CapsuleShape3D.new()
