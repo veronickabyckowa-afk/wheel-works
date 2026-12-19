@@ -13,6 +13,15 @@ func run():
 		if not check(r.face.mesh.surface_get_array_len(0)>4000 and r.face.mesh.get_blend_shape_count()==2,"anatomical topology"):return
 		if not check(not seen.has(r.face.mesh) and Real.head(i)==r.face.mesh,"distinct cached profiles"):return
 		seen[r.face.mesh]=true
+		var groom:=Real.hair(i)
+		if not check(groom==Real.hair(i) and groom.surface_get_array_len(0)>500,"cached hair"):return
+		if not check(groom.get_aabb().size.length()<.5,"hair bounds"):return
+		if not check(r.geo.colors.hat.albedo_color.to_html(false) in ["244970","793448","e8e5db"],"helmet palette"):return
+		r.face_time=fposmod(.074-i*1.713,3.35+.19*(i%5))
+		r.animate(0.,3.,"idle")
+		if not check(r.face.get_blend_shape_value(1)>.98,"blink closure"):return
+		r.animate(.24,0.,"assembly")
+		if not check(r.face.get_blend_shape_value(1)<.01 and r.eyes[0].rotation.x>.1,"gaze at work"):return
 		r.equipment(false,false,false,false)
 		if not check(not r.helmet.visible and r.bare_hands[0].visible and not r.glove_nodes[0].visible,"PPE"):return
 		r.animate(.2,0.,"talk")

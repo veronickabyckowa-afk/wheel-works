@@ -18,6 +18,7 @@ var glasses:Node3D
 var shield:Node3D
 var glove_nodes:Array=[]
 var phase:=0.
+var face_time:=0.
 var role:=""
 var respirator:Node3D
 var welding_mask:Node3D
@@ -40,8 +41,25 @@ func ell(p:Node3D,at:Vector3,scale_v:Vector3,mat:String)->MeshInstance3D:
 func sleeve(p:Node3D,at:Vector3,length:float,top:float,bottom:float,mat:String)->void:
 	var m:=CylinderMesh.new();m.top_radius=top;m.bottom_radius=bottom;m.height=length;m.radial_segments=24
 	geo.mesh(p,m,at,mat)
+# A continuous folded band following the slope of the jacket around the neck.
+func jacket_collar()->ArrayMesh:
+	var st:=SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in 48:
+		for corner in [[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]]:
+			var angle:=lerpf(.18,TAU-.18,(i+float(corner[0]))/48.)
+			var front:=pow(maxf(cos(angle),0.),6.)
+			var edge:=float(corner[1])
+			var radius:=lerpf(.068,.139,edge)
+			var y:=lerpf(.361-.018*front,.323-.049*front,edge)
+			var depth:=lerpf(.069,.112+.024*front,edge)
+			st.add_vertex(Vector3(sin(angle)*radius,y,cos(angle)*depth))
+	st.generate_normals()
+	st.index()
+	return st.commit()
+
 func setup(job:String,variant:int=0,person:int=-1)->void:
-	role=job;body_variant=variant%3;identity=person if person>=0 else [1,3,7][body_variant];add_child(geo);geo.setup();add_child(skeleton)
+	face_time=.5;role=job;body_variant=variant%3;identity=person if person>=0 else [1,3,7][body_variant];add_child(geo);geo.setup();add_child(skeleton)
 	geo.material("skin",Real.SKIN[identity],0.,.69)
 	geo.material("hair",Real.HAIR[identity],0.,.92)
 	geo.material("uniform",{"mentor":"34465b","lathe":"29405a","assembly":"46576b","casting":"655153","warehouse":"4e6170","weld":"524e55","director":"243345","driver":"5b5148","trainee":"3b5068"}.get(job,"344155"),0.,.92)
@@ -61,7 +79,8 @@ func setup(job:String,variant:int=0,person:int=-1)->void:
 	ArtMaterial.apply_to(geo.colors.skin,"skin",7.,false)
 	geo.material("hair_tint","ffffff",0.,.86);geo.colors.hair_tint.vertex_color_use_as_albedo=true;geo.colors.hair_tint.cull_mode=BaseMaterial3D.CULL_DISABLED
 	geo.material("iris_tint","ffffff",0.,.36);geo.colors.iris_tint.vertex_color_use_as_albedo=true
-	geo.material("eye_white","d6c6bd",0.,.31)
+	geo.colors.iris_tint.metallic_specular=.18
+	geo.material("eye_white","d6c6bd",0.,.39)
 	geo.material("stitch","747579",0.,.96)
 	geo.material("sole","29272a",0.,.83)
 	geo.colors.uniform.roughness=.91
@@ -69,7 +88,7 @@ func setup(job:String,variant:int=0,person:int=-1)->void:
 	ArtMaterial.apply_to(geo.colors.uniform,"cloth",11.,false)
 	ArtMaterial.apply_to(geo.colors.leather,"rubber",8.,false)
 	ArtMaterial.apply_to(geo.colors.glove,"cloth",10.,false)
-	geo.material("hat","e8e5db" if job in ["mentor","director"] else "c46c38",.05,.43)
+	geo.material("hat","e8e5db" if job in ["mentor","director"] else ("793448" if job in ["casting","weld"] else "244970"),.05,.43)
 	geo.material("eye","f0e9df",0.,.6);geo.material("iris","383d43",0.,.5)
 	var glass:=geo.material("visor","b7c3ca",.0,.25);glass.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA;glass.albedo_color.a=.12
 	var hips:=bone("hips","",Vector3(0,.91,0))
@@ -77,10 +96,11 @@ func setup(job:String,variant:int=0,person:int=-1)->void:
 	var chest:=bone("chest","hips",Vector3(0,.15,0))
 
 	# Seams, folded collar and cloth pockets follow the body rather than floating badges.
+	geo.colors.collar.cull_mode=BaseMaterial3D.CULL_DISABLED
+	geo.mesh(chest,jacket_collar(),Vector3.ZERO,"collar")
 	geo.box(chest,Vector3(0,.14,.124),Vector3(.007,.31,.006),"collar")
 	for j in 17:geo.box(chest,Vector3(0,.004+j*.017,.129),Vector3(.009,.004,.002),"zip")
 	for side in [-1,1]:
-		geo.box(chest,Vector3(side*.069,.301,.104),Vector3(.081,.037,.010),"collar",Vector3(0,0,side*.35))
 		geo.box(chest,Vector3(side*.115,.137,.116),Vector3(.095,.094,.007),"uniform",Vector3(0,side*.22,0))
 		for j in 7:
 			geo.box(chest,Vector3(side*.115-.038+j*.012,.094,.126),Vector3(.007,.0015,.0018),"stitch",Vector3(0,side*.22,0))
@@ -95,7 +115,7 @@ func setup(job:String,variant:int=0,person:int=-1)->void:
 		geo.material("apron","64463d" if job=="casting" else "443b38",0.,.9)
 		var apron:=Anatomy.loft([[-.43,.144,.012,.104],[-.24,.15,.015,.120],[-.06,.153,.015,.127],[.11,.156,.016,.134],[.28,.116,.009,.118]],36)
 		geo.mesh(chest,apron,Vector3(0,0,.032),"apron")
-		for side in [-1,1]:geo.box(chest,Vector3(side*.108,.282,.112),Vector3(.025,.12,.012),"leather",Vector3(0,0,side*.12))
+		for side in [-1,1]:geo.box(chest,Vector3(side*.096,.276,.119),Vector3(.025,.146,.012),"leather",Vector3(-.72,0,side*.18))
 	if job in ["warehouse","driver"]:
 		for side in [-1,1]:geo.box(chest,Vector3(side*.126,.15,.125),Vector3(.032,.27,.012),"reflect",Vector3(0,side*.20,0))
 		geo.box(chest,Vector3(0,.045,.135),Vector3(.32,.021,.012),"reflect")
@@ -107,7 +127,9 @@ func setup(job:String,variant:int=0,person:int=-1)->void:
 	var head:=bone("head","neck",Vector3(0,.105,0))
 	face=geo.mesh(head,Real.head(identity),Vector3.ZERO,"skin_tint")
 	# Close-fitting cropped scalp with individually shaded strands.
-	geo.mesh(head,Real.hair(identity),Vector3.ZERO,"hair_tint")
+	var strands:=geo.mesh(head,Real.hair(identity),Vector3.ZERO,"hair_tint")
+	strands.visibility_range_end=5.5
+	strands.visibility_range_end_margin=.4
 	geo.mesh(neck,Anatomy.loft([[-.019,.051,.046,0.],[.012,.051,.045,0.],[.042,.044,.042,0.],[.083,.042,.041,0.]]),Vector3.ZERO,"skin")
 	geo.mesh(neck,Anatomy.loft([[-.012,.058,.054,0.],[.030,.057,.050,0.]]),Vector3.ZERO,"collar")
 	var ec:=Real.eye_center(identity)
@@ -167,7 +189,7 @@ func setup(job:String,variant:int=0,person:int=-1)->void:
 		geo.box(foot,Vector3(0,-.043,.152),Vector3(.077,.013,.005),"sole")
 		for j in 5:geo.box(foot,Vector3(0,-.085,-.048+j*.042),Vector3(.109,.006,.019),"rubber")
 	build_clothing()
-	var stature:float=[1.035,1.06,1.01,.95,1.04,1.075,1.02,1.045,.99][identity]
+	var stature:float=[1.035,1.045,1.01,.985,1.04,1.055,1.02,1.045,.99][identity]
 	var width:float=[1.02,1.03,.96,.89,1.08,1.09,.98,1.01,.94][identity]
 	scale=Vector3(width,stature,width)
 	equipment(true,job not in ["director","driver"],job=="casting",job not in ["mentor","director","driver"])
@@ -202,10 +224,19 @@ func animate(dt:float,speed:float,mode:String="idle")->void:
 	pose("head",.04*sin(phase)+(.15 if mode=="weld" else 0.),.09*sin(phase*.6))
 	pose("chest",.035*sin(phase),.045*sin(phase*.5)*stride)
 	skeleton.set_bone_pose_position(bones.hips,Vector3(0,.91+absf(sin(phase))*stride*.028,0))
-	var blink:=maxf(0.,1.-absf(fposmod(phase+identity*.73,9.)-.11)/.11)
+	# Facial timing is independent of running speed.
+	face_time+=dt
+	var beat:=face_time+identity*1.713
+	var cycle:=fposmod(beat,3.35+.19*(identity%5))
+	var blink:=smoothstep(0.,.068,cycle)*(1.-smoothstep(.078,.178,cycle))
+	var glance:=smoothstep(.8,.96,cycle)*(1.-smoothstep(1.48,1.67,cycle))
+	var watching:=mode in ["lathe","assembly","casting","weld","work"]
+	var gaze_y:=-.14 if watching else .012*sin(beat*.92)
+	var gaze_x:=.022*sin(beat*.84)+glance*(.035 if watching else .112)*cos(floor(beat/3.35)+identity)
 	face.set_blend_shape_value(0,absf(sin(phase*3.))*.65 if mode=="talk" else 0.)
 	face.set_blend_shape_value(1,blink)
-	for eye in eyes:eye.rotation.y=.035*sin(phase*.6+identity)
+	for eye in eyes:
+		eye.rotation=Vector3(-gaze_y,gaze_x,0.)
 
 
 # Seamless sleeves/trousers with smoothly blended bone weights. Each row is

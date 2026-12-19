@@ -12,6 +12,9 @@ func run():
 	for i in 4:
 		var r:=Rig.new();source.add_child(r);r.setup(["lathe","casting","weld","director"][i],i%3,[1,3,5,6][i]);r.position.x=(i-1.5)*.84
 		if "faces" in OS.get_cmdline_user_args():r.equipment(false,false,false,false);r.position.x=(i-1.5)*.37
+		if "portraits" in OS.get_cmdline_user_args():
+			r.position.y=1.57-1.55*r.scale.y
+			r.rotation.y=[.54,.18,-.21,-.57][i]
 		r.skeleton.force_update_all_bone_transforms()
 	await process_frame
 	var posed:=Node3D.new();root.add_child(posed);extract(source,posed)
