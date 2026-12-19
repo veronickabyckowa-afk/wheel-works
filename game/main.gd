@@ -21,6 +21,8 @@ const Prep=preload("res://prep_station.gd")
 var prep:Node3D
 const Production=preload("res://production_station.gd")
 var production:Node3D
+const Career=preload("res://career_world.gd")
+var career:Node3D
 var forms:Node3D
 var catalog:=Catalog.new()
 var saw: Node3D
@@ -54,13 +56,6 @@ func _ready() -> void:
 	lathe_detail=Lathe.new()
 	add_child(lathe_detail)
 	lathe_detail.setup(hall,spindle)
-	var staff=load("res://assets/team.glb").instantiate()
-	add_child(staff)
-	for person in staff.get_children():
-		var center=person.position+Vector3.UP*.88
-		collider(center,Vector3(.58,1.76,.49))
-		people.append(person)
-		angles.append(person.rotation.y)
 	var raw = JSON.parse_string(FileAccess.get_file_as_string("res://layout.json"))
 	if not raw is Dictionary:
 		push_error("Layout data missing")
@@ -126,7 +121,7 @@ func _ready() -> void:
 	var hud := CanvasLayer.new()
 	add_child(hud)
 	var title := Label.new()
-	title.text="WHEEL WORKS     /     Смена  /  0.10.0"
+	title.text="WHEEL WORKS     /     Смена  /  0.11.0"
 	title.position=Vector2(26,22)
 	title.add_theme_font_size_override("font_size",20)
 	title.add_theme_color_override("font_shadow_color",Color.BLACK)
@@ -181,6 +176,7 @@ func _ready() -> void:
 	forms=Forms.new();add_child(forms);forms.setup(self,hud)
 	prep=Prep.new();add_child(prep);prep.setup(self,hall,hud)
 	production=Production.new();add_child(production);production.setup(self,hall,hud)
+	career=Career.new();add_child(career);career.setup(self,hud)
 	end_screen=ColorRect.new()
 	end_screen.color=Color("191728f5")
 	hud.add_child(end_screen)
@@ -198,7 +194,8 @@ func _ready() -> void:
 	menu.setup(self)
 	update_daylight()
 	Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
-	if not slot_armed:menu.open_menu("load")
+	if DisplayServer.get_name()!="headless":menu.open_menu("home")
+	elif not slot_armed:menu.open_menu("load")
 
 func collider(p:Vector3,s:Vector3,angle:float=0.) -> void:
 	var body := StaticBody3D.new()
@@ -249,6 +246,10 @@ func _unhandled_input(event:InputEvent) -> void:
 		if pressed(event,"journal"):menu.open_menu("journal");return
 		for action in ["interact","place","rotate_item","measure","belt_stow","belt_1","belt_2","drop_item","tool_use","tool_reverse"]:
 			if pressed(event,action):
+				if career.input_action(action):return
+				if career.state.active and career.state.mission<8:
+					if career.state.mission==6 and handling.input_action(action):return
+					notify_player("Сначала выполни задание наставника.");return
 				if not forms.input_action(action) and not production.input_action(action) and not prep.input_action(action) and not saw.input_action(action) and not handling.input_action(action):practice.input_action(action)
 				return
 		if practice.inspecting:return
@@ -281,6 +282,7 @@ func _physics_process(delta:float) -> void:
 	forms.tick()
 	prep.tick(delta)
 	production.tick(delta)
+	career.tick(delta)
 	var v:=Vector2.ZERO
 	if Input.is_action_pressed("ww_move_forward"):v.y-=1
 	if Input.is_action_pressed("ww_move_back"):v.y+=1
@@ -292,6 +294,7 @@ func _physics_process(delta:float) -> void:
 	if handling.owns_hands():speed=minf(speed,handling.state.carry_speed())
 	if forms.state.held!=0:speed=minf(speed,2.1)
 	if practice.inspecting:speed=0.0
+	if career.state.kit==1:speed=minf(speed,2.0)
 	player.velocity.x=d.x*speed
 	player.velocity.z=d.z*speed
 	player.velocity.y-=9.8*delta
@@ -300,7 +303,7 @@ func _physics_process(delta:float) -> void:
 	else:player.move_and_slide()
 	practice.rig.tick(delta,Vector2(player.velocity.x,player.velocity.z).length())
 	show_job()
-	if player.position.y < -3 or player.position.z>2:
+	if player.position.y < -3 or player.position.z>11:
 		player.position=Vector3(0,.1,-1.0)
 		player.velocity=Vector3.ZERO
 	var nearest:Dictionary={}
@@ -337,6 +340,8 @@ func available() -> bool:
 
 func advance():
 	if end_screen.visible or busy>0:return
+	if career.state.active and career.state.mission<8:
+		notify_player("Сначала закончи обучение.");return
 	if step==route.size():
 		step=0
 		production.new_batch()
@@ -378,6 +383,8 @@ func complete_step() -> void:
 	if step==route.size():session.emit_event("order","Заказ отгружен")
 
 func show_job():
+	if career.state.active and career.state.mission<8:
+		order.text="  ПЕРВЫЙ РАБОЧИЙ ДЕНЬ   ·   "+career.state.TASKS[career.state.mission][1];return
 	if busy>0:
 		order.text="  ТОКАРНЫЙ  /  Вращение   %.1f с    ·    Дождись остановки. Осмотр во время вращения смертельно опасен.  " % busy
 		return
@@ -410,12 +417,6 @@ func update_shift(dt):
 	if player.position.y<2 and -player.position.z>5 and player.position.x<9:check_helmet()
 	status.text=("КАСКА НАДЕТА" if helmet else "БЕЗ КАСКИ    /    "+settings.key_name("helmet")+"   Надеть")+"     ·     Штрафы за смену   "+str(fines)+" ₽"
 	status.modulate=Color.WHITE if helmet else Color("ff969a")
-	for i in people.size():
-		var person=people[i]
-		var diff=player.position-person.position
-		var target=angles[i]+.09*sin(Time.get_ticks_msec()*.0016+i)
-		if diff.length()<3.4:target=angles[i]+clampf(wrapf(atan2(diff.x,diff.z)-angles[i],-PI,PI),-.65,.65)
-		person.rotation.y=lerp_angle(person.rotation.y,target,minf(1,dt*3))
 	if busy>0:
 		spindle.rotate_x(minf(dt,busy)*TAU*1.5)
 		busy=maxf(0,busy-dt)
@@ -430,6 +431,7 @@ func restart():
 	forms.reset()
 	prep.reset()
 	production.reset()
+	career.reset()
 	slot_armed=false
 	reset_autosave_timer()
 	step=0
@@ -466,7 +468,7 @@ func update_daylight() -> void:
 
 func make_snapshot() -> Array:
 	last_snapshot_ms=maxi(last_snapshot_ms+1,int(Time.get_unix_time_from_system()*1000.0))
-	return [9,player.position,player.velocity,yaw,pitch,step,busy,helmet,penalized,fines,spindle.rotation,last_snapshot_ms,session.snapshot(),practice.state.snapshot(),handling.snapshot(),saw.state.snapshot(),catalog.snapshot(),forms.state.snapshot(),prep.state.snapshot(),production.state.snapshot()]
+	return [10,player.position,player.velocity,yaw,pitch,step,busy,helmet,penalized,fines,spindle.rotation,last_snapshot_ms,session.snapshot(),practice.state.snapshot(),handling.snapshot(),saw.state.snapshot(),catalog.snapshot(),forms.state.snapshot(),prep.state.snapshot(),production.state.snapshot(),career.state.snapshot()]
 
 func save_shift(path: String="", backup: bool=false) -> bool:
 	if end_screen.visible or player.position.y < -.1:return false
@@ -510,6 +512,8 @@ func apply_snapshot(d: Array) -> bool:
 	if d[0]>=9:production.restore(d[19])
 	else:
 		production.state.reset();production.state.migrate(step);production.sync()
+	if d[0]>=10:career.restore(d[20])
+	else:career.reset()
 	inspected=false
 	end_screen.hide()
 	update_daylight()

@@ -1,5 +1,10 @@
 extends Control
 var game: Node
+const Worker=preload("res://worker_rig.gd")
+var draft_name:="Алексей"
+var draft_appearance:=0
+var preview_rig:Node3D
+var preview_speed:=0.
 var tab := "pause"
 var selected_item := -1
 var awaiting_key := ""
@@ -51,7 +56,7 @@ func setup(owner_game: Node) -> void:
 	card.add_child(rule)
 	var nav:=HBoxContainer.new()
 	card.add_child(nav)
-	for pair in [["Смена","pause"],["Сохранить","save"],["Загрузить","load"],["Инвентарь","inventory"],["Журнал","journal"],["Каталог","catalog"],["Заказ","orders"],["Настройки","settings"]]:
+	for pair in [["Смена","pause"],["Сохранить","save"],["Загрузить","load"],["Инвентарь","inventory"],["Журнал","journal"],["Задания","missions"],["Каталог","catalog"],["Заказ","orders"],["Настройки","settings"]]:
 		var key: String=pair[1]
 		nav.add_child(button(pair[0],func():show_tab(key)))
 	body=VBoxContainer.new()
@@ -123,6 +128,12 @@ func refresh() -> void:
 		"settings":settings_view()
 		"catalog":catalog_view()
 		"orders":orders_view()
+		"home":home_view()
+		"profile":profile_view()
+		"intro":intro_view()
+		"missions":mission_view()
+		"briefing":briefing_view()
+		"skills":skills_view()
 		_:pause_view()
 func catalog_view() -> void:
 	title_label.text="Заказ / каталог изделий"
@@ -157,6 +168,9 @@ func pause_view() -> void:
 	body.add_child(label("Заказ: %d из 9 операций завершено" % game.step))
 	body.add_child(button("Продолжить работу",close_menu))
 	body.add_child(label("Время, производство и движение приостановлены."))
+	if game.career.state.active:
+		body.add_child(button("Навыки и личный баланс",func():show_tab("skills")))
+	else:body.add_child(button("Начать карьеру (новая смена)",func():show_tab("profile")))
 	var st=game.production.state
 	var row:=HBoxContainer.new();body.add_child(row)
 	for pair in [["Очки","glasses"],["Перчатки","gloves"],["Щиток","shield"]]:
@@ -300,3 +314,96 @@ func receive_key(code: int) -> bool:
 		refresh()
 	else:footer.text="Клавиша уже занята или зарезервирована. Выбери другую."
 	return true
+
+
+func home_view()->void:
+	title_label.text="WHEEL WORKS"
+	body.add_child(label("ПЕРВАЯ СМЕНА",30))
+	body.add_child(label("Из стажёра в владельца производства.",20))
+	body.add_child(label("Промышленный симулятор  /  Альфа 0.11.0",15))
+	body.add_child(button("Новая карьера",func():show_tab("profile")))
+	body.add_child(button("Загрузить сохранение",func():show_tab("load")))
+	body.add_child(button("Свободный цех",close_menu))
+	body.add_child(button("Выход",func():get_tree().quit()))
+func profile_view()->void:
+	title_label.text="Личное дело / новый сотрудник"
+	var line:=HBoxContainer.new();body.add_child(line)
+	var edit:=LineEdit.new();edit.text=draft_name;edit.max_length=24;edit.placeholder_text="Имя";edit.size_flags_horizontal=Control.SIZE_EXPAND_FILL;line.add_child(edit)
+	edit.text_changed.connect(func(t):draft_name=t)
+	var choose:=OptionButton.new()
+	for name in ["Тип 1","Тип 2","Тип 3"]:choose.add_item(name)
+	choose.select(draft_appearance);line.add_child(choose)
+	choose.item_selected.connect(func(i):draft_appearance=i;refresh())
+	portrait(draft_appearance,true,true,false,true,226)
+	var gait:=OptionButton.new()
+	for text in ["Стойка","Ходьба","Бег"]:gait.add_item(text)
+	gait.select(0 if preview_speed==0. else (1 if preview_speed<2. else 2));gait.item_selected.connect(func(i):preview_speed=[0.,1.4,2.7][i]);body.add_child(gait)
+	body.add_child(label("07:45 · Первый рабочий день. Начало на проходной.",17))
+	body.add_child(label("Новая карьера сбросит несохранённую текущую смену.",14))
+	body.add_child(button("Начать первый день",func():
+		if draft_name.strip_edges().is_empty():footer.text="Введи имя.";return
+		game.restart()
+		if game.career.start(draft_name,draft_appearance):show_tab("intro")
+		else:footer.text="Проверь имя персонажа."))
+func mission_view()->void:
+	title_label.text="Журнал заданий"
+	var st=game.career.state
+	if not st.active:
+		body.add_child(label("В свободном цехе сюжет не активен."))
+		body.add_child(button("Начать карьеру",func():show_tab("profile")));return
+	for i in st.TASKS.size():
+		var entry: Array=st.TASKS[i]
+		var prefix: String="✓" if i<st.mission else ("▶" if i==st.mission else "·")
+		body.add_child(label("%s  %s  %s"%[prefix,entry[0],entry[1]],17))
+	if st.mission<8:body.add_child(label(st.TASKS[st.mission][2],15))
+	else:body.add_child(label("Первый рабочий день завершён. Доступен свободный производственный заказ.",15))
+	body.add_child(button("Навыки и баланс",func():show_tab("skills")))
+func skills_view()->void:
+	var st=game.career.state
+	title_label.text="Личное дело / навыки"
+	body.add_child(label("%s  ·  Стажёр"%st.name_text,22))
+	portrait(st.appearance,game.helmet,game.production.state.glasses,game.production.state.shield,game.production.state.gloves,182)
+	body.add_child(label("Опыт: %d XP   ·   Репутация: %d   ·   Личные средства: %d ₽"%[st.xp,st.reputation,st.balance],18))
+	for i in st.SKILLS.size():
+		body.add_child(label("%s  ·  %s"%[st.SKILLS[i],"Освоено на вводном уровне" if st.skills[i] else "Не освоено"]))
+	body.add_child(label("Расчёт первой смены: "+("получен" if st.paid else "ожидается"),16))
+	body.add_child(button("К заданиям",func():show_tab("missions")))
+func briefing_view()->void:
+	title_label.text="Сергей / вводный инструктаж"
+	var st=game.career.state
+	if not st.active or st.mission!=3:
+		body.add_child(label("Инструктаж завершён."));body.add_child(button("Продолжить",close_menu));return
+	var question: Array=st.QUESTIONS[st.correct]
+	body.add_child(label("Вопрос %d/3"%(st.correct+1)))
+	body.add_child(label(question[0],19))
+	for i in 2:
+		body.add_child(button(question[i+1],func():
+			var success:bool=game.career.respond(i)
+			if not success:
+				refresh();footer.text="Неверный ответ. Сергей просит повторить.";return
+			refresh()))
+	body.add_child(label("Учебные правила игры, не реальная аттестация.",14))
+
+
+func portrait(appearance:int,h:bool,g:bool,shield:bool,gloves:bool,height:float)->void:
+	var frame:=SubViewportContainer.new();frame.custom_minimum_size=Vector2(280,height);frame.stretch=true
+	body.add_child(frame)
+	var viewport:=SubViewport.new();viewport.size=Vector2i(640,350);viewport.own_world_3d=true;viewport.render_target_update_mode=SubViewport.UPDATE_ALWAYS;frame.add_child(viewport)
+	var scene:=Node3D.new();viewport.add_child(scene)
+	preview_rig=Worker.new();scene.add_child(preview_rig);preview_rig.setup("trainee",appearance);preview_rig.equipment(h,g,shield,gloves)
+	var cam:=Camera3D.new();scene.add_child(cam);cam.position=Vector3(0,1.08,3.8);cam.look_at(Vector3(0,.93,0));cam.current=true;cam.fov=39.
+	var light:=DirectionalLight3D.new();scene.add_child(light);light.rotation_degrees=Vector3(-35,-30,0);light.light_energy=1.6
+	var env:=WorldEnvironment.new();env.environment=Environment.new();env.environment.background_mode=Environment.BG_COLOR;env.environment.background_color=Color("858b91");env.environment.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR;env.environment.ambient_light_color=Color("eee3d7");env.environment.ambient_light_energy=.7;scene.add_child(env)
+
+func _process(dt:float)->void:
+	if visible and is_instance_valid(preview_rig) and tab in ["profile","skills"]:
+		preview_rig.animate(dt,preview_speed if tab=="profile" else 0.)
+
+
+func intro_view()->void:
+	title_label.text="21 декабря / 07:45"
+	body.add_child(label("Первый день",30))
+	body.add_child(label("Утро. Ты устроился стажёром на небольшое производство колёсных опор.",19))
+	body.add_child(label("Сергей, мастер смены, ждёт тебя в цехе. От первого задания зависит допуск к работе.",17))
+	body.add_child(label("В кармане 500 ₽. До конца смены нужно освоить сборку и получить первый расчёт.",17))
+	body.add_child(button("Подойти к проходной",close_menu))

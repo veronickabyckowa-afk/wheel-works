@@ -26,4 +26,6 @@ run catalog_test.gd
 run form_test.gd
 run prep_test.gd
 run production_test.gd
+run career_test.gd
+run career_nav_test.gd
 python clearance.py
