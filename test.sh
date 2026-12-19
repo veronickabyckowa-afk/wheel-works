@@ -31,4 +31,5 @@ run career_nav_test.gd
 run metal_test.gd
 run probation_test.gd
 run facility_test.gd
+run art_test.gd
 python clearance.py

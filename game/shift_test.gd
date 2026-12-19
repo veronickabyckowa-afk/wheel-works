@@ -12,7 +12,7 @@ func run():
 	await physics_frame
 	s.set_physics_process(false)
 	print(s.people.size()," crew, spindle parts ",s.spindle.get_child_count())
-	assert(s.people.size()==5 and s.spindle.get_child_count()>=18)
+	assert(s.people.size()==9 and s.spindle.get_child_count()>=18)
 	s.player.position=Vector3(-6.2,.02,-6.6)
 	key(s,KEY_H)
 	for tick in 200:s.update_shift(.02)

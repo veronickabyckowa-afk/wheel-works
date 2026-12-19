@@ -27,6 +27,8 @@ const Metal=preload("res://metal_world.gd")
 const Probation=preload("res://probation_state.gd")
 var metal:Node3D
 var probation:=Probation.new()
+const Art=preload("res://art_world.gd")
+var art:Node3D
 const Facility=preload("res://facility_world.gd")
 var facility:Node3D
 var forms:Node3D
@@ -129,7 +131,7 @@ func _ready() -> void:
 	var hud := CanvasLayer.new()
 	add_child(hud)
 	var title := Label.new()
-	title.text="WHEEL WORKS     /     Смена  /  0.13.0"
+	title.text="WHEEL WORKS     /     Смена  /  0.14.0"
 	title.position=Vector2(26,22)
 	title.add_theme_font_size_override("font_size",20)
 	title.add_theme_color_override("font_shadow_color",Color.BLACK)
@@ -187,6 +189,7 @@ func _ready() -> void:
 	career=Career.new();add_child(career);career.setup(self,hud)
 	metal=Metal.new();add_child(metal);metal.setup(self,hud)
 	facility=Facility.new();add_child(facility);facility.setup(self,hall,hud)
+	art=Art.new();add_child(art);art.setup(self,hall)
 	end_screen=ColorRect.new()
 	end_screen.color=Color("191728f5")
 	hud.add_child(end_screen)
@@ -279,6 +282,7 @@ func _unhandled_input(event:InputEvent) -> void:
 func _physics_process(delta:float) -> void:
 	if not is_instance_valid(player):return
 	if end_screen.visible or menu.visible:
+		if is_instance_valid(art):art.mute()
 		handling.pause(true)
 		return
 	handling.pause(false)
@@ -317,6 +321,7 @@ func _physics_process(delta:float) -> void:
 	else:player.move_and_slide()
 	practice.rig.tick(delta,Vector2(player.velocity.x,player.velocity.z).length())
 	facility.tick(delta,Vector2(player.velocity.x,player.velocity.z).length())
+	art.tick(delta)
 	show_job()
 	if player.position.y < -3 or player.position.z>11:
 		player.position=Vector3(0,.1,-1.0)

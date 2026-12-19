@@ -143,6 +143,7 @@ func refresh() -> void:
 		"enterprise_supply":enterprise_supply()
 		"enterprise_machines":enterprise_machines()
 		"enterprise_report":enterprise_report()
+		"staff":staff_view()
 		"advanced":advanced_view()
 		"vending","cooler":needs_view()
 		_:pause_view()
@@ -333,7 +334,7 @@ func home_view()->void:
 	title_label.text="WHEEL WORKS"
 	body.add_child(label("ПЕРВАЯ СМЕНА",30))
 	body.add_child(label("Из стажёра в владельца производства.",20))
-	body.add_child(label("Промышленный симулятор  /  Альфа 0.13.0",15))
+	body.add_child(label("Промышленный симулятор  /  Альфа 0.14.0",15))
 	body.add_child(button("Новая карьера",func():show_tab("profile")))
 	body.add_child(button("Загрузить сохранение",func():show_tab("load")))
 	body.add_child(button("Свободный цех",close_menu))
@@ -389,6 +390,7 @@ func skills_view()->void:
 	if st.mission==8:
 		var p=game.probation
 		body.add_child(label("%s · %d XP · Баланс %d ₽ · Репутация %d"%[p.rank(),st.xp+p.xp,game.facility.personal(),st.reputation-p.errors+game.metal.state.reputation],16))
+	body.add_child(button("Коллектив",func():show_tab("staff")))
 	body.add_child(button("К заданиям",func():show_tab("missions")))
 	if game.facility.unlocked():body.add_child(button("Предприятие",func():show_tab("enterprise")))
 func briefing_view()->void:
@@ -416,7 +418,7 @@ func portrait(appearance:int,h:bool,g:bool,shield:bool,gloves:bool,height:float)
 	preview_rig=Worker.new();scene.add_child(preview_rig);preview_rig.setup("trainee",appearance);preview_rig.equipment(h,g,shield,gloves)
 	var cam:=Camera3D.new();scene.add_child(cam);cam.position=Vector3(0,1.08,3.8);cam.look_at(Vector3(0,.93,0));cam.current=true;cam.fov=39.
 	var light:=DirectionalLight3D.new();scene.add_child(light);light.rotation_degrees=Vector3(-35,-30,0);light.light_energy=1.6
-	var env:=WorldEnvironment.new();env.environment=Environment.new();env.environment.background_mode=Environment.BG_COLOR;env.environment.background_color=Color("858b91");env.environment.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR;env.environment.ambient_light_color=Color("eee3d7");env.environment.ambient_light_energy=.7;scene.add_child(env)
+	var env:=WorldEnvironment.new();env.environment=Environment.new();env.environment.background_mode=Environment.BG_COLOR;env.environment.background_color=Color("514c4c");env.environment.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR;env.environment.ambient_light_color=Color("eee3d7");env.environment.ambient_light_energy=.7;scene.add_child(env)
 
 func _process(dt:float)->void:
 	if visible and is_instance_valid(preview_rig) and tab in ["profile","skills"]:
@@ -512,11 +514,19 @@ func enterprise_view()->void:
 	body.add_child(label("Доход %d  ·  Расход %d  ·  Результат %d ₽"%[b.revenue,b.expense,b.revenue-b.expense],16))
 	body.add_child(label("Энергия %d · Обслуживание %d · Закупки %d · Аренда %d ₽"%[b.energy,b.repairs,b.purchases,b.rent_cost],15))
 	var row:=HBoxContainer.new();body.add_child(row)
-	for pair in [["Заказы","enterprise_orders"],["Закупки","enterprise_supply"],["Станки","enterprise_machines"],["Отчёт","enterprise_report"]]:
+	for pair in [["Заказы","enterprise_orders"],["Закупки","enterprise_supply"],["Станки","enterprise_machines"],["Отчёт","enterprise_report"],["Коллектив","staff"]]:
 		row.add_child(button(pair[0],func():show_tab(pair[1])))
 	body.add_child(label("Аренда дополнительного помещения: "+("действует" if b.rented else "не оформлена")))
 	if not b.rented:body.add_child(button("Арендовать · 1 800 ₽ / 7 дней",func():b.lease(game.session.day());fac.sync();refresh()))
 	body.add_child(button("В цех",close_menu))
+func staff_view()->void:
+	title_label.text="Сотрудники / текущая смена"
+	var c=game.career
+	body.add_child(label("Смена: "+game.session.period(),18))
+	for i in c.workers.size():
+		body.add_child(label(c.PERSON_NAMES[i],19))
+		body.add_child(label("%s · Квалификация %d/5 · %s"%[c.TRAITS[i],c.SKILLS[i],c.staff_status(i)],15))
+	body.add_child(button("Назад",func():show_tab("skills")))
 func enterprise_orders()->void:
 	title_label.text="Специальные заказы"
 	var b=game.facility.business

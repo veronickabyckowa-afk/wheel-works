@@ -9,8 +9,8 @@ func extract(src:Node,dest:Node3D)->void:
 	for child in src.get_children():extract(child,dest)
 func run():
 	var source:=Node3D.new();root.add_child(source)
-	for i in 3:
-		var r:=Rig.new();source.add_child(r);r.setup(["mentor","casting","warehouse"][i],i);r.position.x=(i-1)*.92
+	for i in 4:
+		var r:=Rig.new();source.add_child(r);r.setup(["lathe","casting","weld","director"][i],i%3);r.position.x=(i-1.5)*.84
 		r.skeleton.force_update_all_bone_transforms()
 	await process_frame
 	var posed:=Node3D.new();root.add_child(posed);extract(source,posed)
