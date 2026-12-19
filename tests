@@ -44,3 +44,12 @@ Clear 1.2 m square, main and transfer axes
 Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
 
 PASS 04.01-04.10: camera ray pickup, placement, two grips, inspection, storage, stand, clamp, tooling, buttons, handwheel, measurement and reach
+
+# Windows build — GitHub Actions
+Run 50500894611 / job 155823776386: SUCCESS
+Official Godot 4.8 Windows and templates: success
+Import and export: success
+Standalone launch --headless --quit-after 180: success
+WheelWorks.exe SHA256: 3dd62474510575443314e2c8a0b658f4ef8bcde0a7f1415916cf0b9eea2497e1
+ZIP artifact 17314658364: 55823274 bytes; SHA256 d8587a1c45ee4d1ce678745e506adb9ca04fccd787c7ebe8a99bb5efb9c1428e
+Graphical interactive Windows test pending; offline Blender model render inspected.
