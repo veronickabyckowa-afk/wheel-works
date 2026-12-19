@@ -71,7 +71,7 @@ func run():
 	f.management.restore(restored.snapshot());f.business.restore(b.snapshot());s.career.sync()
 	f.management.fire(4);s.career.sync()
 	if not check(not s.career.workers[4].body.visible and s.career.workers[4].body.collision_layer==0,"fired NPC removed"):return
-	var d:Array=s.make_snapshot()
+	var d:Array=s.make_snapshot().slice(0,26);d[0]=13
 	if not check(s.store.valid(d) and s.apply_snapshot(d),"v13 save/load"):return
 	var legacy:Array=d.slice(0,25);legacy[0]=12
 	if not check(s.apply_snapshot(legacy) and not f.management.active,"v12 migration"):return

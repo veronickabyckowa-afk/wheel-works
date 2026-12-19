@@ -220,10 +220,11 @@ func ppe(zone:String)->bool:
 	for k in REQUIRED.get(zone,[]):
 		if not state.get(k):return warn("СИЗ: "+{"glasses":"надень очки","gloves":"надень перчатки","shield":"надень лицевой щиток"}[k])
 	return true
-func operate(id:String)->bool:
+func operate(id:String,automated:bool=false)->bool:
 	if not targets.has(id):return false
 	var pair:=id.split(":");var zone:=pair[0];var verb:=pair[1]
 	if zone=="stack":return stack_action(verb)
+	if is_instance_valid(game.upgrades) and verb in ["start","auto","prepare","assemble","on","pack"] and not game.upgrades.state.can_work(zone) and not (zone=="air" and state.compressor):return warn("Пост требует технического обслуживания")
 	if is_instance_valid(game.facility) and not game.facility.state.power and verb in ["start","auto","on"]:return warn("Нет питания")
 	if zone in ["oven0","oven1"] and verb=="load" and game.catalog.product().diameter>125:return warn("Крупное изделие: средняя или большая печь")
 	if zone=="oven2" and verb=="load" and game.catalog.product().diameter>160:return warn("Нужна большая печь")
@@ -270,7 +271,8 @@ func operate(id:String)->bool:
 			if not ok:return warn("Только годная партия: упаковка, этикетка, затем отгрузка")
 			if verb=="ship":game.complete_step()
 	if ok:
-		game.practice.rig.gesture("button",targets[id].global_position)
+		if is_instance_valid(game.upgrades) and verb in ["start","auto","finish","assemble","on","ship"]:game.upgrades.state.operation(zone)
+		if not automated:game.practice.rig.gesture("button",targets[id].global_position)
 		game.notify_player(LABELS[verb])
 		game.session.emit_event("production",LABELS[verb]+" / "+zone)
 		advance_if_ready();sync()
@@ -309,7 +311,7 @@ func stack_action(id:String)->bool:
 		_:return false
 	sync();return true
 func tick(dt:float)->void:
-	state.tick(dt)
+	state.tick(dt,game.upgrades.state.speed("auto") if is_instance_valid(game.upgrades) else 1.,game.upgrades.state.speed("oven") if is_instance_valid(game.upgrades) else 1.,game.upgrades.state.speed("press") if is_instance_valid(game.upgrades) else 1.)
 	if stack_motion>0:
 		var dest:=stack_source.lerp(stack_dest,stack_goal)
 		var motion:Vector3=(dest-stacker.position).limit_length(dt*.65)

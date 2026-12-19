@@ -61,6 +61,7 @@ func input_action(action:String) -> bool:
 	if game.handling.owns_hands() or not game.practice.state.held().is_empty():game.notify_player("Освободи руки");return true
 	operate(id);return true
 func operate(id:String) -> bool:
+	if id=="start" and is_instance_valid(game.upgrades) and not game.upgrades.state.can_work("prep"):return false
 	if id=="start" and is_instance_valid(game.facility) and not game.facility.state.power:game.notify_player("Нет питания");return false
 	if id=="door":
 		var p:Vector3=game.player.global_position
@@ -78,7 +79,9 @@ func operate(id:String) -> bool:
 	else:game.notify_player("Проверь состояние камеры")
 	sync();return ok
 func tick(dt:float) -> void:
-	if state.tick(dt):game.notify_player("Подготовка завершена. Забери ступицу")
+	if state.tick(dt*(game.upgrades.state.speed("prep") if is_instance_valid(game.upgrades) else 1.)):
+		if is_instance_valid(game.upgrades):game.upgrades.state.operation("prep")
+		game.notify_player("Подготовка завершена. Забери ступицу")
 	if state.running:hub.rotation.y+=dt*2.5
 	sync()
 	var id:=ray();hint.visible=not id.is_empty();hint.text=game.settings.key_name("interact")+"  ·  "+ACTIONS.get(id,"")

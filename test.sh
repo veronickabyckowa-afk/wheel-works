@@ -33,4 +33,5 @@ run probation_test.gd
 run facility_test.gd
 run art_test.gd
 run management_test.gd
+run logistics_test.gd
 python clearance.py

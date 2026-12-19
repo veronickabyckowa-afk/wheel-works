@@ -188,19 +188,19 @@ func dispatch_action(id:String)->bool:
 			if not labelled or shipped:return false
 			shipped=true;shipments+=1;return true
 	return false
-func tick(dt:float)->void:
+func tick(dt:float,auto_speed:float=1.,oven_speed:float=1.,press_speed:float=1.)->void:
 	if compressor:air=minf(100.,air+dt*35.)
 	if auto_time>0:
-		auto_time=maxf(0.,auto_time-dt)
+		auto_time=maxf(0.,auto_time-dt*auto_speed)
 		if auto_time==0.:
 			var i:=next_index("cast")
 			if i>=0:units[i].fill=100;units[i].cast=true
 	for o in ovens:
 		if o.running:
-			o.time=maxf(0.,o.time-dt)
+			o.time=maxf(0.,o.time-dt*oven_speed)
 			if o.time==0.:o.running=false;units[o.unit].heated=true
 	if press_time>0:
-		press_time=maxf(0.,press_time-dt)
+		press_time=maxf(0.,press_time-dt*press_speed)
 		if press_time==0.:
 			var u:Dictionary=units[press_index];u.bearings+=1
 			if not aligned and u.defect=="":u.defect="misaligned"

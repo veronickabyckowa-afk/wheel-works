@@ -31,6 +31,8 @@ const Art=preload("res://art_world.gd")
 var art:Node3D
 const Facility=preload("res://facility_world.gd")
 var facility:Node3D
+var logistics:Node3D
+var upgrades:Node3D
 var forms:Node3D
 var catalog:=Catalog.new()
 var saw: Node3D
@@ -131,7 +133,7 @@ func _ready() -> void:
 	var hud := CanvasLayer.new()
 	add_child(hud)
 	var title := Label.new()
-	title.text="WHEEL WORKS     /     Смена  /  0.15.0"
+	title.text="WHEEL WORKS     /     Смена  /  0.16.0"
 	title.position=Vector2(26,22)
 	title.add_theme_font_size_override("font_size",20)
 	title.add_theme_color_override("font_shadow_color",Color.BLACK)
@@ -189,6 +191,8 @@ func _ready() -> void:
 	career=Career.new();add_child(career);career.setup(self,hud)
 	metal=Metal.new();add_child(metal);metal.setup(self,hud)
 	facility=Facility.new();add_child(facility);facility.setup(self,hall,hud)
+	logistics=preload("res://logistics_world.gd").new();add_child(logistics);logistics.setup(self,hud)
+	upgrades=preload("res://upgrade_world.gd").new();add_child(upgrades);upgrades.setup(self)
 	art=Art.new();add_child(art);art.setup(self,hall)
 	end_screen=ColorRect.new()
 	end_screen.color=Color("191728f5")
@@ -259,14 +263,15 @@ func _unhandled_input(event:InputEvent) -> void:
 		if pressed(event,"journal"):menu.open_menu("journal");return
 		for action in ["interact","place","rotate_item","measure","belt_stow","belt_1","belt_2","drop_item","tool_use","tool_reverse"]:
 			if pressed(event,action):
+				if logistics.active!="" and logistics.input_action(action):return
 				if career.input_action(action):return
 				if facility.input_action(action):return
 				if career.state.active and career.state.mission<8:
 					if career.state.mission==6 and handling.input_action(action):return
 					notify_player("Сначала выполни задание наставника.");return
-				if not metal.input_action(action) and not forms.input_action(action) and not production.input_action(action) and not prep.input_action(action) and not saw.input_action(action) and not handling.input_action(action):practice.input_action(action)
+				if not logistics.input_action(action) and not metal.input_action(action) and not forms.input_action(action) and not production.input_action(action) and not prep.input_action(action) and not saw.input_action(action) and not handling.input_action(action):practice.input_action(action)
 				return
-		if practice.inspecting:return
+		if practice.inspecting or logistics.active!="":return
 		if pressed(event,"helmet"):
 			helmet=not helmet
 			if helmet: penalized=false
@@ -317,10 +322,12 @@ func _physics_process(delta:float) -> void:
 	player.velocity.z=d.z*speed
 	player.velocity.y-=9.8*delta
 	if player.is_on_floor():player.velocity.y=0
-	if handling.carrying_cart:handling.drive(delta,v.normalized())
+	if logistics.active!="":logistics.drive(delta,v.normalized())
+	elif handling.carrying_cart:handling.drive(delta,v.normalized())
 	else:player.move_and_slide()
 	practice.rig.tick(delta,Vector2(player.velocity.x,player.velocity.z).length())
 	facility.tick(delta,Vector2(player.velocity.x,player.velocity.z).length())
+	logistics.tick(delta);upgrades.tick(delta)
 	art.tick(delta)
 	show_job()
 	if player.position.y < -3 or player.position.z>11:
@@ -422,7 +429,7 @@ func show_exhaustion()->void:
 func next_shift()->bool:
 	if not career.state.active or career.state.mission!=8 or probation.last_pay_day!=session.day() or busy>0 or career.state.kit==1:return false
 	if saw.state.running or prep.state.running or production.state.auto_time>0 or production.state.press_time>0 or production.state.coating_time>0 or production.stack_motion>0:return false
-	if handling.owns_hands() or not practice.state.held().is_empty() or forms.state.held!=0:return false
+	if handling.owns_hands() or logistics.active!="" or logistics.table_motion>0. or not is_equal_approx(logistics.state.platform,logistics.state.platform_goal) or not practice.state.held().is_empty() or forms.state.held!=0:return false
 	for o in production.state.ovens:
 		if o.running:return false
 	for m in metal.state.machines.values():
@@ -491,7 +498,7 @@ func restart():
 	prep.reset()
 	production.reset()
 	career.reset()
-	metal.reset();probation.reset();facility.reset()
+	metal.reset();probation.reset();facility.reset();logistics.reset();upgrades.reset()
 	slot_armed=false
 	reset_autosave_timer()
 	step=0
@@ -529,7 +536,7 @@ func update_daylight() -> void:
 
 func make_snapshot() -> Array:
 	last_snapshot_ms=maxi(last_snapshot_ms+1,int(Time.get_unix_time_from_system()*1000.0))
-	return [13,player.position,player.velocity,yaw,pitch,step,busy,helmet,penalized,fines,spindle.rotation,last_snapshot_ms,session.snapshot(),practice.state.snapshot(),handling.snapshot(),saw.state.snapshot(),catalog.snapshot(),forms.state.snapshot(),prep.state.snapshot(),production.state.snapshot(),career.state.snapshot(),metal.state.snapshot(),probation.snapshot(),facility.state.snapshot(),facility.business.snapshot(),facility.management.snapshot()]
+	return [14,player.position,player.velocity,yaw,pitch,step,busy,helmet,penalized,fines,spindle.rotation,last_snapshot_ms,session.snapshot(),practice.state.snapshot(),handling.snapshot(),saw.state.snapshot(),catalog.snapshot(),forms.state.snapshot(),prep.state.snapshot(),production.state.snapshot(),career.state.snapshot(),metal.state.snapshot(),probation.snapshot(),facility.state.snapshot(),facility.business.snapshot(),facility.management.snapshot(),logistics.state.snapshot(),upgrades.state.snapshot()]
 
 func save_shift(path: String="", backup: bool=false) -> bool:
 	if end_screen.visible or player.position.y < -.1:return false
@@ -584,7 +591,9 @@ func apply_snapshot(d: Array) -> bool:
 		facility.reset();facility.business.shipment_base=production.state.shipments
 	if d[0]>=13:facility.management.restore(d[25])
 	else:facility.management.reset()
-	career.sync()
+	if d[0]>=14:logistics.restore(d[26]);upgrades.restore(d[27])
+	else:logistics.reset();upgrades.reset()
+	logistics.sync();forms.sync();career.sync()
 	inspected=false
 	end_screen.get_child(0).text="СМЕНА ПРЕРВАНА\n\nНесчастный случай на производстве.\n\nR — начать заново · F9 — загрузить запись"
 	end_screen.hide()

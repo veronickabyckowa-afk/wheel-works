@@ -41,7 +41,7 @@ func architecture(hall:Node3D)->void:
 	block(Vector3(26,2.75,-6),Vector3(.2,5.5,12));block(Vector3(26,2.75,-22),Vector3(.2,5.5,12));block(Vector3(26,4.35,-14),Vector3(.2,2.3,4))
 	# Annex footprint, separated from storage routes. A lease is required for entry.
 	block(Vector3(31.5,-.13,-14),Vector3(11,.26,12),"concrete")
-	block(Vector3(37,2.75,-14),Vector3(.2,5.5,12));block(Vector3(31.5,2.75,-8),Vector3(11,5.5,.2));block(Vector3(31.5,2.75,-20),Vector3(11,5.5,.2));block(Vector3(31.5,5.6,-14),Vector3(11,.2,12),"concrete")
+	block(Vector3(37,2.75,-10.05),Vector3(.2,5.5,4.1));block(Vector3(37,2.75,-17.95),Vector3(.2,5.5,4.1));block(Vector3(37,4.55,-14),Vector3(.2,1.9,3.8));block(Vector3(31.5,2.75,-8),Vector3(11,5.5,.2));block(Vector3(31.5,2.75,-20),Vector3(11,5.5,.2));block(Vector3(31.5,5.6,-14),Vector3(11,.2,12),"concrete")
 	for x in [28.,32.,36.]:
 		geo.box(self,Vector3(x,5.25,-14),Vector3(.14,.28,12),"dark")
 		for z in [-10.,-14.,-18.]:
@@ -177,9 +177,10 @@ func tick(dt:float,speed:float)->void:
 	if speed>.1:state.resting=false
 	business.tick(dt,game.session.minutes);business.sync_shipments(game.production.state.shipments)
 	if not management.owned:business.rent_tick(game.session.day())
-	management.tick(business,dt,game.session.day(),game.session.minute_of_day(),game.session.minutes,game.session.period()=="Рабочая смена",state.power)
+	var additional:bool=is_instance_valid(game.upgrades) and management.rank>=2 and game.upgrades.state.extra_shift(business,game.session.day(),game.session.minute_of_day())
+	management.tick(business,dt,game.session.day(),game.session.minute_of_day(),game.session.minutes,game.session.period()=="Рабочая смена" or additional,state.power)
 	if not business.rented and game.player.position.x<25.5:state.doors.annex=false
-	state.tick(dt,speed,game.practice.state.heavy() or game.handling.owns_hands(),game.career.state.active and management.rank<3)
+	state.tick(dt*(1.35 if is_instance_valid(game.upgrades) and game.upgrades.state.hard else 1.),speed,game.practice.state.heavy() or game.handling.owns_hands(),game.career.state.active and management.rank<3)
 	if state.health<=0. and game.career.state.active and management.rank<3:game.show_exhaustion()
 	sync();var id:=ray();focus.visible=not id.is_empty();focus.text=game.settings.key_name("interact")+"  ·  "+LABELS.get(id,Economy.NAMES.get(id,id))
 func sync()->void:

@@ -38,7 +38,7 @@ func drink()->bool:
 	water_servings-=1;water=minf(100.,water+40.);return true
 func refill(business:RefCounted)->bool:
 	if water_servings>5 or business.stock.water<=0:return false
-	business.stock.water-=1;water_servings+=10;supplies_used+=1;return true
+	business.change_stock("water",-1);water_servings+=10;supplies_used+=1;return true
 func snapshot()->Dictionary:return {"doors":doors.duplicate(),"ventilation":ventilation,"power":power,"cabinet":cabinet,"hygiene":hygiene,"health":health,"food":food,"water":water,"energy":energy,"spent":spent,"water_servings":water_servings,"resting":resting,"supplies_used":supplies_used}
 static func valid(d:Variant)->bool:
 	if not d is Dictionary or not d.has_all(["doors","ventilation","power","cabinet","hygiene","health","food","water","energy","spent","water_servings","resting","supplies_used"]):return false

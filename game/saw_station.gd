@@ -69,6 +69,7 @@ func input_action(action: String) -> bool:
 	if game.handling.owns_hands() or not game.practice.state.held().is_empty():game.notify_player("Освободи руки");return true
 	operate(id);return true
 func operate(id: String) -> bool:
+	if id=="start" and is_instance_valid(game.upgrades) and not game.upgrades.state.can_work("saw"):return false
 	if id=="start" and is_instance_valid(game.facility) and not game.facility.state.power:game.notify_player("Нет питания");return false
 	if id=="start" and not game.helmet:game.notify_player("Надень каску перед пуском");return false
 	var ok:=state.action(id)
@@ -83,7 +84,9 @@ func operate(id: String) -> bool:
 	else:game.notify_player("Операция недоступна: проверь состояние поста")
 	sync();return ok
 func tick(dt: float) -> void:
-	if state.tick(dt):game.notify_player("Распил завершён. Забери отрезок после открытия защиты")
+	if state.tick(dt*(game.upgrades.state.speed("saw") if is_instance_valid(game.upgrades) else 1.)):
+		if is_instance_valid(game.upgrades):game.upgrades.state.operation("saw")
+		game.notify_player("Распил завершён. Забери отрезок после открытия защиты")
 	angle+=dt*4. if state.running else 0.
 	sync()
 	var id:=ray()

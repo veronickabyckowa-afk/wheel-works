@@ -73,12 +73,12 @@ func action(id:String,verb:String,ppe:bool=true,enabled:bool=true)->bool:
 				if bracket_stage==4:brackets+=1;bracket_stage=0
 			return true
 	return false
-func tick(dt:float)->Array:
+func tick(dt:float,lathe_speed:float=1.)->Array:
 	var done:Array=[]
 	for id in NAMES:
 		var m:Dictionary=machines[id]
 		if not m.running:continue
-		m.time=minf(TIMES[id],m.time+maxf(0.,dt))
+		m.time=minf(TIMES[id],m.time+maxf(0.,dt)*(lathe_speed if id=="lathe" else 1.))
 		if m.time>=TIMES[id]:
 			m.running=false;m.ready=true;m.wear=mini(100,m.wear+(24 if difficult else 12));done.append(id)
 	return done

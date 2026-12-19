@@ -78,7 +78,7 @@ func sync()->void:
 	for id in State.NAMES:
 		var m:Dictionary=state.machines[id];displays[id].text=status(id);parts[id].visible=m.loaded
 func tick(dt:float)->void:
-	for id in state.tick(dt):game.notify_player(State.NAMES[id]+": цикл закончен")
+	for id in state.tick(dt,game.upgrades.state.speed("lathe") if is_instance_valid(game.upgrades) else 1.):game.notify_player(State.NAMES[id]+": цикл закончен")
 	for id in State.NAMES:
 		var m:Dictionary=state.machines[id]
 		if m.running:

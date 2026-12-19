@@ -305,7 +305,7 @@ func impact_use(id: String,dt: float) -> bool:
 	if state.held()!="impact" or not id.begins_with("bolt"):return false
 	var i:=int(id.trim_prefix("bolt"))
 	if i<0 or i>=4:return false
-	var ok:=state.fasten(i,dt*1.1)
+	var ok:=state.fasten(i,dt*(1.55 if is_instance_valid(game.upgrades) and "tool" in game.upgrades.state.installed else 1.1))
 	if ok:
 		impact_angle+=dt*TAU*10.*(-1 if state.reverse else 1);stroke=.7;tool_contact=game.camera.to_local(targets[id].global_position)
 		if not impact_active or not rig.active():rig.gesture("impact",targets[id].global_position)

@@ -54,6 +54,7 @@ func operate(id:String,action:String) -> bool:
 	var ok:=false;var target:Vector3=targets[id].global_position
 	if id.begins_with("take:") and action=="interact":
 		var d:=int(id.trim_prefix("take:"))
+		if is_instance_valid(game.logistics) and game.logistics.state.table_form==d:return false
 		if d==state.mounted and game.step==3 and (game.production.state.prepared or game.production.state.auto_time>0):
 			game.notify_player("Заверши текущую заливку");return false
 		ok=state.remove() if d==state.mounted else state.take(d)
@@ -70,7 +71,9 @@ func sync(immediate:bool=false) -> void:
 	for d in State.DIAMETERS:
 		var mold:Node3D=molds[d]
 		mold.global_transform=(held_anchor.global_transform if d==state.held else (mounted_anchor.global_transform if d==state.mounted else homes[d].global_transform))
-		targets["take:%d"%d].collision_layer=0 if d==state.held else 2
+		var on_table:bool=is_instance_valid(game.logistics) and game.logistics.state.table_form==d
+		if on_table:mold.global_position=game.logistics.table_deck.global_position+Vector3.UP*.09
+		targets["take:%d"%d].collision_layer=0 if d==state.held or on_table else 2
 		targets["home:%d"%d].collision_layer=2 if d==state.held else 0
 	targets.mount.collision_layer=2 if state.mounted==0 else 0
 	if state.held!=0:game.practice.rig.set_carry("two",held_anchor.position,immediate)

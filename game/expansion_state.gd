@@ -1,4 +1,5 @@
 extends RefCounted
+signal stock_changed
 ## Fictional enterprise balances and precision equipment; not real operating settings.
 const NAMES={"dip":"ДИП-300","edm":"Электроэрозия","super":"Супердрель","cnc_lathe":"Токарный ЧПУ","cnc_mill":"Фрезерный ЧПУ","laser":"Лазерная резка"}
 const PRICE={"dip":4500,"edm":0,"super":0,"cnc_lathe":6500,"cnc_mill":7000,"laser":8000}
@@ -57,6 +58,9 @@ func buy(id:String)->bool:
 	if not rented or not PRICE.has(id) or id in installed:return false
 	if not debit("purchase",NAMES[id],PRICE[id]):return false
 	purchases+=PRICE[id];installed.append(id);return true
+func change_stock(id:String,delta:int)->bool:
+	if not stock.has(id) or stock[id]+delta<0:return false
+	stock[id]+=delta;stock_changed.emit();return true
 func order(id:String,qty:int,now:float,fast:bool=false)->bool:
 	if not SUPPLIES.has(id) or qty<1 or qty>20 or deliveries.size()>=12:return false
 	var cost:int=SUPPLIES[id]*qty+(150 if fast else 0)
@@ -85,7 +89,7 @@ func action(id:String,verb:String,permit:bool,ppe:bool)->bool:
 			m.checked=true;return true
 		"load":
 			if not m.checked or m.loaded or m.ready or next_station()!=id or stock[MATERIALS[id]]<1:return false
-			stock[MATERIALS[id]]-=1;contract_cost+=SUPPLIES[MATERIALS[id]];m.loaded=true;return true
+			change_stock(MATERIALS[id],-1);contract_cost+=SUPPLIES[MATERIALS[id]];m.loaded=true;return true
 		"program":
 			if m.running or m.ready:return false
 			m.program=(m.program+1)%3;return true
@@ -108,7 +112,7 @@ func ship(price:int=-1)->bool:
 func tick(dt:float,now:float)->void:
 	for i in range(deliveries.size()-1,-1,-1):
 		var d:Dictionary=deliveries[i]
-		if now>=d.due:stock[d.id]+=d.qty;deliveries.remove_at(i)
+		if now>=d.due:change_stock(d.id,d.qty);deliveries.remove_at(i)
 	for id in NAMES:
 		var m:Dictionary=machines[id]
 		if m.running:
