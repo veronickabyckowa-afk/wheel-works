@@ -144,6 +144,11 @@ func refresh() -> void:
 		"enterprise_machines":enterprise_machines()
 		"enterprise_report":enterprise_report()
 		"staff":staff_view()
+		"management":management_view()
+		"market":market_view()
+		"queue":queue_view()
+		"team":team_view()
+		"finance":finance_view()
 		"advanced":advanced_view()
 		"vending","cooler":needs_view()
 		_:pause_view()
@@ -334,7 +339,7 @@ func home_view()->void:
 	title_label.text="WHEEL WORKS"
 	body.add_child(label("ПЕРВАЯ СМЕНА",30))
 	body.add_child(label("Из стажёра в владельца производства.",20))
-	body.add_child(label("Промышленный симулятор  /  Альфа 0.14.0",15))
+	body.add_child(label("Промышленный симулятор  /  Альфа 0.15.0",15))
 	body.add_child(button("Новая карьера",func():show_tab("profile")))
 	body.add_child(button("Загрузить сохранение",func():show_tab("load")))
 	body.add_child(button("Свободный цех",close_menu))
@@ -377,6 +382,7 @@ func mission_view()->void:
 			var entry:Array=p.TASKS[i]
 			line.add_child(label(("✓ " if i<p.stage else ("▶ " if i==p.stage else "· "))+entry[0],14))
 		body.add_child(label(p.TASKS[p.stage][2] if p.stage<8 else "Испытательный срок завершён. Самостоятельная работа доступна.",15))
+	if game.facility.unlocked():body.add_child(button("Карьерные задачи",func():show_tab("management")))
 	body.add_child(button("Навыки и баланс",func():show_tab("skills")))
 func skills_view()->void:
 	var st=game.career.state
@@ -511,13 +517,15 @@ func enterprise_view()->void:
 	var fac=game.facility;var b=fac.business
 	if not fac.unlocked():body.add_child(label("Доступ после квалификационного экзамена."));return
 	body.add_child(label("Бюджет предприятия: %d ₽  ·  Личный кошелёк: %d ₽"%[b.budget,fac.personal()],20))
-	body.add_child(label("Доход %d  ·  Расход %d  ·  Результат %d ₽"%[b.revenue,b.expense,b.revenue-b.expense],16))
+	var x=fac.management
+	body.add_child(label("Доход %d  ·  Расход %d  ·  Результат %d ₽"%[b.revenue-x.borrowed,b.expense-x.principal_paid,b.revenue-b.expense-x.borrowed+x.principal_paid],16))
 	body.add_child(label("Энергия %d · Обслуживание %d · Закупки %d · Аренда %d ₽"%[b.energy,b.repairs,b.purchases,b.rent_cost],15))
 	var row:=HBoxContainer.new();body.add_child(row)
 	for pair in [["Заказы","enterprise_orders"],["Закупки","enterprise_supply"],["Станки","enterprise_machines"],["Отчёт","enterprise_report"],["Коллектив","staff"]]:
 		row.add_child(button(pair[0],func():show_tab(pair[1])))
 	body.add_child(label("Аренда дополнительного помещения: "+("действует" if b.rented else "не оформлена")))
 	if not b.rented:body.add_child(button("Арендовать · 1 800 ₽ / 7 дней",func():b.lease(game.session.day());fac.sync();refresh()))
+	body.add_child(button("Управление предприятием",func():show_tab("management")))
 	body.add_child(button("В цех",close_menu))
 func staff_view()->void:
 	title_label.text="Сотрудники / текущая смена"
@@ -525,10 +533,12 @@ func staff_view()->void:
 	body.add_child(label("Смена: "+game.session.period(),18))
 	for i in c.workers.size():
 		body.add_child(label(c.PERSON_NAMES[i],19))
-		body.add_child(label("%s · Квалификация %d/5 · %s"%[c.TRAITS[i],c.SKILLS[i],c.staff_status(i)],15))
+		body.add_child(label("%s · Квалификация %d/5 · %s"%[c.TRAITS[i],game.facility.management.staff[i].skill if game.facility.management.active and game.facility.management.staff.has(i) else c.SKILLS[i],c.staff_status(i)],15))
+	body.add_child(button("Управление коллективом",func():show_tab("team")))
 	body.add_child(button("Назад",func():show_tab("skills")))
 func enterprise_orders()->void:
 	title_label.text="Специальные заказы"
+	if game.facility.management.active:queue_view();return
 	var b=game.facility.business
 	if b.contract.is_empty():
 		for k in b.RECIPE:
@@ -558,12 +568,13 @@ func enterprise_machines()->void:
 func enterprise_report()->void:
 	title_label.text="Отчёт и загрузка станков"
 	var b=game.facility.business
-	body.add_child(label("Чистый результат: %d ₽ · Спецзаказов: %d"%[b.revenue-b.expense,b.contracts_done],18))
+	var m=game.facility.management
+	body.add_child(label("Результат без основного долга: %d ₽ · Спецзаказов: %d"%[b.revenue-b.expense-m.borrowed+m.principal_paid,b.contracts_done],18))
 	body.add_child(label("Последний заказ: %s · Себестоимость %d ₽ · Маржа %+d ₽"%[b.last_contract,b.last_cost,b.last_profit],16))
 	var largest:="";var seconds:=-1.
 	for id in b.installed:
-		var m:Dictionary=b.machines[id];body.add_child(label("%s · %d циклов · %.1f с · износ %d%%"%[b.NAMES[id],m.cycles,m.seconds,m.wear],15))
-		if m.seconds>seconds:largest=id;seconds=m.seconds
+		var machine:Dictionary=b.machines[id];body.add_child(label("%s · %d циклов · %.1f с · износ %d%%"%[b.NAMES[id],machine.cycles,machine.seconds,machine.wear],15))
+		if machine.seconds>seconds:largest=id;seconds=machine.seconds
 	body.add_child(label("Наибольшая накопленная загрузка: "+b.NAMES.get(largest,"—"),15))
 	for row in b.ledger.slice(maxi(0,b.ledger.size()-3)):body.add_child(label("%s: %+d ₽"%[row.name,row.amount],14))
 	body.add_child(button("Назад",func():show_tab("enterprise")))
@@ -589,3 +600,103 @@ func needs_view()->void:
 	else:
 		for pair in [["Снек","snack"],["Кофе","coffee"],["Энергетик","energy"]]:body.add_child(button("%s · %d ₽"%[pair[0],st.COST[pair[1]]],func():st.vending(pair[1],f.personal());refresh()))
 	body.add_child(button("Закрыть",close_menu))
+
+func mg_action(action:Callable)->void:
+	var ok:bool=action.call()
+	game.facility.sync();game.career.sync();refresh()
+	footer.text="Выполнено" if ok else "Недоступно: проверь условия, баланс и текущий заказ"
+func management_view()->void:
+	title_label.text="Управление / карьерный рост"
+	var m=game.facility.management
+	if not game.facility.unlocked():body.add_child(label("Сначала пройди квалификационный экзамен."));return
+	if not m.active:
+		body.add_child(label("После квалификации можно взять ответственность за коллектив и бюджет."))
+		body.add_child(button("Начать управленческую карьеру",func():mg_action(func():return game.facility.business.contract.is_empty() and m.start(game.session.day()))))
+	else:
+		body.add_child(label(m.role()+"  ·  Рейтинг предприятия %d/100"%m.rating,21))
+		body.add_child(label("Бригадир: завершить обучение ученика (%d/1)"%m.trained))
+		body.add_child(label("Мастер: выполнить заказ силами коллектива (%d/1)"%m.team_done))
+		body.add_child(label("Директор: 3 заказа (%d/3), рейтинг ≥55 (%d)"%[m.completed,m.rating]))
+		body.add_child(label("Владелец: выкупить производство за 14 000 ₽"))
+		body.add_child(button("Получить повышение",func():mg_action(m.promote)))
+		var row:=HBoxContainer.new();body.add_child(row)
+		for p in [["Рынок","market"],["Очередь","queue"],["Коллектив","team"],["Финансы","finance"]]:row.add_child(button(p[0],func():show_tab(p[1])))
+		if m.notice!="":body.add_child(label(m.notice,15))
+	body.add_child(button("Назад",func():show_tab("enterprise")))
+func market_view()->void:
+	title_label.text="Рынок / заказчики"
+	var m=game.facility.management;var b=game.facility.business
+	body.add_child(button("Найти предложения на сегодня",func():mg_action(func():return m.search(game.session.day(),game.session.minutes))))
+	for j in m.offers:
+		var r:=HBoxContainer.new();body.add_child(r)
+		var l:=label("%s · %s ×%d · %d ₽/партия"%[j.customer,m.TITLES[j.recipe],j.batches,j.price],15);l.size_flags_horizontal=Control.SIZE_EXPAND_FILL;r.add_child(l)
+		r.add_child(button("В очередь",func():mg_action(func():return m.enqueue(j.id,game.session.minutes))))
+		body.add_child(label("Осталось %.0f мин · %s · рыночный ориентир %d ₽"%[maxf(0.,j.due-game.session.minutes),"Срочный" if j.urgent else "Обычный",b.REVENUE[j.recipe]],14))
+	for i in 3:
+		var recipe:String=b.RECIPE.keys()[i]
+		body.add_child(label("%s · предложение конкурента %d ₽ / %s"%[m.COMPETITORS[i],m.competing_price(recipe,i,game.session.day()),m.TITLES[recipe]],14))
+	body.add_child(button("Очередь заказов",func():show_tab("queue")))
+	body.add_child(button("Назад",func():show_tab("management")))
+func queue_view()->void:
+	title_label.text="Диспетчерская / очередь"
+	var m=game.facility.management;var b=game.facility.business
+	if not m.active:body.add_child(button("Начать управление",func():show_tab("management")));return
+	body.add_child(label("Узкое место: "+m.bottleneck(b,game.facility.state.power),15))
+	if not m.current.is_empty():
+		var j:Dictionary=m.current
+		body.add_child(label("№%d · %s · партия %d/%d · операция %d/2"%[j.id,m.TITLES[j.recipe],j.done+1,j.batches,b.phase],19))
+		body.add_child(label("Срок: %.0f мин · качество %d%% · %s"%[j.due-game.session.minutes,j.quality,"Исполнитель: "+m.NAMES[m.assigned] if m.assigned!=-1 else "Самостоятельно"]))
+		var id:String=b.next_station()
+		if id!="":
+			var mat:String=b.MATERIALS[id];body.add_child(label("Следующий пост: %s · запас %s %d · износ %d%%"%[b.NAMES[id],mat,b.stock[mat],b.machines[id].wear],15))
+		elif b.phase==2:body.add_child(button("Отгрузить готовую партию",func():mg_action(func():return m.finish_batch(b,game.session.minutes))))
+		if m.assigned!=-1:body.add_child(button("Снять назначение (ручное управление)",func():m.stop_assignment();refresh()))
+		elif m.rank>=1:
+			var r:=HBoxContainer.new();body.add_child(r)
+			for i in m.STAFF:
+				if m.staff[i].employed:r.add_child(button(m.NAMES[i],func():mg_action(func():return m.assign(i))))
+	else:body.add_child(button("Запустить первый заказ из очереди",func():mg_action(func():return m.begin(b))))
+	var scroll:=ScrollContainer.new();scroll.custom_minimum_size.y=140;body.add_child(scroll)
+	var list:=VBoxContainer.new();list.size_flags_horizontal=Control.SIZE_EXPAND_FILL;scroll.add_child(list)
+	for index in m.queue.size():
+		var j=m.queue[index];var r:=HBoxContainer.new();list.add_child(r)
+		var l:=label("№%d · %s ×%d · %d ₽"%[j.id,m.TITLES[j.recipe],j.batches,j.price],15);l.size_flags_horizontal=Control.SIZE_EXPAND_FILL;r.add_child(l)
+		if index>0:r.add_child(button("Выше",func():mg_action(func():return m.prioritize(index))))
+		r.add_child(button("Отказ",func():mg_action(func():return m.cancel(index))))
+	body.add_child(button("Рынок",func():show_tab("market")))
+	body.add_child(button("Назад",func():show_tab("management")))
+func team_view()->void:
+	title_label.text="Коллектив / управление"
+	var m=game.facility.management;var b=game.facility.business
+	if not m.active:body.add_child(button("Начать управление",func():show_tab("management")));return
+	body.add_child(label("Ученик: %s · Наставник: %s"%[m.NAMES.get(m.learner,"не выбран"),m.NAMES.get(m.instructor,"Сергей" if m.instructor==0 else "—")],16))
+	for i in m.STAFF:
+		var w:Dictionary=m.staff[i];var r:=HBoxContainer.new();body.add_child(r)
+		var l:=label("%s · %s · навык %d/5 · %d ₽"%[m.NAMES[i],"в штате" if w.employed else "уволен",w.skill,w.salary],16);l.size_flags_horizontal=Control.SIZE_EXPAND_FILL;r.add_child(l)
+		if w.employed:
+			r.add_child(button("Учить",func():mg_action(func():return m.teach(b,i,game.session.minutes))))
+			if m.rank>=1:r.add_child(button("Уволить",func():mg_action(func():return m.fire(i))))
+			var other:=HBoxContainer.new();body.add_child(other)
+			other.add_child(label("Мотивация %d · усталость %d"%[w.motivation,w.fatigue],14))
+			if m.rank>=1:
+				other.add_child(button("−50 ₽",func():mg_action(func():return m.salary(i,maxi(150,w.salary-50)))))
+				other.add_child(button("+50 ₽",func():mg_action(func():return m.salary(i,mini(420,w.salary+50)))))
+		elif m.rank>=1:r.add_child(button("Нанять",func():mg_action(func():return m.hire(b,i))))
+	body.add_child(button("Назад",func():show_tab("management")))
+func finance_view()->void:
+	title_label.text="Финансы / развитие"
+	var m=game.facility.management;var b=game.facility.business
+	body.add_child(label("Касса %d ₽ · кредитный долг %d ₽ · задолженность по зарплате %d ₽"%[b.budget,m.debt,m.arrears],19))
+	body.add_child(label("ФОТ %d ₽ · проценты %d ₽ · премии %d ₽ · штрафы %d ₽"%[m.wages,m.interest,m.bonuses,m.penalties],16))
+	body.add_child(label("Рекламации %d · к возврату %d ₽ · рейтинг %d/100"%[m.returns,m.refund_due,m.rating],16))
+	var row:=HBoxContainer.new();body.add_child(row)
+	row.add_child(button("Кредит 5 000 ₽",func():mg_action(func():return m.finance(b,5000,game.session.day()))))
+	row.add_child(button("Погасить 1 000 ₽",func():mg_action(func():return m.repay(b))))
+	row.add_child(button("Оплатить возвраты",func():mg_action(func():return m.refund(b))))
+	body.add_child(button("Автозаказ при остатке <2: "+("вкл." if m.auto_buy else "выкл."),func():m.auto_buy=not m.auto_buy;refresh()))
+	body.add_child(button("Выкупить помещение · 14 000 ₽" if not m.owned else "Помещение в собственности",func():mg_action(func():return m.buy_property(b,game.session.day()))))
+	body.add_child(button("Продвижение бренда · 600 ₽ · уровень %d/5"%m.brand,func():mg_action(func():return m.advertise(b))))
+	if m.insolvency:body.add_child(button("Антикризисная помощь",func():mg_action(func():return m.rescue(b,game.session.day()))))
+	for j in m.history.slice(maxi(0,m.history.size()-3)):
+		body.add_child(label("№%d · %s · выручка %d ₽ · прямые затраты %d ₽"%[j.id,j.result,j.payout,j.cost],14))
+	body.add_child(button("Назад",func():show_tab("management")))

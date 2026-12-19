@@ -12,6 +12,7 @@ const MetalState=preload("res://metal_state.gd")
 const ProbationState=preload("res://probation_state.gd")
 const FacilityState=preload("res://facility_state.gd")
 const ExpansionState=preload("res://expansion_state.gd")
+const ManagementState=preload("res://management_state.gd")
 const LEGACY := "user://shift_v1.ww"
 const ROOT := "user://slots/"
 const SLOT_COUNT := 3
@@ -21,7 +22,7 @@ func path_for(slot: int, automatic: bool=false) -> String:
 	return directory+"slot_%d%s.ww" % [slot+1,"_auto" if automatic else ""]
 func valid(d: Variant) -> bool:
 	if not d is Array or d.size()<11:return false
-	if (d[0]==1 and d.size()!=11) or (d[0]==2 and d.size()!=13) or (d[0]==3 and d.size()!=14) or (d[0]==4 and d.size()!=15) or (d[0]==5 and d.size()!=16) or (d[0]==6 and d.size()!=17) or (d[0]==7 and d.size()!=18) or (d[0]==8 and d.size()!=19) or (d[0]==9 and d.size()!=20) or (d[0]==10 and d.size()!=21) or (d[0]==11 and d.size()!=23) or (d[0]==12 and d.size()!=25) or d[0] not in [1,2,3,4,5,6,7,8,9,10,11,12]:return false
+	if (d[0]==1 and d.size()!=11) or (d[0]==2 and d.size()!=13) or (d[0]==3 and d.size()!=14) or (d[0]==4 and d.size()!=15) or (d[0]==5 and d.size()!=16) or (d[0]==6 and d.size()!=17) or (d[0]==7 and d.size()!=18) or (d[0]==8 and d.size()!=19) or (d[0]==9 and d.size()!=20) or (d[0]==10 and d.size()!=21) or (d[0]==11 and d.size()!=23) or (d[0]==12 and d.size()!=25) or (d[0]==13 and d.size()!=26) or d[0] not in [1,2,3,4,5,6,7,8,9,10,11,12,13]:return false
 	var types=[TYPE_INT,TYPE_VECTOR3,TYPE_VECTOR3,TYPE_FLOAT,TYPE_FLOAT,TYPE_INT,TYPE_FLOAT,TYPE_BOOL,TYPE_BOOL,TYPE_INT,TYPE_VECTOR3]
 	for i in types.size():
 		if typeof(d[i])!=types[i]:return false
@@ -48,6 +49,11 @@ func valid(d: Variant) -> bool:
 	if d[0]>=12:
 		if not FacilityState.valid(d[23]) or not ExpansionState.valid(d[24]):return false
 		if d[23].spent>d[20].balance+d[22].wallet:return false
+	if d[0]>=13:
+		if not ManagementState.valid(d[25]):return false
+		if d[25].active and d[20].active and d[22].stage!=8:return false
+		if d[25].owned and not d[24].rented:return false
+		if not d[25].current.is_empty() and d[24].contract!=d[25].current.recipe and d[24].contract!="":return false
 	return true
 func read(path: String) -> Array:
 	var file:=FileAccess.open(path,FileAccess.READ)

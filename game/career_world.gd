@@ -245,7 +245,14 @@ func scheduled_motion(i:int,dt:float)->float:
 		w.stuck+=dt
 		if w.stuck>4.:w.path=staff_path(i,BREAK_DEST[i] if is_break else w.home);w.stuck=0.
 	return speed
+func employed(i:int)->bool:
+	return not is_instance_valid(game.facility) or not game.facility.management.active or not game.facility.management.staff.has(i) or game.facility.management.staff[i].employed
 func staff_status(i:int)->String:
+	if not employed(i):return "Уволен"
+	if is_instance_valid(game.facility) and game.facility.management.active:
+		var m=game.facility.management
+		if m.assigned==i:return "Назначен на заказ"
+		if m.learner==i and m.training_until>=0.:return "Обучение"
 	var w:Dictionary=workers[i]
 	if not w.path.is_empty():return "В пути"
 	if game.session.period() in ["Перерыв","Обед"]:return "Перерыв"
@@ -258,9 +265,11 @@ func ambient_dialogue(dt:float)->void:
 	if game.session.period() not in ["Перерыв","Обед"]:return
 	for i in workers.size():
 		var a:Dictionary=workers[i]
+		if not employed(i):continue
 		if a.body.position.distance_to(game.player.position)>4. or not a.path.is_empty():continue
 		for j in range(i+1,workers.size()):
 			var b:Dictionary=workers[j]
+			if not employed(j):continue
 			if b.body.position.distance_to(a.body.position)>2.7 or not b.path.is_empty():continue
 			a.talk=2.5;b.talk=2.5
 			game.notify_player(PERSON_NAMES[i]+": "+BREAK_LINES[i]+" / "+PERSON_NAMES[j]+": "+BREAK_LINES[j])
@@ -269,6 +278,7 @@ func tick(dt:float)->void:
 	clock+=dt;talking=maxf(0.,talking-dt);ambient_dialogue(dt)
 	for i in workers.size():
 		var w:Dictionary=workers[i];var body:CharacterBody3D=w.body
+		if not employed(i):continue
 		var speed:=0.
 		w.talk=maxf(0.,w.talk-dt)
 		var scheduled:bool=state.active and state.mission==8 and game.probation.qualified()
@@ -312,9 +322,14 @@ func sync()->void:
 	mission_hud.text=("%s · Стажёр  |  %d XP  |  %d ₽\n%s  ·  %s"%[state.name_text,state.xp,state.balance-(game.facility.state.spent if is_instance_valid(game.facility) else 0),State.TASKS[state.mission][0],State.TASKS[state.mission][2]]) if state.mission<8 else "Первый рабочий день завершён  ·  %d XP  ·  %d ₽"%[state.xp,state.balance-(game.facility.state.spent if is_instance_valid(game.facility) else 0)]
 	if state.active and state.mission==8:
 		var p=game.probation
-		mission_hud.text="%s · %s  |  %d XP  |  %d ₽\n%s"%[state.name_text,p.rank(),state.xp+p.xp,state.balance+p.wallet-(game.facility.state.spent if is_instance_valid(game.facility) else 0),p.TASKS[p.stage][2] if p.stage<8 else "Самостоятельные заказы доступны"]
+		mission_hud.text="%s · %s  |  %d XP  |  %d ₽\n%s"%[state.name_text,game.facility.management.role() if is_instance_valid(game.facility) and game.facility.management.active else p.rank(),state.xp+p.xp,state.balance+p.wallet-(game.facility.state.spent if is_instance_valid(game.facility) else 0),p.TASKS[p.stage][2] if p.stage<8 else "Самостоятельные заказы доступны"]
 	for key in targets:
 		if key!="kit":targets[key].collision_layer=2 if state.active else 0
+	for i in workers.size():
+		var present:=employed(i)
+		workers[i].body.visible=present;workers[i].body.collision_layer=1 if present else 0
+		if i>0 and not present:targets["worker%d"%i].collision_layer=0
+		if is_instance_valid(game.facility) and game.facility.management.active and game.facility.management.staff.has(i):workers[i].skill=game.facility.management.staff[i].skill
 func restore(d:Dictionary)->void:
 	state.restore(d);locker_open=state.mission>=3
 	for w in workers:w.period="";w.path=[];w.stuck=0.

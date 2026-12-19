@@ -100,10 +100,11 @@ func action(id:String,verb:String,permit:bool,ppe:bool)->bool:
 			if not m.ready or next_station()!=id:return false
 			m.ready=false;m.loaded=false;m.secured=false;m.checked=false;m.cycles+=1;phase+=1;return true
 	return false
-func ship()->bool:
+func ship(price:int=-1)->bool:
 	if contract.is_empty() or phase!=2:return false
-	last_contract=contract;last_cost=contract_cost;last_profit=REVENUE[contract]-contract_cost
-	credit("Спецзаказ / "+contract,REVENUE[contract]);contracts_done+=1;contract="";phase=0;contract_cost=0;return true
+	var payout:int=REVENUE[contract] if price<0 else price
+	last_contract=contract;last_cost=contract_cost;last_profit=payout-contract_cost
+	credit("Спецзаказ / "+contract,payout);contracts_done+=1;contract="";phase=0;contract_cost=0;return true
 func tick(dt:float,now:float)->void:
 	for i in range(deliveries.size()-1,-1,-1):
 		var d:Dictionary=deliveries[i]

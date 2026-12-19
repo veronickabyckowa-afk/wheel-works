@@ -6,6 +6,7 @@ const POSTS={"edm":Vector3(17.2,1.3,-2.30),"super":Vector3(23.,1.3,-2.28),"dip":
 const LABELS={"gate":"Ворота","annex":"Дополнительный цех","wc":"Санузел","electric":"Электрощит","vent":"Вентиляция","cabinet":"Шкаф инструмента","sink":"Раковина","shower":"Душ","vending":"Автомат","cooler":"Кулер","rest":"Отдохнуть","computer":"Компьютер мастера","material":"Склад материала"}
 var state:=State.new()
 var business:=Economy.new()
+var management:=preload("res://management_state.gd").new()
 var geo:=Model.new()
 var game:Node
 var targets:Dictionary={}
@@ -166,16 +167,20 @@ func input_action(action:String)->bool:
 	if not use(id):game.notify_player("Проверь доступ и свободный проход.")
 	return true
 func operate(id:String,verb:String)->bool:
+	if management.assigned!=-1 and verb!="stop":return false
+	if verb=="stop" and management.assigned!=-1:management.stop_assignment()
 	var ok:=business.action(id,verb,unlocked() and state.power,game.helmet and game.production.state.glasses)
 	if ok and verb=="start":game.menu.close_menu()
 	if ok:game.session.emit_event("enterprise",Economy.NAMES[id]+" / "+verb)
 	sync();return ok
 func tick(dt:float,speed:float)->void:
 	if speed>.1:state.resting=false
-	business.tick(dt,game.session.minutes);business.sync_shipments(game.production.state.shipments);business.rent_tick(game.session.day())
+	business.tick(dt,game.session.minutes);business.sync_shipments(game.production.state.shipments)
+	if not management.owned:business.rent_tick(game.session.day())
+	management.tick(business,dt,game.session.day(),game.session.minute_of_day(),game.session.minutes,game.session.period()=="Рабочая смена",state.power)
 	if not business.rented and game.player.position.x<25.5:state.doors.annex=false
-	state.tick(dt,speed,game.practice.state.heavy() or game.handling.owns_hands(),game.career.state.active)
-	if state.health<=0. and game.career.state.active:game.show_exhaustion()
+	state.tick(dt,speed,game.practice.state.heavy() or game.handling.owns_hands(),game.career.state.active and management.rank<3)
+	if state.health<=0. and game.career.state.active and management.rank<3:game.show_exhaustion()
 	sync();var id:=ray();focus.visible=not id.is_empty();focus.text=game.settings.key_name("interact")+"  ·  "+LABELS.get(id,Economy.NAMES.get(id,id))
 func sync()->void:
 	for id in doors:
@@ -191,6 +196,6 @@ func sync()->void:
 		var m:Dictionary=business.machines[id];workpieces[id].visible=m.loaded
 		if m.running:workpieces[id].rotation.y+=.05
 		displays[id].text="ГОТОВО" if m.ready else ("%.1f с"%m.left if m.running else "ПРОГ. %d"%(m.program+1))
-	needs_hud.visible=game.career.state.active;needs_hud.text="Здоровье %d · Еда %d · Вода %d · Энергия %d · Кошелёк %d ₽"%[state.health,state.food,state.water,state.energy,personal()]
-func reset()->void:state.reset();business.reset();sync()
+	needs_hud.visible=game.career.state.active and management.rank<3;needs_hud.text="Здоровье %d · Еда %d · Вода %d · Энергия %d · Кошелёк %d ₽"%[state.health,state.food,state.water,state.energy,personal()]
+func reset()->void:state.reset();business.reset();management.reset();sync()
 func restore(d:Dictionary,b:Dictionary)->void:state.restore(d);business.restore(b);sync()

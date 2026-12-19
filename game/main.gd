@@ -131,7 +131,7 @@ func _ready() -> void:
 	var hud := CanvasLayer.new()
 	add_child(hud)
 	var title := Label.new()
-	title.text="WHEEL WORKS     /     Смена  /  0.14.0"
+	title.text="WHEEL WORKS     /     Смена  /  0.15.0"
 	title.position=Vector2(26,22)
 	title.add_theme_font_size_override("font_size",20)
 	title.add_theme_color_override("font_shadow_color",Color.BLACK)
@@ -312,7 +312,7 @@ func _physics_process(delta:float) -> void:
 	if forms.state.held!=0:speed=minf(speed,2.1)
 	if practice.inspecting:speed=0.0
 	if career.state.kit==1:speed=minf(speed,2.0)
-	if career.state.active and facility.state.energy<20.:speed=minf(speed,1.8)
+	if career.state.active and facility.management.rank<3 and facility.state.energy<20.:speed=minf(speed,1.8)
 	player.velocity.x=d.x*speed
 	player.velocity.z=d.z*speed
 	player.velocity.y-=9.8*delta
@@ -529,7 +529,7 @@ func update_daylight() -> void:
 
 func make_snapshot() -> Array:
 	last_snapshot_ms=maxi(last_snapshot_ms+1,int(Time.get_unix_time_from_system()*1000.0))
-	return [12,player.position,player.velocity,yaw,pitch,step,busy,helmet,penalized,fines,spindle.rotation,last_snapshot_ms,session.snapshot(),practice.state.snapshot(),handling.snapshot(),saw.state.snapshot(),catalog.snapshot(),forms.state.snapshot(),prep.state.snapshot(),production.state.snapshot(),career.state.snapshot(),metal.state.snapshot(),probation.snapshot(),facility.state.snapshot(),facility.business.snapshot()]
+	return [13,player.position,player.velocity,yaw,pitch,step,busy,helmet,penalized,fines,spindle.rotation,last_snapshot_ms,session.snapshot(),practice.state.snapshot(),handling.snapshot(),saw.state.snapshot(),catalog.snapshot(),forms.state.snapshot(),prep.state.snapshot(),production.state.snapshot(),career.state.snapshot(),metal.state.snapshot(),probation.snapshot(),facility.state.snapshot(),facility.business.snapshot(),facility.management.snapshot()]
 
 func save_shift(path: String="", backup: bool=false) -> bool:
 	if end_screen.visible or player.position.y < -.1:return false
@@ -582,6 +582,9 @@ func apply_snapshot(d: Array) -> bool:
 	if d[0]>=12:facility.restore(d[23],d[24])
 	else:
 		facility.reset();facility.business.shipment_base=production.state.shipments
+	if d[0]>=13:facility.management.restore(d[25])
+	else:facility.management.reset()
+	career.sync()
 	inspected=false
 	end_screen.get_child(0).text="СМЕНА ПРЕРВАНА\n\nНесчастный случай на производстве.\n\nR — начать заново · F9 — загрузить запись"
 	end_screen.hide()
