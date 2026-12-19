@@ -1,0 +1,75 @@
+extends RefCounted
+const State = preload("res://session_state.gd")
+const LEGACY := "user://shift_v1.ww"
+const ROOT := "user://slots/"
+const SLOT_COUNT := 3
+const MAX_BYTES := 262144
+var directory := ROOT
+func path_for(slot: int, automatic: bool=false) -> String:
+	return directory+"slot_%d%s.ww" % [slot+1,"_auto" if automatic else ""]
+func valid(d: Variant) -> bool:
+	if not d is Array or d.size()<11:return false
+	if (d[0]==1 and d.size()!=11) or (d[0]==2 and d.size()!=13) or d[0] not in [1,2]:return false
+	var types=[TYPE_INT,TYPE_VECTOR3,TYPE_VECTOR3,TYPE_FLOAT,TYPE_FLOAT,TYPE_INT,TYPE_FLOAT,TYPE_BOOL,TYPE_BOOL,TYPE_INT,TYPE_VECTOR3]
+	for i in types.size():
+		if typeof(d[i])!=types[i]:return false
+	if not d[1].is_finite() or not d[2].is_finite() or not d[10].is_finite():return false
+	if not is_finite(d[3]) or not is_finite(d[4]) or not is_finite(d[6]) or absf(d[4])>1.36:return false
+	if d[5]<0 or d[5]>9 or d[6]<0 or d[6]>4 or (d[6]>0 and d[5]!=1) or d[9]<0:return false
+	if d[0]==2 and (typeof(d[11])!=TYPE_INT or d[11]<0 or not State.new().valid(d[12])):return false
+	return true
+func read(path: String) -> Array:
+	var file:=FileAccess.open(path,FileAccess.READ)
+	if not file or file.get_length()<=32 or file.get_length()>MAX_BYTES:return []
+	var digest:=file.get_buffer(32)
+	var payload:=file.get_buffer(file.get_length()-32)
+	file.close()
+	if digest!=sha256(payload):return []
+	var d=bytes_to_var(payload)
+	return d if valid(d) else []
+func sha256(payload: PackedByteArray) -> PackedByteArray:
+	var h:=HashingContext.new()
+	h.start(HashingContext.HASH_SHA256)
+	h.update(payload)
+	return h.finish()
+func write(path: String,data: Array, backup: bool=false) -> bool:
+	if not valid(data):return false
+	var absolute:=ProjectSettings.globalize_path(path)
+	if DirAccess.make_dir_recursive_absolute(absolute.get_base_dir())!=OK:return false
+	var payload:=var_to_bytes(data)
+	var out:=FileAccess.open(path+".tmp",FileAccess.WRITE)
+	if not out:return false
+	out.store_buffer(sha256(payload))
+	out.store_buffer(payload)
+	out.flush()
+	var ok:=out.get_error()==OK
+	out.close()
+	if not ok or read(path+".tmp").is_empty():return false
+	# Only rotate a verified primary, never replace a good backup with corruption.
+	if backup and not read(path).is_empty():
+		if DirAccess.copy_absolute(absolute,absolute+".bak.tmp")!=OK:return false
+		if DirAccess.rename_absolute(absolute+".bak.tmp",absolute+".bak")!=OK:return false
+	return DirAccess.rename_absolute(absolute+".tmp",absolute)==OK
+func candidates(slot: int) -> Array:
+	var result: Array=[]
+	for automatic in [false,true]:
+		var base:=path_for(slot,automatic)
+		for suffix in ["",".bak"]:
+			var p: String=base+suffix
+			var d:=read(p)
+			if not d.is_empty():
+				result.append({"path":p,"data":d,"time":int(d[11]) if d[0]==2 else FileAccess.get_modified_time(p)*1000,"auto":automatic,"backup":suffix!=""})
+	result.sort_custom(func(a,b):return a.time>b.time or (a.time==b.time and not a.backup and b.backup))
+	return result
+func has_files(slot: int) -> bool:
+	for auto in [false,true]:
+		for suffix in ["",".bak"]:
+			if FileAccess.file_exists(path_for(slot,auto)+suffix):return true
+	return false
+func erase(slot: int) -> bool:
+	var ok:=true
+	for auto in [false,true]:
+		for suffix in ["",".bak",".tmp",".bak.tmp"]:
+			var p: String=path_for(slot,auto)+suffix
+			if FileAccess.file_exists(p):ok=DirAccess.remove_absolute(ProjectSettings.globalize_path(p))==OK and ok
+	return ok

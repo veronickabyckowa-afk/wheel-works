@@ -6,8 +6,27 @@ var pitch := 0.0
 var zone_label: Label
 var points: Array = []
 var inspected := false
+const Session = preload("res://session_state.gd")
+const Store = preload("res://save_store.gd")
+const Settings = preload("res://game_settings.gd")
+const Menu = preload("res://session_menu.gd")
+var session := Session.new()
+var store := Store.new()
+var settings := Settings.new()
+var menu: Control
+var help: Label
+var time_label: Label
+var world_env: Environment
+var daylight_sun: DirectionalLight3D
+var autosave_deadline := 0
+var slot_armed := false
+var last_snapshot_ms := 0
 
 func _ready() -> void:
+	settings.read()
+	slot_armed=not store.has_files(settings.active_slot)
+	reset_autosave_timer()
+	world_env=null
 	var model = load("res://assets/workshop.glb") as PackedScene
 	if model == null:
 		push_error("Workshop geometry missing")
@@ -41,12 +60,14 @@ func _ready() -> void:
 	env.ambient_light_energy = 0.55
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env_node.environment = env
+	world_env=env
 	add_child(env_node)
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-38,-66,0)
 	sun.light_color = Color("e4e9ef")
 	sun.light_energy = 0.75
 	add_child(sun)
+	daylight_sun=sun
 	for x in [-5.5,0.,5.5,17.,23.]:
 		var end_z := 35 if x<10 else 27
 		for y in range(3,end_z,6):
@@ -84,19 +105,25 @@ func _ready() -> void:
 	var hud := CanvasLayer.new()
 	add_child(hud)
 	var title := Label.new()
-	title.text="WHEEL WORKS     /     Смена  /  05.1"
+	title.text="WHEEL WORKS     /     Смена  /  0.6"
 	title.position=Vector2(26,22)
 	title.add_theme_font_size_override("font_size",20)
 	title.add_theme_color_override("font_shadow_color",Color.BLACK)
 	title.add_theme_constant_override("shadow_outline_size",3)
 	hud.add_child(title)
-	var help := Label.new()
-	help.text="WASD — движение  ·  мышь — обзор  ·  H — каска  ·  E — осмотр  ·  Esc — курсор  ·  F5 — сохранить  ·  F9 — загрузить"
+	help = Label.new()
+	refresh_help()
 	help.position=Vector2(26,52)
 	help.add_theme_font_size_override("font_size",16)
 	help.add_theme_color_override("font_shadow_color",Color.BLACK)
 	help.add_theme_constant_override("shadow_outline_size",3)
 	hud.add_child(help)
+	time_label=Label.new()
+	time_label.position=Vector2(26,78)
+	time_label.add_theme_font_size_override("font_size",15)
+	time_label.add_theme_color_override("font_shadow_color",Color.BLACK)
+	time_label.add_theme_constant_override("shadow_outline_size",3)
+	hud.add_child(time_label)
 	zone_label=Label.new()
 	zone_label.position=Vector2(26,103)
 	zone_label.add_theme_font_size_override("font_size",19)
@@ -128,14 +155,19 @@ func _ready() -> void:
 	hud.add_child(end_screen)
 	end_screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var message=Label.new()
-	message.text="СМЕНА ПРЕРВАНА\n\nНесчастный случай у токарного станка. Персонаж погиб.\nДождись полной остановки перед осмотром.\n\nR    /    Начать смену заново"
+	message.text="СМЕНА ПРЕРВАНА\n\nНесчастный случай у токарного станка. Персонаж погиб.\nДождись полной остановки перед осмотром.\n\nR    /    Начать смену заново     ·     F9    /    Загрузить запись"
 	message.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	message.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	message.add_theme_font_size_override("font_size",27)
 	end_screen.add_child(message)
 	message.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	end_screen.hide()
+	menu=Menu.new()
+	hud.add_child(menu)
+	menu.setup(self)
+	update_daylight()
 	Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
+	if not slot_armed:menu.open_menu("load")
 
 func collider(p:Vector3,s:Vector3,angle:float=0.) -> void:
 	var body := StaticBody3D.new()
@@ -148,8 +180,26 @@ func collider(p:Vector3,s:Vector3,angle:float=0.) -> void:
 	body.add_child(node)
 	add_child(body)
 
+func refresh_help() -> void:
+	if not is_instance_valid(help):return
+	help.text="%s%s%s%s — движение  ·  %s — каска  ·  %s — осмотр  ·  %s — инвентарь  ·  %s — сохранить  ·  %s — загрузить  ·  Esc — меню" % [settings.key_name("move_forward"),settings.key_name("move_left"),settings.key_name("move_back"),settings.key_name("move_right"),settings.key_name("helmet"),settings.key_name("inspect"),settings.key_name("inventory"),settings.key_name("save"),settings.key_name("load")]
+
+func _input(event: InputEvent) -> void:
+	if not is_instance_valid(menu) or not menu.visible:return
+	if event is InputEventKey and event.pressed and not event.echo:
+		if menu.receive_key(event.physical_keycode):get_viewport().set_input_as_handled()
+		elif event.physical_keycode==KEY_ESCAPE:
+			menu.close_menu()
+			get_viewport().set_input_as_handled()
+
+func pressed(event: InputEvent, action: String) -> bool:
+	return event is InputEventKey and event.pressed and not event.echo and event.physical_keycode==settings.bindings[action]
+
 func _unhandled_input(event:InputEvent) -> void:
-	if not is_instance_valid(player): return
+	if not is_instance_valid(player) or not is_instance_valid(menu) or menu.visible:return
+	if pressed(event,"load"):
+		menu.open_menu("load")
+		return
 	if end_screen.visible:
 		if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode==KEY_R: restart()
 		return
@@ -159,36 +209,37 @@ func _unhandled_input(event:InputEvent) -> void:
 		player.rotation.y=yaw
 		camera.rotation.x=pitch
 	if event is InputEventKey and event.pressed and not event.echo:
-		if event.physical_keycode==KEY_F5 or event.physical_keycode==KEY_F9:
-			if event.physical_keycode==KEY_F5: notice.text="Смена сохранена" if save_shift() else "Не удалось записать смену"
-			else: notice.text="Смена загружена" if load_shift() else "Нет доступной записи этой смены"
-			until_ms=Time.get_ticks_msec()+2700
-			return
-		if event.physical_keycode==KEY_ESCAPE:
-			Input.mouse_mode=Input.MOUSE_MODE_VISIBLE if Input.mouse_mode==Input.MOUSE_MODE_CAPTURED else Input.MOUSE_MODE_CAPTURED
-		if event.physical_keycode==KEY_H:
+		if event.physical_keycode==KEY_ESCAPE or pressed(event,"pause"):menu.open_menu("pause");return
+		if pressed(event,"save"):menu.open_menu("save");return
+		if pressed(event,"inventory"):menu.open_menu("inventory");return
+		if pressed(event,"journal"):menu.open_menu("journal");return
+		if pressed(event,"helmet"):
 			helmet=not helmet
 			if helmet: penalized=false
-		if event.physical_keycode==KEY_E:
+		if pressed(event,"inspect"):
 			if busy>0 and available():
+				session.emit_event("safety","Смена прервана: несчастный случай")
 				end_screen.show()
 			else: inspected=not inspected
-		if event.physical_keycode==KEY_F: advance()
+		if pressed(event,"work"): advance()
 	if event is InputEventMouseButton and event.pressed:
 		Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
 
 func _physics_process(delta:float) -> void:
 	if not is_instance_valid(player):return
-	if end_screen.visible:return
+	if end_screen.visible or menu.visible:return
 	if Time.get_ticks_msec()>until_ms:notice.text=""
+	session.tick(delta)
+	update_daylight()
 	update_shift(delta)
+	maybe_autosave()
 	var v:=Vector2.ZERO
-	if Input.is_physical_key_pressed(KEY_W):v.y-=1
-	if Input.is_physical_key_pressed(KEY_S):v.y+=1
-	if Input.is_physical_key_pressed(KEY_A):v.x-=1
-	if Input.is_physical_key_pressed(KEY_D):v.x+=1
+	if Input.is_action_pressed("ww_move_forward"):v.y-=1
+	if Input.is_action_pressed("ww_move_back"):v.y+=1
+	if Input.is_action_pressed("ww_move_left"):v.x-=1
+	if Input.is_action_pressed("ww_move_right"):v.x+=1
 	var d:=player.transform.basis*Vector3(v.normalized().x,0,v.normalized().y)
-	var speed:=4.0 if Input.is_physical_key_pressed(KEY_SHIFT) else 2.5
+	var speed:=4.0 if Input.is_action_pressed("ww_sprint") else 2.5
 	player.velocity.x=d.x*speed
 	player.velocity.z=d.z*speed
 	player.velocity.y-=9.8*delta
@@ -210,7 +261,7 @@ func _physics_process(delta:float) -> void:
 		zone_label.text=""
 		inspected=false
 	else:
-		zone_label.text=str(nearest["title"])+( "\n"+str(nearest["desc"]) if inspected else "   [E]")
+		zone_label.text=str(nearest["title"])+( "\n"+str(nearest["desc"]) if inspected else "   ["+settings.key_name("inspect")+"]")
 
 const route = [13,1,10,8,7,27,16,14,0]
 const jobs = ["Отрезать заготовку","Выточить ступицу","Подготовить поверхность","Залить колесо","Выдержать форму","Подать воздух","Запрессовать подшипники","Собрать колесо","Передать на отгрузку"]
@@ -228,23 +279,31 @@ func available() -> bool:
 
 func advance():
 	if end_screen.visible or busy>0:return
-	if step==route.size():step=0
+	if step==route.size():
+		step=0
+		session.emit_event("order","Начат новый заказ")
 	elif available():
 		check_helmet()
 		if step==1:busy=4.0
-		else:step+=1
+		else:complete_step()
+
+func complete_step() -> void:
+	if step>=route.size():return
+	session.emit_event("order",jobs[step]+" — выполнено")
+	step+=1
+	if step==route.size():session.emit_event("order","Заказ отгружен")
 
 func show_job():
 	if busy>0:
 		order.text="  ТОКАРНЫЙ  /  Вращение   %.1f с    ·    Дождись остановки. Осмотр во время вращения смертельно опасен.  " % busy
 		return
 	if step==route.size():
-		order.text="  01    /    Колесо отгружено     ·     F    Повторить заказ  "
+		order.text="  01    /    Колесо отгружено     ·     %s    Повторить заказ  " % settings.key_name("work")
 		return
 	var a=points[route[step]].p
 	var local=player.to_local(Vector3(a[0],0,a[2]))
 	var arrow=["↑","↗","→","↘","↓","↙","←","↖"][posmod(roundi(atan2(local.x,-local.z)*4/PI),8)]
-	var hint="F    "+jobs[step] if available() else "%s    %.1f м" % [arrow,local.length()]
+	var hint=settings.key_name("work")+"    "+jobs[step] if available() else "%s    %.1f м" % [arrow,local.length()]
 	order.text="  КОЛЕСО    /    %02d из 09      %s       ·       %s  " % [step+1,points[route[step]].title,hint]
 
 var helmet=true
@@ -261,10 +320,11 @@ func check_helmet():
 	if not helmet and not penalized:
 		fines+=100
 		penalized=true
+		session.emit_event("safety","Штраф за отсутствие каски: 100 ₽")
 
 func update_shift(dt):
 	if player.position.y<2 and -player.position.z>5 and player.position.x<9:check_helmet()
-	status.text=("КАСКА НАДЕТА" if helmet else "БЕЗ КАСКИ    /    H   Надеть")+"     ·     Штрафы за смену   "+str(fines)+" ₽"
+	status.text=("КАСКА НАДЕТА" if helmet else "БЕЗ КАСКИ    /    "+settings.key_name("helmet")+"   Надеть")+"     ·     Штрафы за смену   "+str(fines)+" ₽"
 	status.modulate=Color.WHITE if helmet else Color("ff969a")
 	for i in people.size():
 		var person=people[i]
@@ -275,9 +335,12 @@ func update_shift(dt):
 	if busy>0:
 		spindle.rotate_x(minf(dt,busy)*TAU*1.5)
 		busy=maxf(0,busy-dt)
-		if busy==0:step+=1
+		if busy==0:complete_step()
 
 func restart():
+	session.reset()
+	slot_armed=false
+	reset_autosave_timer()
 	step=0
 	busy=0
 	spindle.rotation=Vector3.ZERO
@@ -295,42 +358,36 @@ func restart():
 
 var notice=Label.new()
 var until_ms=0
-var save_path="user://shift_v1.ww"
+var save_path="user://shift_v1.ww" # direct API compatibility for version 0.5.1 and tests
 
-func save_shift() -> bool:
+func notify_player(message: String) -> void:
+	notice.text=message
+	until_ms=Time.get_ticks_msec()+2700
+
+func update_daylight() -> void:
+	if not is_instance_valid(daylight_sun):return
+	var factor:=session.daylight()
+	daylight_sun.light_energy=lerpf(.04,.75,factor)
+	world_env.ambient_light_energy=lerpf(.22,.55,factor)
+	world_env.background_color=Color("19283d").lerp(Color("9da6b1"),factor)
+	daylight_sun.rotation_degrees.x=lerpf(-12,-63,sin(clampf((session.minute_of_day()/60.0-6)/12.0,0,1)*PI))
+	time_label.text="%s  ·  %s МСК  ·  %s  ·  Слот %d" % [session.date_text(),session.time_text(),session.period(),settings.active_slot+1]
+
+func make_snapshot() -> Array:
+	last_snapshot_ms=maxi(last_snapshot_ms+1,int(Time.get_unix_time_from_system()*1000.0))
+	return [2,player.position,player.velocity,yaw,pitch,step,busy,helmet,penalized,fines,spindle.rotation,last_snapshot_ms,session.snapshot()]
+
+func save_shift(path: String="", backup: bool=false) -> bool:
 	if end_screen.visible or player.position.y < -.1:return false
-	var snapshot=[1,player.position,player.velocity,yaw,pitch,step,busy,helmet,penalized,fines,spindle.rotation]
-	var payload=var_to_bytes(snapshot)
-	var hash_ctx=HashingContext.new()
-	hash_ctx.start(HashingContext.HASH_SHA256)
-	hash_ctx.update(payload)
-	var out=FileAccess.open(save_path+".tmp",FileAccess.WRITE)
-	if not out:return false
-	out.store_buffer(hash_ctx.finish())
-	out.store_buffer(payload)
-	out.flush()
-	var ok=out.get_error()==OK
-	out.close()
-	if not ok:return false
-	return DirAccess.rename_absolute(ProjectSettings.globalize_path(save_path+".tmp"),ProjectSettings.globalize_path(save_path))==OK
+	return store.write(save_path if path=="" else path,make_snapshot(),backup)
 
-func load_shift() -> bool:
-	var file=FileAccess.open(save_path,FileAccess.READ)
-	if not file or file.get_length()<=32 or file.get_length()>8192:return false
-	var digest=file.get_buffer(32)
-	var payload=file.get_buffer(file.get_length()-32)
-	file.close()
-	var hash_ctx=HashingContext.new()
-	hash_ctx.start(HashingContext.HASH_SHA256)
-	hash_ctx.update(payload)
-	if digest!=hash_ctx.finish():return false
-	var d=bytes_to_var(payload)
-	if not d is Array or d.size()!=11:return false
-	var types=[TYPE_INT,TYPE_VECTOR3,TYPE_VECTOR3,TYPE_FLOAT,TYPE_FLOAT,TYPE_INT,TYPE_FLOAT,TYPE_BOOL,TYPE_BOOL,TYPE_INT,TYPE_VECTOR3]
-	for i in types.size():
-		if typeof(d[i])!=types[i]:return false
-	if d[0]!=1 or not d[1].is_finite() or not d[2].is_finite() or not d[10].is_finite():return false
-	if d[5]<0 or d[5]>route.size() or d[6]<0 or d[6]>4 or (d[6]>0 and d[5]!=1) or d[9]<0:return false
+func load_shift(path: String="") -> bool:
+	var d:=store.read(save_path if path=="" else path)
+	if d.is_empty():return false
+	return apply_snapshot(d)
+
+func apply_snapshot(d: Array) -> bool:
+	if not store.valid(d):return false
 	player.position=d[1]
 	player.velocity=d[2]
 	yaw=d[3]
@@ -343,6 +400,45 @@ func load_shift() -> bool:
 	penalized=d[8]
 	fines=d[9]
 	spindle.rotation=d[10]
+	if d[0]==2:
+		session.restore(d[12])
+		last_snapshot_ms=maxi(last_snapshot_ms,d[11])
+	else:session.reset()
 	inspected=false
 	end_screen.hide()
+	update_daylight()
+	reset_autosave_timer()
+	return true
+
+func save_to_slot(slot: int) -> bool:
+	if slot<0 or slot>=store.SLOT_COUNT:return false
+	if not save_shift(store.path_for(slot),true):return false
+	settings.active_slot=slot
+	settings.save()
+	slot_armed=true
+	reset_autosave_timer()
+	return true
+
+func load_slot(slot: int, manual: bool=false) -> bool:
+	if slot<0 or slot>=store.SLOT_COUNT:return false
+	var candidates:=store.candidates(slot)
+	for entry in candidates:
+		if manual and entry.auto:continue
+		if apply_snapshot(entry.data):
+			settings.active_slot=slot
+			settings.save()
+			slot_armed=true
+			if entry.backup:session.emit_event("save","Восстановлена резервная запись")
+			return true
+	return false
+
+func reset_autosave_timer() -> void:
+	autosave_deadline=Time.get_ticks_msec()+settings.autosave_minutes*60000
+
+func maybe_autosave(now: int=-1) -> bool:
+	if now<0:now=Time.get_ticks_msec()
+	if settings.autosave_minutes==0 or not slot_armed or end_screen.visible or menu.visible or now<autosave_deadline:return false
+	if not save_shift(store.path_for(settings.active_slot,true),true):return false
+	reset_autosave_timer()
+	notify_player("Автосохранение")
 	return true

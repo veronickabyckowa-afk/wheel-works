@@ -1,0 +1,57 @@
+name: Windows build
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['game/**', '.github/workflows/windows-build.yml']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Install official Godot 4.8 and matching export templates
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $base = 'https://downloads.godotengine.org/?flavor=stable&version=4.8'
+          curl.exe --fail --location --retry 2 "$base&platform=windows.64&slug=win64.exe.zip" -o "$env:RUNNER_TEMP\godot.zip"
+          if ($LASTEXITCODE -ne 0) { throw 'Godot download failed' }
+          curl.exe --fail --location --retry 2 "$base&platform=templates&slug=export_templates.tpz" -o "$env:RUNNER_TEMP\templates.zip"
+          if ($LASTEXITCODE -ne 0) { throw 'Templates download failed' }
+          Expand-Archive "$env:RUNNER_TEMP\godot.zip" "$env:RUNNER_TEMP\godot"
+          Expand-Archive "$env:RUNNER_TEMP\templates.zip" "$env:RUNNER_TEMP\templates"
+          $target = "$env:APPDATA\Godot\export_templates\4.8.stable"
+          New-Item -ItemType Directory -Force $target | Out-Null
+          Copy-Item "$env:RUNNER_TEMP\templates\templates\windows_*_x86_64.exe" $target
+          $godot = Get-ChildItem "$env:RUNNER_TEMP\godot" -Recurse -Filter '*console.exe' | Select-Object -First 1
+          if (!$godot) { throw 'Godot console binary missing' }
+          "GODOT_EXE=$($godot.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - name: Import and build
+        shell: pwsh
+        run: |
+          & $env:GODOT_EXE --headless --path game --editor --import
+          if ($LASTEXITCODE -ne 0) { throw 'Import failed' }
+          New-Item -ItemType Directory -Force build | Out-Null
+          & $env:GODOT_EXE --headless --path game --export-release 'Windows Desktop' '../build/WheelWorks.exe'
+          if ($LASTEXITCODE -ne 0 -or !(Test-Path build/WheelWorks.exe)) { throw 'Export failed' }
+      - name: Launch standalone executable and verify startup
+        shell: pwsh
+        run: |
+          $log = Join-Path $env:RUNNER_TEMP 'wheelworks-smoke.log'
+          $p = Start-Process -FilePath (Resolve-Path build/WheelWorks.exe) -ArgumentList @('--headless','--quit-after','180','--log-file',('"'+$log+'"')) -PassThru
+          if (!$p.WaitForExit(60000)) { $p.Kill(); throw 'Standalone launch timed out' }
+          if ($p.ExitCode -ne 0) { throw "Standalone exited $($p.ExitCode)" }
+          if (!(Test-Path $log)) { throw 'No standalone log' }
+          $contents = Get-Content $log -Raw
+          Write-Host $contents
+          if ($contents -match 'SCRIPT ERROR|ERROR:') { throw 'Standalone startup errors' }
+          Get-FileHash build/WheelWorks.exe -Algorithm SHA256
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: WheelWorks-Windows-x64
+          path: build/WheelWorks.exe
+          if-no-files-found: error
+          retention-days: 30

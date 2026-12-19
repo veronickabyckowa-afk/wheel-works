@@ -1,3 +1,18 @@
-for name in "save_test.gd -- write" save_test.gd shift_test.gd order_test.gd nav_test.gd; do
-timeout 15 godot --headless --path game --fixed-fps 60 --script res://$name
-done
+#!/bin/sh
+set -eu
+ROOT=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+cd "$ROOT"
+DATA=$(mktemp -d)
+trap 'rm -rf "$DATA"' EXIT
+export XDG_DATA_HOME="$DATA"
+# One import, two independent process restarts for persistence tests.
+timeout 90 godot --headless --path game --editor --import >/dev/null
+run() { script=$1; shift; timeout 35 godot --headless --path game --fixed-fps 60 --script "res://$script" "$@"; }
+run save_test.gd -- write
+run save_test.gd
+run shift_test.gd
+run order_test.gd
+run nav_test.gd
+run foundation_test.gd -- write
+run foundation_test.gd
+python clearance.py
