@@ -19,6 +19,8 @@ const Catalog=preload("res://catalog_state.gd")
 const Forms=preload("res://form_station.gd")
 const Prep=preload("res://prep_station.gd")
 var prep:Node3D
+const Production=preload("res://production_station.gd")
+var production:Node3D
 var forms:Node3D
 var catalog:=Catalog.new()
 var saw: Node3D
@@ -124,7 +126,7 @@ func _ready() -> void:
 	var hud := CanvasLayer.new()
 	add_child(hud)
 	var title := Label.new()
-	title.text="WHEEL WORKS     /     Смена  /  0.9.3"
+	title.text="WHEEL WORKS     /     Смена  /  0.10.0"
 	title.position=Vector2(26,22)
 	title.add_theme_font_size_override("font_size",20)
 	title.add_theme_color_override("font_shadow_color",Color.BLACK)
@@ -178,6 +180,7 @@ func _ready() -> void:
 	saw=Saw.new();add_child(saw);saw.setup(self,hall,hud)
 	forms=Forms.new();add_child(forms);forms.setup(self,hud)
 	prep=Prep.new();add_child(prep);prep.setup(self,hall,hud)
+	production=Production.new();add_child(production);production.setup(self,hall,hud)
 	end_screen=ColorRect.new()
 	end_screen.color=Color("191728f5")
 	hud.add_child(end_screen)
@@ -246,7 +249,7 @@ func _unhandled_input(event:InputEvent) -> void:
 		if pressed(event,"journal"):menu.open_menu("journal");return
 		for action in ["interact","place","rotate_item","measure","belt_stow","belt_1","belt_2","drop_item","tool_use","tool_reverse"]:
 			if pressed(event,action):
-				if not forms.input_action(action) and not prep.input_action(action) and not saw.input_action(action) and not handling.input_action(action):practice.input_action(action)
+				if not forms.input_action(action) and not production.input_action(action) and not prep.input_action(action) and not saw.input_action(action) and not handling.input_action(action):practice.input_action(action)
 				return
 		if practice.inspecting:return
 		if pressed(event,"helmet"):
@@ -277,6 +280,7 @@ func _physics_process(delta:float) -> void:
 	saw.tick(delta)
 	forms.tick()
 	prep.tick(delta)
+	production.tick(delta)
 	var v:=Vector2.ZERO
 	if Input.is_action_pressed("ww_move_forward"):v.y-=1
 	if Input.is_action_pressed("ww_move_back"):v.y+=1
@@ -318,7 +322,7 @@ func _physics_process(delta:float) -> void:
 		zone_label.text=str(nearest["title"])+( "\n"+str(nearest["desc"]) if inspected else "   ["+settings.key_name("inspect")+"]")
 
 const route = [13,1,10,8,7,27,16,14,0]
-const jobs = ["Отрезать заготовку","Выточить ступицу","Подготовить поверхность","Залить колесо","Выдержать форму","Подать воздух","Запрессовать подшипники","Собрать колесо","Передать на отгрузку"]
+const jobs = ["Отрезать заготовку","Выточить ступицу","Подготовить поверхность","Залить колесо","Выдержать и извлечь отливки","Подать воздух","Запрессовать подшипники","Собрать и проверить партию","Упаковать и отгрузить"]
 var step := 0
 var order: Label
 
@@ -335,6 +339,7 @@ func advance():
 	if end_screen.visible or busy>0:return
 	if step==route.size():
 		step=0
+		production.new_batch()
 		saw.state.length_index=catalog.product().length_index
 		saw.sync()
 		session.emit_event("order","Начат новый заказ")
@@ -348,12 +353,15 @@ func advance():
 		if step==3 and not forms.matches_order():
 			notify_player("Установи форму Ø%d мм по заказу"%catalog.product().diameter)
 			return
+		if step>=3:
+			notify_player("Выполни этап на пульте участка: "+settings.key_name("interact"))
+			return
 		check_helmet()
 		if step==1:busy=4.0
 		else:complete_step()
 
 func can_change_product() -> bool:
-	return (step==0 and not saw.state.loaded and not saw.state.running and not saw.state.ready) or step==route.size()
+	return (step==0 and not saw.state.loaded and not saw.state.running and not saw.state.ready)
 func choose_product(id: String) -> bool:
 	if not can_change_product() or not catalog.select_product(id):return false
 	saw.state.length_index=catalog.product().length_index;saw.sync()
@@ -374,12 +382,12 @@ func show_job():
 		order.text="  ТОКАРНЫЙ  /  Вращение   %.1f с    ·    Дождись остановки. Осмотр во время вращения смертельно опасен.  " % busy
 		return
 	if step==route.size():
-		order.text="  01    /    Колесо отгружено     ·     %s    Повторить заказ  " % settings.key_name("work")
+		order.text="  01    /    Партия отгружена     ·     %s    Повторить заказ  " % settings.key_name("work")
 		return
 	var a=points[route[step]].p
 	var local=player.to_local(Vector3(a[0],0,a[2]))
 	var arrow=["↑","↗","→","↘","↓","↙","←","↖"][posmod(roundi(atan2(local.x,-local.z)*4/PI),8)]
-	var hint=(settings.key_name("interact")+"    Пульт распила" if step==0 else (settings.key_name("interact")+"    Пульт подготовки" if step==2 else ("Форма Ø%d мм"%catalog.product().diameter if step==3 and not forms.matches_order() else settings.key_name("work")+"    "+jobs[step]))) if available() else "%s    %.1f м" % [arrow,local.length()]
+	var hint=(settings.key_name("interact")+"    Пульт распила" if step==0 else (settings.key_name("interact")+"    Пульт подготовки" if step==2 else ("Форма Ø%d мм"%catalog.product().diameter if step==3 and not forms.matches_order() else settings.key_name("interact" if step>=3 else "work")+"    "+jobs[step]))) if available() else "%s    %.1f м" % [arrow,local.length()]
 	order.text="  %s    /    %02d из 09      %s       ·       %s  " % [catalog.product().name,step+1,points[route[step]].title,hint]
 
 var helmet=true
@@ -421,6 +429,7 @@ func restart():
 	catalog.reset()
 	forms.reset()
 	prep.reset()
+	production.reset()
 	slot_armed=false
 	reset_autosave_timer()
 	step=0
@@ -457,7 +466,7 @@ func update_daylight() -> void:
 
 func make_snapshot() -> Array:
 	last_snapshot_ms=maxi(last_snapshot_ms+1,int(Time.get_unix_time_from_system()*1000.0))
-	return [8,player.position,player.velocity,yaw,pitch,step,busy,helmet,penalized,fines,spindle.rotation,last_snapshot_ms,session.snapshot(),practice.state.snapshot(),handling.snapshot(),saw.state.snapshot(),catalog.snapshot(),forms.state.snapshot(),prep.state.snapshot()]
+	return [9,player.position,player.velocity,yaw,pitch,step,busy,helmet,penalized,fines,spindle.rotation,last_snapshot_ms,session.snapshot(),practice.state.snapshot(),handling.snapshot(),saw.state.snapshot(),catalog.snapshot(),forms.state.snapshot(),prep.state.snapshot(),production.state.snapshot()]
 
 func save_shift(path: String="", backup: bool=false) -> bool:
 	if end_screen.visible or player.position.y < -.1:return false
@@ -498,6 +507,9 @@ func apply_snapshot(d: Array) -> bool:
 	else:forms.reset()
 	if d[0]>=8:prep.restore(d[18])
 	else:prep.reset()
+	if d[0]>=9:production.restore(d[19])
+	else:
+		production.state.reset();production.state.migrate(step);production.sync()
 	inspected=false
 	end_screen.hide()
 	update_daylight()

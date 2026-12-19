@@ -51,7 +51,7 @@ func setup(owner_game: Node) -> void:
 	card.add_child(rule)
 	var nav:=HBoxContainer.new()
 	card.add_child(nav)
-	for pair in [["Смена","pause"],["Сохранить","save"],["Загрузить","load"],["Инвентарь","inventory"],["Журнал","journal"],["Каталог","catalog"],["Настройки","settings"]]:
+	for pair in [["Смена","pause"],["Сохранить","save"],["Загрузить","load"],["Инвентарь","inventory"],["Журнал","journal"],["Каталог","catalog"],["Заказ","orders"],["Настройки","settings"]]:
 		var key: String=pair[1]
 		nav.add_child(button(pair[0],func():show_tab(key)))
 	body=VBoxContainer.new()
@@ -122,6 +122,7 @@ func refresh() -> void:
 		"journal":journal_view()
 		"settings":settings_view()
 		"catalog":catalog_view()
+		"orders":orders_view()
 		_:pause_view()
 func catalog_view() -> void:
 	title_label.text="Заказ / каталог изделий"
@@ -156,6 +157,27 @@ func pause_view() -> void:
 	body.add_child(label("Заказ: %d из 9 операций завершено" % game.step))
 	body.add_child(button("Продолжить работу",close_menu))
 	body.add_child(label("Время, производство и движение приостановлены."))
+	var st=game.production.state
+	var row:=HBoxContainer.new();body.add_child(row)
+	for pair in [["Очки","glasses"],["Перчатки","gloves"],["Щиток","shield"]]:
+		var k:String=pair[1]
+		row.add_child(button(pair[0]+(" ✓" if st.get(k) else " –"),func():st.set(k,not st.get(k));refresh()))
+	body.add_child(label("Для печей требуется щиток. Игровые правила, не реальная инструкция.",15))
+
+func orders_view()->void:
+	title_label.text="Производственный заказ"
+	var st=game.production.state
+	var c=game.catalog
+	body.add_child(label("%s · %s · 2 шт."%[c.product().name,c.material().name],19))
+	body.add_child(label("Операция %d/9 · %s"%[game.step,game.jobs[game.step] if game.step<9 else "Отгружено"]))
+	body.add_child(label("Комплектующие: %s / %s / %s"%[c.bearing().name,c.bushing().name,c.product().support],15))
+	for i in st.units.size():
+		var u:Dictionary=st.units[i]
+		var status:String=("Годно" if u.defect=="" else {"flash":"Наплыв","underfill":"Недолив","misaligned":"Перекос"}[u.defect]) if u.checked else "ОТК ожидается"
+		body.add_child(label("№ %d  ·  Заливка %d%%  ·  Печь %s  ·  Подшипники %d/2  ·  %s"%[i+1,u.fill,"✓" if u.demold else "—",u.bearings,status],16))
+	body.add_child(label("Упаковка: %s  ·  Этикетка: %s  ·  Отгружено партий: %d"%["✓" if st.packed else "—","✓" if st.labelled else "—",st.shipments]))
+	body.add_child(label("Автоматическая заливка: "+("доступна" if st.auto_unlocked() else "после первой отгрузки")+"  ·  Гальваника: "+("доступна" if st.coating_unlocked() else "после второй отгрузки"),15))
+	body.add_child(button("К работе",close_menu))
 func slots() -> void:
 	title_label.text="Сохранение смены" if tab=="save" else "Загрузка смены"
 	for slot in 3:

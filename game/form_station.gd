@@ -54,6 +54,8 @@ func operate(id:String,action:String) -> bool:
 	var ok:=false;var target:Vector3=targets[id].global_position
 	if id.begins_with("take:") and action=="interact":
 		var d:=int(id.trim_prefix("take:"))
+		if d==state.mounted and game.step==3 and (game.production.state.prepared or game.production.state.auto_time>0):
+			game.notify_player("Заверши текущую заливку");return false
 		ok=state.remove() if d==state.mounted else state.take(d)
 	elif id=="mount" and action=="place":ok=state.install()
 	elif id.begins_with("home:") and action=="place":ok=state.park(int(id.trim_prefix("home:")))

@@ -31,7 +31,10 @@ func run():
 	if not check(s.load_shift("user://form_test.ww") and q.held==125,"restore carried mold"):return
 	if not check(await action(s,"mount",Vector3(6.5,.015,-3.45),"place") and q.mounted==125 and f.matches_order(),"mount compatible diameter"):return
 	s.advance()
-	if not check(s.step==4,"correct form advances pouring placeholder"):return
+	if not check(s.step==3,"F cannot skip production"):return
+	for id in ["check","prepare","dose","dose","dose","dose","finish","prepare","dose","dose","dose","dose","finish"]:
+		if not check(s.production.operate("manual:"+id),"manual "+id):return
+	if not check(s.step==4,"finished casting advances stage"):return
 	var old=s.make_snapshot().slice(0,17);old[0]=6
 	if not check(s.store.write("user://form_v6.ww",old) and s.load_shift("user://form_v6.ww") and q.mounted==0,"v6 migration"):return
 	print("PASS forms: ray shelf selection, carried geometry, mount, mismatch rejection, return and save")
