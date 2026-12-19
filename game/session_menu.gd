@@ -51,7 +51,7 @@ func setup(owner_game: Node) -> void:
 	card.add_child(rule)
 	var nav:=HBoxContainer.new()
 	card.add_child(nav)
-	for pair in [["Смена","pause"],["Сохранить","save"],["Загрузить","load"],["Инвентарь","inventory"],["Журнал","journal"],["Настройки","settings"]]:
+	for pair in [["Смена","pause"],["Сохранить","save"],["Загрузить","load"],["Инвентарь","inventory"],["Журнал","journal"],["Каталог","catalog"],["Настройки","settings"]]:
 		var key: String=pair[1]
 		nav.add_child(button(pair[0],func():show_tab(key)))
 	body=VBoxContainer.new()
@@ -121,7 +121,35 @@ func refresh() -> void:
 		"inventory":inventory()
 		"journal":journal_view()
 		"settings":settings_view()
+		"catalog":catalog_view()
 		_:pause_view()
+func catalog_view() -> void:
+	title_label.text="Заказ / каталог изделий"
+	var catalog=game.catalog
+	var products:=OptionButton.new()
+	products.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	var ids: Array=catalog.PRODUCTS.keys()
+	for id in ids:
+		var p: Dictionary=catalog.PRODUCTS[id]
+		products.add_item("%s   Ø%d × %d мм"%[p.name,p.diameter,p.width])
+	products.select(ids.find(catalog.product_id));products.disabled=not game.can_change_product()
+	products.item_selected.connect(func(i):game.choose_product(ids[i]);refresh())
+	body.add_child(products)
+	var materials:=OptionButton.new()
+	var mids: Array=catalog.product().materials
+	for id in mids:materials.add_item(catalog.MATERIALS[id].name)
+	materials.select(mids.find(catalog.material_id));materials.disabled=not game.can_change_product()
+	materials.item_selected.connect(func(i):game.choose_material(mids[i]);refresh())
+	body.add_child(materials)
+	var p: Dictionary=catalog.product();var m: Dictionary=catalog.material();var h: Dictionary=catalog.hub();var b: Dictionary=catalog.bearing();var v: Dictionary=catalog.bushing()
+	body.add_child(label("Кронштейн: "+p.support,17))
+	body.add_child(label("Ступица %s  ·  Ø%d × %d мм  ·  посадочное Ø%d"%[h.name,h.outer,h.width,h.seat]))
+	body.add_child(label("Подшипник %s  ·  %d × %d × %d мм  ·  2 шт."%[b.name,b.bore,b.outer,b.width]))
+	body.add_child(label("Втулка %s  ·  Ø%d / Ø%d × %d мм"%[v.name,v.bore,v.outer,v.length]))
+	body.add_child(label("Игровые свойства: твёрдость %d  ·  сцепление %d/10  ·  износостойкость %d/10"%[m.hardness,m.grip,m.wear],16))
+	body.add_child(label("Игровая грузоподъёмность: %d  ·  заготовка для пилы: %d мм"%[catalog.load_score(),game.saw.State.LENGTHS[p.length_index]],17))
+	body.add_child(label("Условные позиции Wheel Works, не каталог производителя.",14))
+	if not game.can_change_product():body.add_child(label("Заказ уже в работе. Изменения доступны для следующего заказа.",15))
 func pause_view() -> void:
 	title_label.text="Рабочая смена / пауза"
 	body.add_child(label(game.session.date_text()+"  /  "+game.session.period(),23))

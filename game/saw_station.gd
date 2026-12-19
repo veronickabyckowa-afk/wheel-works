@@ -76,7 +76,9 @@ func operate(id: String) -> bool:
 		game.notify_player(ACTIONS[id])
 		if id=="unload":
 			game.session.emit_event("production","Распил: отрезок %d мм"%State.LENGTHS[state.length_index])
-			if game.step==0:game.complete_step()
+			if game.step==0:
+				if state.length_index==game.catalog.product().length_index:game.complete_step()
+				else:game.notify_player("Размер не соответствует заказу. Нужен %d мм"%State.LENGTHS[game.catalog.product().length_index])
 	else:game.notify_player("Операция недоступна: проверь состояние поста")
 	sync();return ok
 func tick(dt: float) -> void:

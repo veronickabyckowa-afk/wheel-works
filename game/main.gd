@@ -15,6 +15,8 @@ const Handling = preload("res://handling_station.gd")
 const Traffic = preload("res://traffic_markings.gd")
 const Lathe = preload("res://lathe_detail.gd")
 const Saw=preload("res://saw_station.gd")
+const Catalog=preload("res://catalog_state.gd")
+var catalog:=Catalog.new()
 var saw: Node3D
 var lathe_detail: Node3D
 var handling: Node3D
@@ -118,7 +120,7 @@ func _ready() -> void:
 	var hud := CanvasLayer.new()
 	add_child(hud)
 	var title := Label.new()
-	title.text="WHEEL WORKS     /     Смена  /  0.8"
+	title.text="WHEEL WORKS     /     Смена  /  0.9.1"
 	title.position=Vector2(26,22)
 	title.add_theme_font_size_override("font_size",20)
 	title.add_theme_color_override("font_shadow_color",Color.BLACK)
@@ -324,6 +326,8 @@ func advance():
 	if end_screen.visible or busy>0:return
 	if step==route.size():
 		step=0
+		saw.state.length_index=catalog.product().length_index
+		saw.sync()
 		session.emit_event("order","Начат новый заказ")
 	elif available():
 		if step==0:
@@ -333,6 +337,17 @@ func advance():
 		if step==1:busy=4.0
 		else:complete_step()
 
+func can_change_product() -> bool:
+	return (step==0 and not saw.state.loaded and not saw.state.running and not saw.state.ready) or step==route.size()
+func choose_product(id: String) -> bool:
+	if not can_change_product() or not catalog.select_product(id):return false
+	saw.state.length_index=catalog.product().length_index;saw.sync()
+	session.emit_event("order","Выбрано изделие: "+catalog.product().name)
+	return true
+func choose_material(id: String) -> bool:
+	if not can_change_product() or not catalog.select_material(id):return false
+	session.emit_event("order","Материал: "+catalog.material().name)
+	return true
 func complete_step() -> void:
 	if step>=route.size():return
 	session.emit_event("order",jobs[step]+" — выполнено")
@@ -350,7 +365,7 @@ func show_job():
 	var local=player.to_local(Vector3(a[0],0,a[2]))
 	var arrow=["↑","↗","→","↘","↓","↙","←","↖"][posmod(roundi(atan2(local.x,-local.z)*4/PI),8)]
 	var hint=(settings.key_name("interact")+"    Пульт распила" if step==0 else settings.key_name("work")+"    "+jobs[step]) if available() else "%s    %.1f м" % [arrow,local.length()]
-	order.text="  КОЛЕСО    /    %02d из 09      %s       ·       %s  " % [step+1,points[route[step]].title,hint]
+	order.text="  %s    /    %02d из 09      %s       ·       %s  " % [catalog.product().name,step+1,points[route[step]].title,hint]
 
 var helmet=true
 var penalized=false
@@ -388,6 +403,7 @@ func restart():
 	practice.reset()
 	handling.reset()
 	saw.reset()
+	catalog.reset()
 	slot_armed=false
 	reset_autosave_timer()
 	step=0
@@ -424,7 +440,7 @@ func update_daylight() -> void:
 
 func make_snapshot() -> Array:
 	last_snapshot_ms=maxi(last_snapshot_ms+1,int(Time.get_unix_time_from_system()*1000.0))
-	return [5,player.position,player.velocity,yaw,pitch,step,busy,helmet,penalized,fines,spindle.rotation,last_snapshot_ms,session.snapshot(),practice.state.snapshot(),handling.snapshot(),saw.state.snapshot()]
+	return [6,player.position,player.velocity,yaw,pitch,step,busy,helmet,penalized,fines,spindle.rotation,last_snapshot_ms,session.snapshot(),practice.state.snapshot(),handling.snapshot(),saw.state.snapshot(),catalog.snapshot()]
 
 func save_shift(path: String="", backup: bool=false) -> bool:
 	if end_screen.visible or player.position.y < -.1:return false
@@ -459,6 +475,8 @@ func apply_snapshot(d: Array) -> bool:
 	else:handling.reset()
 	if d[0]>=5:saw.restore(d[15])
 	else:saw.reset()
+	if d[0]>=6:catalog.restore(d[16])
+	else:catalog.reset()
 	inspected=false
 	end_screen.hide()
 	update_daylight()

@@ -30,8 +30,8 @@ func setup(hall: Node3D,spindle: Node3D) -> void:
 		# Plate lettering, oil level window and small lubrication points.
 		model.box(group,Vector3(-1.48,1.83,.479),Vector3(.51,.103,.015),"dark")
 		model.text_plate(group,Vector3(-1.48,1.834,.488),"16К20  /  %02d"%(i+1),31,.00165)
-		model.box(group,Vector3(-1.38,.67,.47),Vector3(.30,.105,.018),"paint")
-		model.text_plate(group,Vector3(-1.38,.67,.481),"ЦЕХ  /  Т-%02d"%(i+1),24,.00145)
+		model.box(group,Vector3(1.38,.76,.47),Vector3(.30,.105,.018),"paint")
+		model.text_plate(group,Vector3(1.38,.76,.481),"ЦЕХ  /  Т-%02d"%(i+1),24,.00145)
 		model.box(group,Vector3(-1.75,1.18,.478),Vector3(.080,.13,.025),"dark")
 		model.box(group,Vector3(-1.75,1.18,.493),Vector3(.044,.094,.008),"steel")
 		model.box(group,Vector3(-1.75,1.158,.500),Vector3(.035,.045,.006),"wood")

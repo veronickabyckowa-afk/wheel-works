@@ -30,6 +30,8 @@ func run():
 	if not check(s.lathe_detail.groups.size()==3 and s.spindle.get_parent()==s.lathe_detail.groups[0] and s.spindle.get_child_count()>10,"three scaled 16K20 models retain spindle"):return
 	for group in s.lathe_detail.groups:
 		if not check(group.get_child_count()>250,"detailed model"):return
+	if not check(s.choose_product("f200"),"choose matching order"):return
+	q.length_index=1;saw.sync()
 	if not check(await action(s,"start") and not q.running,"empty start rejects"):return
 	if not check(await action(s,"load") and q.loaded and saw.stock.visible,"physical feed"):return
 	if not check(await action(s,"length") and q.length_index==2,"length choice"):return
