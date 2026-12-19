@@ -69,6 +69,7 @@ func input_action(action: String) -> bool:
 	if game.handling.owns_hands() or not game.practice.state.held().is_empty():game.notify_player("Освободи руки");return true
 	operate(id);return true
 func operate(id: String) -> bool:
+	if id=="start" and is_instance_valid(game.facility) and not game.facility.state.power:game.notify_player("Нет питания");return false
 	if id=="start" and not game.helmet:game.notify_player("Надень каску перед пуском");return false
 	var ok:=state.action(id)
 	if ok:

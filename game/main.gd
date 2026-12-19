@@ -27,6 +27,8 @@ const Metal=preload("res://metal_world.gd")
 const Probation=preload("res://probation_state.gd")
 var metal:Node3D
 var probation:=Probation.new()
+const Facility=preload("res://facility_world.gd")
+var facility:Node3D
 var forms:Node3D
 var catalog:=Catalog.new()
 var saw: Node3D
@@ -66,6 +68,8 @@ func _ready() -> void:
 		return
 	points = raw["points"]
 	for c in raw["colliders"]:
+		# Replacement architecture has openings for windows, washroom and annex.
+		if (c.p[0]==26 and c.p[2]==-14) or (c.p[0]==-9 and c.p[2]==-18) or (c.p[0]==11.5 and c.p[2]==-11):continue
 		collider(Vector3(c["p"][0],c["p"][1],c["p"][2]),Vector3(c["s"][0],c["s"][1],c["s"][2]),float(c["rx"]))
 	var markings:=Traffic.new()
 	add_child(markings)
@@ -125,7 +129,7 @@ func _ready() -> void:
 	var hud := CanvasLayer.new()
 	add_child(hud)
 	var title := Label.new()
-	title.text="WHEEL WORKS     /     Смена  /  0.12.0"
+	title.text="WHEEL WORKS     /     Смена  /  0.13.0"
 	title.position=Vector2(26,22)
 	title.add_theme_font_size_override("font_size",20)
 	title.add_theme_color_override("font_shadow_color",Color.BLACK)
@@ -182,6 +186,7 @@ func _ready() -> void:
 	production=Production.new();add_child(production);production.setup(self,hall,hud)
 	career=Career.new();add_child(career);career.setup(self,hud)
 	metal=Metal.new();add_child(metal);metal.setup(self,hud)
+	facility=Facility.new();add_child(facility);facility.setup(self,hall,hud)
 	end_screen=ColorRect.new()
 	end_screen.color=Color("191728f5")
 	hud.add_child(end_screen)
@@ -252,6 +257,7 @@ func _unhandled_input(event:InputEvent) -> void:
 		for action in ["interact","place","rotate_item","measure","belt_stow","belt_1","belt_2","drop_item","tool_use","tool_reverse"]:
 			if pressed(event,action):
 				if career.input_action(action):return
+				if facility.input_action(action):return
 				if career.state.active and career.state.mission<8:
 					if career.state.mission==6 and handling.input_action(action):return
 					notify_player("Сначала выполни задание наставника.");return
@@ -302,6 +308,7 @@ func _physics_process(delta:float) -> void:
 	if forms.state.held!=0:speed=minf(speed,2.1)
 	if practice.inspecting:speed=0.0
 	if career.state.kit==1:speed=minf(speed,2.0)
+	if career.state.active and facility.state.energy<20.:speed=minf(speed,1.8)
 	player.velocity.x=d.x*speed
 	player.velocity.z=d.z*speed
 	player.velocity.y-=9.8*delta
@@ -309,6 +316,7 @@ func _physics_process(delta:float) -> void:
 	if handling.carrying_cart:handling.drive(delta,v.normalized())
 	else:player.move_and_slide()
 	practice.rig.tick(delta,Vector2(player.velocity.x,player.velocity.z).length())
+	facility.tick(delta,Vector2(player.velocity.x,player.velocity.z).length())
 	show_job()
 	if player.position.y < -3 or player.position.z>11:
 		player.position=Vector3(0,.1,-1.0)
@@ -336,9 +344,14 @@ const jobs = ["Отрезать заготовку","Выточить ступи
 var step := 0
 var order: Label
 
+func job_point()->Dictionary:
+	if step==4 and catalog.product().diameter>125:
+		if catalog.product().diameter>160:return {"p":[7.46,0.,-8.6],"title":"Большая печь"}
+		return {"p":[6.76,0.,-5.4],"title":"Средняя печь"}
+	return points[route[step]]
 func available() -> bool:
 	if step>=route.size():return false
-	var a=points[route[step]].p
+	var a=job_point().p
 	var dest=Vector3(a[0],a[1]+1.0,a[2])
 	if player.position.distance_to(dest)>2.48:return false
 	var ray=PhysicsRayQueryParameters3D.create(camera.global_position,dest,1,[player.get_rid()])
@@ -370,6 +383,7 @@ func advance():
 			return
 		check_helmet()
 		if step==1:
+			if not facility.state.power:notify_player("Нет питания");return
 			if career.state.active or metal.state.machines.lathe.loaded or metal.state.machines.lathe.ready:
 				notify_player("Работай через пульт токарного станка (T).")
 				return
@@ -391,7 +405,14 @@ func complete_step() -> void:
 	if step>=route.size():return
 	session.emit_event("order",jobs[step]+" — выполнено")
 	step+=1
-	if step==route.size():session.emit_event("order","Заказ отгружен")
+	if step==route.size():
+		session.emit_event("order","Заказ отгружен")
+		if is_instance_valid(facility):facility.business.sync_shipments(production.state.shipments)
+
+func show_exhaustion()->void:
+	if end_screen.visible:return
+	end_screen.get_child(0).text="СМЕНА ПРЕРВАНА\n\nЗдоровье персонажа исчерпано.\n\nR — начать заново · F9 — загрузить запись"
+	end_screen.show();session.emit_event("health","Смена прервана: здоровье исчерпано")
 
 func next_shift()->bool:
 	if not career.state.active or career.state.mission!=8 or probation.last_pay_day!=session.day() or busy>0 or career.state.kit==1:return false
@@ -401,9 +422,12 @@ func next_shift()->bool:
 		if o.running:return false
 	for m in metal.state.machines.values():
 		if m.running:return false
+	for m in facility.business.machines.values():
+		if m.running:return false
 	var day:=session.day()+1
 	while posmod(day,7)>=5:day+=1
 	session.minutes=day*1440.+465.;session.last_period=session.period();session.emit_event("calendar","Новая смена")
+	facility.state.energy=100.;facility.state.resting=false;facility.state.food=maxf(facility.state.food,65.);facility.state.water=maxf(facility.state.water,65.)
 	player.position=Vector3(0,.04,8.2);player.velocity=Vector3.ZERO;update_daylight();return true
 
 func observe_probation()->void:
@@ -421,11 +445,11 @@ func show_job():
 	if step==route.size():
 		order.text="  01    /    Партия отгружена     ·     %s    Повторить заказ  " % settings.key_name("work")
 		return
-	var a=points[route[step]].p
+	var a=job_point().p
 	var local=player.to_local(Vector3(a[0],0,a[2]))
 	var arrow=["↑","↗","→","↘","↓","↙","←","↖"][posmod(roundi(atan2(local.x,-local.z)*4/PI),8)]
 	var hint=(settings.key_name("interact")+"    Пульт распила" if step==0 else (settings.key_name("interact")+"    Пульт подготовки" if step==2 else ("Форма Ø%d мм"%catalog.product().diameter if step==3 and not forms.matches_order() else settings.key_name("interact" if step>=3 else "work")+"    "+jobs[step]))) if available() else "%s    %.1f м" % [arrow,local.length()]
-	order.text="  %s    /    %02d из 09      %s       ·       %s  " % [catalog.product().name,step+1,points[route[step]].title,hint]
+	order.text="  %s    /    %02d из 09      %s       ·       %s  " % [catalog.product().name,step+1,job_point().title,hint]
 
 var helmet=true
 var penalized=false
@@ -462,7 +486,7 @@ func restart():
 	prep.reset()
 	production.reset()
 	career.reset()
-	metal.reset();probation.reset()
+	metal.reset();probation.reset();facility.reset()
 	slot_armed=false
 	reset_autosave_timer()
 	step=0
@@ -478,6 +502,7 @@ func restart():
 	pitch=0
 	player.rotation=Vector3.ZERO
 	camera.rotation=Vector3.ZERO
+	end_screen.get_child(0).text="СМЕНА ПРЕРВАНА\n\nНесчастный случай на производстве.\n\nR — начать заново · F9 — загрузить запись"
 	end_screen.hide()
 
 var notice=Label.new()
@@ -499,7 +524,7 @@ func update_daylight() -> void:
 
 func make_snapshot() -> Array:
 	last_snapshot_ms=maxi(last_snapshot_ms+1,int(Time.get_unix_time_from_system()*1000.0))
-	return [11,player.position,player.velocity,yaw,pitch,step,busy,helmet,penalized,fines,spindle.rotation,last_snapshot_ms,session.snapshot(),practice.state.snapshot(),handling.snapshot(),saw.state.snapshot(),catalog.snapshot(),forms.state.snapshot(),prep.state.snapshot(),production.state.snapshot(),career.state.snapshot(),metal.state.snapshot(),probation.snapshot()]
+	return [12,player.position,player.velocity,yaw,pitch,step,busy,helmet,penalized,fines,spindle.rotation,last_snapshot_ms,session.snapshot(),practice.state.snapshot(),handling.snapshot(),saw.state.snapshot(),catalog.snapshot(),forms.state.snapshot(),prep.state.snapshot(),production.state.snapshot(),career.state.snapshot(),metal.state.snapshot(),probation.snapshot(),facility.state.snapshot(),facility.business.snapshot()]
 
 func save_shift(path: String="", backup: bool=false) -> bool:
 	if end_screen.visible or player.position.y < -.1:return false
@@ -549,7 +574,11 @@ func apply_snapshot(d: Array) -> bool:
 		metal.restore(d[21]);probation.restore(d[22])
 	else:
 		metal.reset();probation.reset()
+	if d[0]>=12:facility.restore(d[23],d[24])
+	else:
+		facility.reset();facility.business.shipment_base=production.state.shipments
 	inspected=false
+	end_screen.get_child(0).text="СМЕНА ПРЕРВАНА\n\nНесчастный случай на производстве.\n\nR — начать заново · F9 — загрузить запись"
 	end_screen.hide()
 	update_daylight()
 	reset_autosave_timer()

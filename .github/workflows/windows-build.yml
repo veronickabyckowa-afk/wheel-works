@@ -17,9 +17,9 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $base = 'https://downloads.godotengine.org/?flavor=stable&version=4.8'
-          curl.exe --fail --location --retry 2 "$base&platform=windows.64&slug=win64.exe.zip" -o "$env:RUNNER_TEMP\godot.zip"
+          curl.exe --fail --location --retry 3 --retry-all-errors --connect-timeout 20 --speed-limit 32768 --speed-time 45 --max-time 240 "$base&platform=windows.64&slug=win64.exe.zip" -o "$env:RUNNER_TEMP\godot.zip"
           if ($LASTEXITCODE -ne 0) { throw 'Godot download failed' }
-          curl.exe --fail --location --retry 2 "$base&platform=templates&slug=export_templates.tpz" -o "$env:RUNNER_TEMP\templates.zip"
+          curl.exe --fail --location --retry 3 --retry-all-errors --connect-timeout 20 --speed-limit 32768 --speed-time 45 --max-time 240 "$base&platform=templates&slug=export_templates.tpz" -o "$env:RUNNER_TEMP\templates.zip"
           if ($LASTEXITCODE -ne 0) { throw 'Templates download failed' }
           Expand-Archive "$env:RUNNER_TEMP\godot.zip" "$env:RUNNER_TEMP\godot"
           Expand-Archive "$env:RUNNER_TEMP\templates.zip" "$env:RUNNER_TEMP\templates"

@@ -44,6 +44,7 @@ func input_action(action:String)->bool:
 		game.notify_player("Освободи руки");return true
 	selected=id;game.menu.open_menu("metal");return true
 func enabled(id:String)->bool:
+	if is_instance_valid(game.facility) and (not game.facility.state.power or id in ["weld","grind"] and not game.facility.state.ventilation):return false
 	if id=="lathe":return game.step==1 and game.busy==0.
 	return not game.career.state.active or (game.career.state.mission==8 and game.probation.qualified())
 func ppe(id:String)->bool:
@@ -52,11 +53,14 @@ func ppe(id:String)->bool:
 		if not game.production.state.get(k):return false
 	return true
 func operate(id:String,verb:String)->bool:
+	if verb=="service" and is_instance_valid(game.facility) and game.facility.business.budget<160:return false
 	var old:=state.penalty
 	var ok:=state.action(id,verb,ppe(id),enabled(id))
 	if state.penalty>old:
 		game.fines+=state.penalty-old;game.session.emit_event("safety",state.incidents[-1].reason)
 	if ok:
+		if verb=="service" and is_instance_valid(game.facility):
+			game.facility.business.debit("repair",State.NAMES[id],160);game.facility.business.repairs+=160
 		game.session.emit_event("metal",State.NAMES[id]+" / "+VERBS[verb])
 		if verb=="unload" and id=="lathe" and game.step==1:game.complete_step()
 		if verb=="start":game.menu.close_menu()

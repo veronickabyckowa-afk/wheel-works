@@ -138,6 +138,13 @@ func refresh() -> void:
 		"probation":probation_view()
 		"incidents":incidents_view()
 		"gate_shift":gate_shift_view()
+		"enterprise":enterprise_view()
+		"enterprise_orders":enterprise_orders()
+		"enterprise_supply":enterprise_supply()
+		"enterprise_machines":enterprise_machines()
+		"enterprise_report":enterprise_report()
+		"advanced":advanced_view()
+		"vending","cooler":needs_view()
 		_:pause_view()
 func catalog_view() -> void:
 	title_label.text="Заказ / каталог изделий"
@@ -326,7 +333,7 @@ func home_view()->void:
 	title_label.text="WHEEL WORKS"
 	body.add_child(label("ПЕРВАЯ СМЕНА",30))
 	body.add_child(label("Из стажёра в владельца производства.",20))
-	body.add_child(label("Промышленный симулятор  /  Альфа 0.12.0",15))
+	body.add_child(label("Промышленный симулятор  /  Альфа 0.13.0",15))
 	body.add_child(button("Новая карьера",func():show_tab("profile")))
 	body.add_child(button("Загрузить сохранение",func():show_tab("load")))
 	body.add_child(button("Свободный цех",close_menu))
@@ -375,14 +382,15 @@ func skills_view()->void:
 	title_label.text="Личное дело / навыки"
 	body.add_child(label("%s  ·  %s"%[st.name_text,game.probation.rank() if st.mission==8 else "Стажёр"],22))
 	portrait(st.appearance,game.helmet,game.production.state.glasses,game.production.state.shield,game.production.state.gloves,182)
-	body.add_child(label("Опыт: %d XP   ·   Репутация: %d   ·   Личные средства: %d ₽"%[st.xp,st.reputation,st.balance],18))
+	body.add_child(label("Опыт: %d XP   ·   Репутация: %d   ·   Личные средства: %d ₽"%[st.xp,st.reputation,game.facility.personal()],18))
 	for i in st.SKILLS.size():
 		body.add_child(label("%s  ·  %s"%[st.SKILLS[i],"Освоено на вводном уровне" if st.skills[i] else "Не освоено"]))
 	body.add_child(label("Расчёт первой смены: "+("получен" if st.paid else "ожидается"),16))
 	if st.mission==8:
 		var p=game.probation
-		body.add_child(label("%s · %d XP · Баланс %d ₽ · Репутация %d"%[p.rank(),st.xp+p.xp,st.balance+p.wallet,st.reputation-p.errors+game.metal.state.reputation],16))
+		body.add_child(label("%s · %d XP · Баланс %d ₽ · Репутация %d"%[p.rank(),st.xp+p.xp,game.facility.personal(),st.reputation-p.errors+game.metal.state.reputation],16))
 	body.add_child(button("К заданиям",func():show_tab("missions")))
+	if game.facility.unlocked():body.add_child(button("Предприятие",func():show_tab("enterprise")))
 func briefing_view()->void:
 	title_label.text="Сергей / вводный инструктаж"
 	var st=game.career.state
@@ -495,3 +503,79 @@ func gate_shift_view()->void:
 		if game.next_shift():close_menu()
 		else:footer.text="Заверши активные операции, дождись расчёта."))
 	body.add_child(button("Остаться",close_menu))
+
+func enterprise_view()->void:
+	title_label.text="Компьютер мастера / производство"
+	var fac=game.facility;var b=fac.business
+	if not fac.unlocked():body.add_child(label("Доступ после квалификационного экзамена."));return
+	body.add_child(label("Бюджет предприятия: %d ₽  ·  Личный кошелёк: %d ₽"%[b.budget,fac.personal()],20))
+	body.add_child(label("Доход %d  ·  Расход %d  ·  Результат %d ₽"%[b.revenue,b.expense,b.revenue-b.expense],16))
+	body.add_child(label("Энергия %d · Обслуживание %d · Закупки %d · Аренда %d ₽"%[b.energy,b.repairs,b.purchases,b.rent_cost],15))
+	var row:=HBoxContainer.new();body.add_child(row)
+	for pair in [["Заказы","enterprise_orders"],["Закупки","enterprise_supply"],["Станки","enterprise_machines"],["Отчёт","enterprise_report"]]:
+		row.add_child(button(pair[0],func():show_tab(pair[1])))
+	body.add_child(label("Аренда дополнительного помещения: "+("действует" if b.rented else "не оформлена")))
+	if not b.rented:body.add_child(button("Арендовать · 1 800 ₽ / 7 дней",func():b.lease(game.session.day());fac.sync();refresh()))
+	body.add_child(button("В цех",close_menu))
+func enterprise_orders()->void:
+	title_label.text="Специальные заказы"
+	var b=game.facility.business
+	if b.contract.is_empty():
+		for k in b.RECIPE:
+			body.add_child(button({"precision":"Прецизионная деталь","heavy":"Крупная ступица","plate":"Пластина кронштейна"}[k]+" · %d ₽"%b.REVENUE[k],func():var ok:bool=b.accept(k);refresh();footer.text="Принято" if ok else "Необходимо оборудование и аренда"))
+	else:
+		body.add_child(label("Заказ: %s · Операции %d/2"%[b.contract,b.phase],20))
+		body.add_child(label("Следующий станок: "+b.NAMES.get(b.next_station(),"Готово к отгрузке")))
+		body.add_child(label("Прямые затраты: %d ₽ · Выручка по договору: %d ₽"%[b.contract_cost,b.REVENUE[b.contract]]))
+		body.add_child(button("Отгрузить специальный заказ",func():b.ship();refresh()))
+	body.add_child(button("Назад",func():show_tab("enterprise")))
+func enterprise_supply()->void:
+	title_label.text="Закупки и склад"
+	var b=game.facility.business;var names={"steel":"Металл","insert":"Оснастка","electrode":"Электроды","blank":"Заготовки","water":"Вода"}
+	for k in b.SUPPLIES:
+		var r:=HBoxContainer.new();body.add_child(r);var l:=label("%s: %d · %d ₽/шт."%[names[k],b.stock[k],b.SUPPLIES[k]],16);l.size_flags_horizontal=Control.SIZE_EXPAND_FILL;r.add_child(l)
+		r.add_child(button("Базовый · 5 шт.",func():b.order(k,5,game.session.minutes,false);refresh()))
+		r.add_child(button("Экспресс · 5 шт.",func():b.order(k,5,game.session.minutes,true);refresh()))
+	body.add_child(label("В пути: %d поставок · Базовый 120 мин / Экспресс 30 мин (+150 ₽)"%b.deliveries.size(),15))
+	body.add_child(button("Назад",func():show_tab("enterprise")))
+func enterprise_machines()->void:
+	title_label.text="Расширение / оборудование"
+	var f=game.facility;var b=f.business
+	for id in b.NAMES:
+		var r:=HBoxContainer.new();body.add_child(r);var l:=label("%s · %s"%[b.NAMES[id],"установлен" if id in b.installed else "%d ₽"%b.PRICE[id]],16);l.size_flags_horizontal=Control.SIZE_EXPAND_FILL;r.add_child(l)
+		if id not in b.installed:r.add_child(button("Купить",func():b.buy(id);f.sync();refresh()))
+	body.add_child(button("Назад",func():show_tab("enterprise")))
+func enterprise_report()->void:
+	title_label.text="Отчёт и загрузка станков"
+	var b=game.facility.business
+	body.add_child(label("Чистый результат: %d ₽ · Спецзаказов: %d"%[b.revenue-b.expense,b.contracts_done],18))
+	body.add_child(label("Последний заказ: %s · Себестоимость %d ₽ · Маржа %+d ₽"%[b.last_contract,b.last_cost,b.last_profit],16))
+	var largest:="";var seconds:=-1.
+	for id in b.installed:
+		var m:Dictionary=b.machines[id];body.add_child(label("%s · %d циклов · %.1f с · износ %d%%"%[b.NAMES[id],m.cycles,m.seconds,m.wear],15))
+		if m.seconds>seconds:largest=id;seconds=m.seconds
+	body.add_child(label("Наибольшая накопленная загрузка: "+b.NAMES.get(largest,"—"),15))
+	for row in b.ledger.slice(maxi(0,b.ledger.size()-3)):body.add_child(label("%s: %+d ₽"%[row.name,row.amount],14))
+	body.add_child(button("Назад",func():show_tab("enterprise")))
+func advanced_view()->void:
+	var f=game.facility;var b=f.business;var id:String=f.selected;var m:Dictionary=b.machines[id]
+	title_label.text=b.NAMES[id]+" / специальный пост"
+	body.add_child(label("Цикл %s · Износ %d%% · Программа %d"%["готово" if m.ready else str(m.left),m.wear,m.program+1],20))
+	body.add_child(label("Рецепт: 1 — точность, 2 — крупная деталь, 3 — пластина · "+b.contract))
+	var row:=HBoxContainer.new();body.add_child(row)
+	for pair in [["Осмотр","check"],["Загрузить","load"],["Программа","program"],["Фиксация","secure"],["Пуск","start"]]:
+		row.add_child(button(pair[0],func():var ok:bool=f.operate(id,pair[1]);refresh();footer.text="Готово" if ok else "Проверь заказ, программу, СИЗ, осмотр, запас и бюджет"))
+	var other:=HBoxContainer.new();body.add_child(other)
+	for pair in [["Стоп","stop"],["Извлечь","unload"],["Обслужить","service"]]:other.add_child(button(pair[0],func():f.operate(id,pair[1]);refresh()))
+	body.add_child(button("В цех",close_menu))
+func needs_view()->void:
+	var f=game.facility;var st=f.state
+	title_label.text="Кулер" if tab=="cooler" else "Автомат"
+	body.add_child(label("Кошелёк: %d ₽ · Еда %d · Вода %d · Энергия %d"%[f.personal(),st.food,st.water,st.energy],18))
+	if tab=="cooler":
+		body.add_child(label("Порций воды: %d"%st.water_servings))
+		body.add_child(button("Выпить воду",func():st.drink();refresh()))
+		body.add_child(button("Заменить бутыль со склада",func():st.refill(f.business);refresh()))
+	else:
+		for pair in [["Снек","snack"],["Кофе","coffee"],["Энергетик","energy"]]:body.add_child(button("%s · %d ₽"%[pair[0],st.COST[pair[1]]],func():st.vending(pair[1],f.personal());refresh()))
+	body.add_child(button("Закрыть",close_menu))

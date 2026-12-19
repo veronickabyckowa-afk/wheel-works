@@ -3,10 +3,10 @@ extends Node3D
 const State=preload("res://production_state.gd")
 const Model=preload("res://practice_model.gd")
 const LABELS={"check":"Осмотр","material":"Материал","prepare":"Подготовить","dose":"Доза +25","finish":"Залить","auto":"Автоцикл","door":"Дверь","load":"Загрузить","start":"Пуск","stop":"Стоп","unload":"Извлечь","on":"Воздух","vent":"Сброс","bearing":"Подшипник","align":"Центровать","bushing_type":"Втулка тип","bush":"Вставить","support":"Кронштейн","coat":"Гальваника","assemble":"Собрать","measure":"Измерить","rework":"Исправить","scrap":"Списать","pack":"Упаковать","label":"Этикетка","ship":"Отгрузить","take":"Захват","raise":"Поднять","lower":"Опустить","move":"Перевезти","drop":"Передать"}
-const STAGES={"manual":3,"auto":3,"oven0":4,"oven1":4,"air":5,"press":6,"assembly":7,"dispatch":8}
+const STAGES={"manual":3,"auto":3,"oven0":4,"oven1":4,"oven2":4,"oven3":4,"air":5,"press":6,"assembly":7,"dispatch":8}
 const MATERIAL_SHORT={"elastic":"эласт.","standard":"универс.","rigid":"жёстк."}
 const SUPPORT_SHORT={"без кронштейна":"без опоры","неповоротный":"фикс.","поворотный":"повор.","поворотный с тормозом":"с тормозом"}
-const REQUIRED={"manual":["glasses","gloves"],"auto":["glasses","gloves"],"oven0":["gloves","shield"],"oven1":["gloves","shield"],"air":["glasses"],"press":["glasses"],"assembly":["glasses"],"dispatch":["gloves"]}
+const REQUIRED={"manual":["glasses","gloves"],"auto":["glasses","gloves"],"oven0":["gloves","shield"],"oven1":["gloves","shield"],"oven2":["gloves","shield"],"oven3":["gloves","shield"],"air":["glasses"],"press":["glasses"],"assembly":["glasses"],"dispatch":["gloves"]}
 var state:=State.new()
 var model:=Model.new()
 var game:Node
@@ -53,6 +53,8 @@ func setup(owner:Node,hall:Node3D,hud:CanvasLayer)->void:
 	build_manual(hall)
 	build_auto()
 	for i in 2:build_oven(hall,i)
+	build_extra_oven(hall,2,Vector3(7.84,0,-5.4),Vector3(1.15,1.8,1.4),-PI/2)
+	build_extra_oven(hall,3,Vector3(6.7,0,-10.5),Vector3(2.1,2.65,1.6),0.)
 	build_air()
 	build_press(hall)
 	build_assembly()
@@ -113,6 +115,27 @@ func build_oven(hall:Node3D,i:int)->void:
 	oven_piece.append(w)
 	var light:=OmniLight3D.new();light.position=Vector3(7.75,1.01,z);light.omni_range=.8;light.light_color=Color("f4d0a5");light.light_energy=0.;add_child(light);oven_light.append(light)
 	panel("oven%d"%i,Vector3(7.32,1.55,z),-PI/2,"ПЕЧЬ 0%d"%(i+1),["check","door","load","start","stop","unload"],3)
+func build_extra_oven(hall:Node3D,i:int,p:Vector3,size:Vector3,rot:float)->void:
+	var suffix:=".00%d"%i
+	for obj in hall.get_children():
+		if str(obj.name) in ["Thermal oven body"+suffix,"Thermal oven door"+suffix,"Thermal oven window"+suffix,"Oven handle"+suffix]:obj.hide()
+	var shell:=model.node(self,p);shell.rotation.y=rot
+	var width:float=size.z if i==2 else size.x
+	var depth:float=size.x if i==2 else size.z
+	for y in [.10,size.y-.10]:model.box(shell,Vector3(0,y,0),Vector3(width,.20,depth),"paint")
+	for x in [-width*.5+.055,width*.5-.055]:model.box(shell,Vector3(x,size.y*.5,0),Vector3(.11,size.y-.2,depth),"paint")
+	model.box(shell,Vector3(0,size.y*.5,-depth*.5+.05),Vector3(width-.12,size.y-.2,.10),"paint")
+	for h in [.28,.52,.76]:model.box(shell,Vector3(0,size.y*h,0),Vector3(width-.22,.035,depth-.14),"steel")
+	var door:=model.node(shell,Vector3(-width*.5+.06,size.y*.50,depth*.5-.055))
+	model.box(door,Vector3((width-.12)*.5,0,0),Vector3(width-.12,size.y-.36,.09),"blue")
+	model.box(door,Vector3((width-.12)*.5,.1,.052),Vector3(width*.65,size.y*.50,.016),"dark")
+	model.cylinder(door,Vector3(width-.22,0,.10),.027,.42,"steel")
+	model.body(door,Vector3((width-.12)*.5,0,0),Vector3(width-.12,size.y-.36,.09));oven_door.append(door)
+	var work:=model.node(shell,Vector3(0,size.y*.28+.065,0));model.ring(work,Vector3.ZERO,.14,.065,.09,"steel");model.ring(work,Vector3(0,.01,0),.19,.12,.07,"poly");oven_piece.append(work)
+	var l:=OmniLight3D.new();l.position=Vector3(0,size.y*.83,0);l.omni_range=1.5;l.light_color=Color("f4d0a5");l.light_energy=0.;shell.add_child(l);oven_light.append(l)
+	var panel_pos:Vector3=p+Vector3(0,size.y+.15,depth*.5+.10).rotated(Vector3.UP,rot)
+	if i==3:panel_pos=p+Vector3(.76,1.52,depth*.5+.10)
+	panel("oven%d"%i,panel_pos,rot,"СРЕДНЯЯ ПЕЧЬ" if i==2 else "БОЛЬШАЯ ПЕЧЬ",["check","door","load","start","stop","unload"],3)
 func build_air()->void:
 	panel("air",Vector3(2.35,1.35,-33.95),0.,"ВОЗДУШНАЯ СЕТЬ",["check","on","vent"],3)
 func build_press(hall:Node3D)->void:
@@ -201,6 +224,9 @@ func operate(id:String)->bool:
 	if not targets.has(id):return false
 	var pair:=id.split(":");var zone:=pair[0];var verb:=pair[1]
 	if zone=="stack":return stack_action(verb)
+	if is_instance_valid(game.facility) and not game.facility.state.power and verb in ["start","auto","on"]:return warn("Нет питания")
+	if zone in ["oven0","oven1"] and verb=="load" and game.catalog.product().diameter>125:return warn("Крупное изделие: средняя или большая печь")
+	if zone=="oven2" and verb=="load" and game.catalog.product().diameter>160:return warn("Нужна большая печь")
 	if verb=="check":
 		if not ppe(zone):return false
 		if not state.check_machine(zone):return warn("Осмотр только после остановки цикла")
@@ -218,7 +244,7 @@ func operate(id:String)->bool:
 				if state.selected_material!=game.catalog.material_id:return warn("Нужен материал: "+game.catalog.material().name)
 				if verb=="auto" and not state.auto_unlocked():return warn("Автоцикл открывается после первой отгрузки")
 				return warn("Проверь подготовку, дозу и состояние цикла")
-		"oven0","oven1":
+		"oven0","oven1","oven2","oven3":
 			ok=state.oven_action(int(zone.right(1)),verb)
 			if not ok:return warn("Проверь дверцу, загрузку и окончание цикла")
 		"air":
@@ -301,7 +327,7 @@ func sync()->void:
 	auto_piece.visible=state.auto_time>0.
 	screens.manual.text="%s | %d%%  %d/2"%[MATERIAL_SHORT[state.selected_material],roundi(ratio*100),2 if i<0 else i]
 	screens.auto.text="ЗАКРЫТО" if not state.auto_unlocked() else ("%s · %.1f"%[MATERIAL_SHORT[state.selected_material],state.auto_time])
-	for n in 2:
+	for n in State.OVEN_COUNT:
 		var o:Dictionary=state.ovens[n];oven_door[n].rotation.y=-1.45 if o.door else 0.
 		oven_piece[n].visible=o.unit>=0;oven_piece[n].scale=Vector3.ONE*p.diameter/200.
 		oven_light[n].light_energy=1.5 if o.running else 0.

@@ -238,10 +238,10 @@ func sync()->void:
 	locker.rotation.y=-1.05 if opened else 0.
 	locker_kit.visible=not opened
 	mission_hud.visible=state.active
-	mission_hud.text=("%s · Стажёр  |  %d XP  |  %d ₽\n%s  ·  %s"%[state.name_text,state.xp,state.balance,State.TASKS[state.mission][0],State.TASKS[state.mission][2]]) if state.mission<8 else "Первый рабочий день завершён  ·  %d XP  ·  %d ₽"%[state.xp,state.balance]
+	mission_hud.text=("%s · Стажёр  |  %d XP  |  %d ₽\n%s  ·  %s"%[state.name_text,state.xp,state.balance-(game.facility.state.spent if is_instance_valid(game.facility) else 0),State.TASKS[state.mission][0],State.TASKS[state.mission][2]]) if state.mission<8 else "Первый рабочий день завершён  ·  %d XP  ·  %d ₽"%[state.xp,state.balance-(game.facility.state.spent if is_instance_valid(game.facility) else 0)]
 	if state.active and state.mission==8:
 		var p=game.probation
-		mission_hud.text="%s · %s  |  %d XP  |  %d ₽\n%s"%[state.name_text,p.rank(),state.xp+p.xp,state.balance+p.wallet,p.TASKS[p.stage][2] if p.stage<8 else "Самостоятельные заказы доступны"]
+		mission_hud.text="%s · %s  |  %d XP  |  %d ₽\n%s"%[state.name_text,p.rank(),state.xp+p.xp,state.balance+p.wallet-(game.facility.state.spent if is_instance_valid(game.facility) else 0),p.TASKS[p.stage][2] if p.stage<8 else "Самостоятельные заказы доступны"]
 	for key in targets:
 		if key!="kit":targets[key].collision_layer=2 if state.active else 0
 func restore(d:Dictionary)->void:

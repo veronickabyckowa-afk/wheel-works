@@ -61,6 +61,7 @@ func input_action(action:String) -> bool:
 	if game.handling.owns_hands() or not game.practice.state.held().is_empty():game.notify_player("Освободи руки");return true
 	operate(id);return true
 func operate(id:String) -> bool:
+	if id=="start" and is_instance_valid(game.facility) and not game.facility.state.power:game.notify_player("Нет питания");return false
 	if id=="door":
 		var p:Vector3=game.player.global_position
 		if p.x>4.55 and p.x<6.45 and p.z>-12.35 and p.z< -10.35:

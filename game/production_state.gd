@@ -6,6 +6,7 @@ const MATERIAL_IDS=["elastic","standard","rigid"]
 const BEARINGS=["b12","b15","b20","b25"]
 const BUSHINGS=["v12","v15","v20","v25"]
 const DEFECTS=["","underfill","flash","misaligned"]
+const OVEN_COUNT=4
 const OVEN_SECONDS=5.0
 const PRESS_SECONDS=1.6
 var units:Array=[]
@@ -46,7 +47,7 @@ func reset()->void:
 	stack_lift=0.;stack_dock=0.;stack_load=false;stack_delivered=false
 	new_batch()
 func new_batch()->void:
-	units=[blank(),blank()];ovens=[empty_oven(),empty_oven()]
+	units=[blank(),blank()];ovens=[empty_oven(),empty_oven(),empty_oven(),empty_oven()]
 	selected_material="standard";selected_bearing="b15";selected_bushing="v15";selected_support="без кронштейна"
 	air=0.;compressor=false;prepared=false;auto_time=0.;press_time=0.;press_index=-1;aligned=false
 	checked_stations=[];coating_time=0.;coating_requested=false;packed=false;labelled=false;shipped=false
@@ -70,7 +71,7 @@ func auto_unlocked()->bool:return shipments>=1
 func coating_unlocked()->bool:return shipments>=2
 func cycle_id(cur:String,ids:Array)->String:return ids[(ids.find(cur)+1)%ids.size()]
 func check_machine(id:String)->bool:
-	if id not in ["manual","auto","oven0","oven1","air","press","assembly","dispatch"]:return false
+	if id not in ["manual","auto","oven0","oven1","oven2","oven3","air","press","assembly","dispatch"]:return false
 	if id=="auto" and auto_time>0:return false
 	if id=="press" and press_time>0:return false
 	if id.begins_with("oven") and ovens[int(id.right(1))].running:return false
@@ -99,7 +100,7 @@ func cast_action(id:String,material:String,mold_ok:bool)->bool:
 			auto_time=3.0;return true
 	return false
 func oven_action(n:int,id:String)->bool:
-	if n<0 or n>=COUNT:return false
+	if n<0 or n>=OVEN_COUNT:return false
 	var o:Dictionary=ovens[n]
 	match id:
 		"door":
@@ -108,11 +109,11 @@ func oven_action(n:int,id:String)->bool:
 		"load":
 			if not o.door or o.unit!=-1:return false
 			for i in COUNT:
-				if units[i].cast and not units[i].heated and ovens[0].unit!=i and ovens[1].unit!=i:
+				if units[i].cast and not units[i].heated and not ovens.any(func(v):return v.unit==i):
 					o.unit=i;o.time=0.;return true
 		"start":
 			if o.door or o.unit<0 or o.running or units[o.unit].heated:return false
-			o.running=true;o.time=OVEN_SECONDS;return true
+			o.running=true;o.time=OVEN_SECONDS+float(maxi(0,n-1));return true
 		"stop":
 			if not o.running:return false
 			o.running=false;o.time=0.;return true
@@ -232,12 +233,12 @@ static func valid(d:Variant)->bool:
 	for k in ["shipments","scrap_count","rework_count"]:
 		if typeof(d[k])!=TYPE_INT or d[k]<0:return false
 	if typeof(d.press_index)!=TYPE_INT or d.press_index< -1 or d.press_index>=COUNT or (d.press_time>0)!=(d.press_index>=0):return false
-	if not d.checked_stations is Array or d.checked_stations.size()>8:return false
+	if not d.checked_stations is Array or d.checked_stations.size()>10:return false
 	var seen:Array=[]
 	for k in d.checked_stations:
-		if k not in ["manual","auto","oven0","oven1","air","press","assembly","dispatch"] or k in seen:return false
+		if k not in ["manual","auto","oven0","oven1","oven2","oven3","air","press","assembly","dispatch"] or k in seen:return false
 		seen.append(k)
-	if not d.units is Array or d.units.size()!=COUNT or not d.ovens is Array or d.ovens.size()!=COUNT:return false
+	if not d.units is Array or d.units.size()!=COUNT or not d.ovens is Array or d.ovens.size() not in [2,OVEN_COUNT]:return false
 	for u in d.units:
 		if not u is Dictionary or not u.has_all(["fill","cast","defect","heated","demold","bearings","bush","assembled","checked","coated"]):return false
 		if typeof(u.fill)!=TYPE_INT or u.fill<0 or u.fill>125 or u.fill%25!=0 or u.defect not in DEFECTS or typeof(u.bearings)!=TYPE_INT or u.bearings<0 or u.bearings>2:return false
@@ -247,7 +248,7 @@ static func valid(d:Variant)->bool:
 	seen=[]
 	for o in d.ovens:
 		if not o is Dictionary or not o.has_all(["door","unit","time","running"]):return false
-		if typeof(o.door)!=TYPE_BOOL or typeof(o.running)!=TYPE_BOOL or typeof(o.unit)!=TYPE_INT or o.unit< -1 or o.unit>=COUNT or typeof(o.time)!=TYPE_FLOAT or not is_finite(o.time) or o.time<0. or o.time>OVEN_SECONDS:return false
+		if typeof(o.door)!=TYPE_BOOL or typeof(o.running)!=TYPE_BOOL or typeof(o.unit)!=TYPE_INT or o.unit< -1 or o.unit>=COUNT or typeof(o.time)!=TYPE_FLOAT or not is_finite(o.time) or o.time<0. or o.time>OVEN_SECONDS+2.:return false
 		if o.running and (o.door or o.unit<0 or o.time<=0.):return false
 		if o.unit>=0:
 			if o.unit in seen or not d.units[o.unit].cast or d.units[o.unit].demold:return false
@@ -261,3 +262,4 @@ static func valid(d:Variant)->bool:
 	return true
 func restore(d:Dictionary)->void:
 	for k in d:set(k,d[k].duplicate(true) if d[k] is Array or d[k] is Dictionary else d[k])
+	while ovens.size()<OVEN_COUNT:ovens.append(empty_oven())
