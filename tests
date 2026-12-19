@@ -245,3 +245,6 @@ Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
 
 PASS prep: ray panel, turned blank gate, door, cycle, abort, raw/clean hub, snapshot and order
 Clear 1.2 m square, main and transfer axes
+
+# Windows 0.9.3
+Run 50503901254 success, artifact 17316520495, digest e2527892933a8203678b4915a7dafeb3cdea72b6b78af897a419920bc05e7573; export and standalone headless launch verified. Interactive graphics test pending.
