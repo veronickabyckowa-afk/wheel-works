@@ -1,6 +1,8 @@
 extends Node3D
 const State = preload("res://practice_state.gd")
 const Model = preload("res://practice_model.gd")
+const HandRig = preload("res://hand_motion.gd")
+var rig: Node3D
 const REACH := 2.2
 var state := State.new()
 var game: Node
@@ -219,18 +221,7 @@ func build_items() -> void:
 func build_grips() -> void:
 	held_anchor=model.node(game.camera,Vector3(.25,-.36,-.70))
 	anchors["held"]=held_anchor
-	for side in [-1,1]:
-		var grip:=model.node(game.camera);gloves.append(grip)
-		# Matte fabric sleeves and separate curved fingers; temporary first-person grip geometry.
-		model.capsule(grip,Vector3(side*.07,-.10,.12),.048,.25,"fabric",Vector3(PI*.40,0,side*.18),Vector3(1,.95,.92))
-		model.capsule(grip,Vector3(side*.024,-.027,.034),.043,.105,"seam",Vector3(PI*.42,0,side*.18),Vector3(.90,.85,.88))
-		model.capsule(grip,Vector3(0,0,0),.034,.095,"glove",Vector3(PI*.46,0,0),Vector3(1,.94,.79))
-		for i in 4:
-			var x:=(-.024+i*.015)
-			model.capsule(grip,Vector3(x,.014,-.044),.0105,.048-i*.003,"glove",Vector3(PI*.34,0,0),Vector3(.91,1,.92))
-			model.capsule(grip,Vector3(x,.033,-.057),.0095,.028,"glove",Vector3(PI*.75,0,0))
-		model.capsule(grip,Vector3(-side*.037,.010,-.014),.013,.048,"glove",Vector3(PI*.3,0,-side*.65))
-		grip.hide()
+	rig=HandRig.new();rig.setup(game.camera);gloves=rig.hands
 
 func sync(immediate: bool=false,dt: float=0.0) -> void:
 	var alpha:=1.0 if immediate else minf(1,dt*10.)
@@ -261,11 +252,9 @@ func sync(immediate: bool=false,dt: float=0.0) -> void:
 	if inspecting:carry_pos=Vector3(0,-.13,-.82)
 	held_anchor.position=carry_pos
 	held_anchor.rotation=Vector3(inspect_angles.y,inspect_angles.x,0) if inspecting else Vector3(-.12,0,0)
-	for i in gloves.size():
-		var grip:=gloves[i];var side: int=-1 if i==0 else 1
-		grip.visible=not state.held().is_empty() and not inspecting and (heavy or side==1)
-		grip.position=carry_pos+Vector3(side*(.15 if heavy else .034),-.06,.04)
-		grip.rotation.z=side*-.20
+	if not is_instance_valid(game.handling) or not game.handling.owns_hands():
+		var grip_mode: String="idle" if state.held().is_empty() or inspecting else ("two" if heavy else "one")
+		rig.set_carry(grip_mode,carry_pos,immediate)
 	caliper_slide.position.x=-.188+state.measurement/1000.
 	caliper_text.text="%.1f" % state.measurement
 	status_text.text="ХОД" if state.cycle>0 else ("ГОТОВ" if state.clamped and state.guard_closed and not state.at("holder").is_empty() else "СТОП")
@@ -289,7 +278,7 @@ func tick(dt: float) -> void:
 		last_focus=ray_target()
 		if last_focus=="wheel":
 			var amount: float=(float(Input.is_action_pressed("ww_wheel_right"))-float(Input.is_action_pressed("ww_wheel_left")))*dt*.48
-			if not is_zero_approx(amount):state.turn(amount)
+			if not is_zero_approx(amount) and state.turn(amount) and not rig.active():rig.gesture("wheel",targets.wheel.global_position)
 	sync(false,dt)
 	update_hint()
 func update_hint() -> void:
@@ -328,6 +317,7 @@ func rotate_inspection(relative: Vector2) -> void:
 	inspect_angles.y=wrapf(inspect_angles.y+relative.y*.012,-PI,PI)
 	sync(true)
 func operate(id: String,action: String="interact") -> bool:
+	if is_instance_valid(game.handling) and game.handling.owns_hands():return false
 	# All live input passes the reach/occlusion ray above. This pure dispatch is also used by tests.
 	var ok:=false
 	var message: String=""
@@ -351,7 +341,12 @@ func operate(id: String,action: String="interact") -> bool:
 			"stop":ok=state.stop();message="Учебный цикл остановлен" if ok else "Цикл уже остановлен";button_flash.stop=.18
 			"wheel":message="Используй клавиши маховика"
 	if not message.is_empty():game.notify_player(message)
-	if ok and id not in ["drawer","cabinet"]:game.session.emit_event("practice",message)
+	if ok:
+		var focus_node: Node3D=item_targets.get(id.trim_prefix("item:")) if id.begins_with("item:") else targets.get(id)
+		if is_instance_valid(focus_node):
+			var kind: String="measure" if action=="measure" else ("button" if id in ["start","stop","clamp"] else (id if id in ["drawer","cabinet","guard","wheel"] else ("lift" if id.begins_with("item:") else "place")))
+			rig.gesture(kind,focus_node.global_position,state.heavy())
+		if id not in ["drawer","cabinet"]:game.session.emit_event("practice",message)
 	sync(false,0.016);update_hint();return ok
 func restore_state(data: Dictionary) -> void:
 	state.restore(data);inspecting=false;inspect_angles=Vector2.ZERO;chuck.rotation.y=0.;sync(true)

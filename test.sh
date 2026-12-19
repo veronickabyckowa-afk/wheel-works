@@ -17,4 +17,9 @@ run foundation_test.gd -- write
 run foundation_test.gd
 run practice_test.gd
 run practice_test.gd -- read
+run handling_test.gd
+run handling_test.gd -- read
+run traffic_test.gd
+run saw_test.gd
+run saw_test.gd -- read
 python clearance.py

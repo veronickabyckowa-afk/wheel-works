@@ -11,6 +11,13 @@ const Store = preload("res://save_store.gd")
 const Settings = preload("res://game_settings.gd")
 const Menu = preload("res://session_menu.gd")
 const Practice = preload("res://practice_station.gd")
+const Handling = preload("res://handling_station.gd")
+const Traffic = preload("res://traffic_markings.gd")
+const Lathe = preload("res://lathe_detail.gd")
+const Saw=preload("res://saw_station.gd")
+var saw: Node3D
+var lathe_detail: Node3D
+var handling: Node3D
 var practice: Node3D
 var session := Session.new()
 var store := Store.new()
@@ -36,9 +43,9 @@ func _ready() -> void:
 	var hall=model.instantiate()
 	add_child(hall)
 	add_child(spindle)
-	spindle.position=Vector3(-6.99,1.6,-8)
-	for obj in hall.get_children():
-		if (str(obj.name).begins_with("Chuck") or str(obj.name).begins_with("Spindle")) and obj.position.distance_to(spindle.position)<.5:obj.reparent(spindle)
+	lathe_detail=Lathe.new()
+	add_child(lathe_detail)
+	lathe_detail.setup(hall,spindle)
 	var staff=load("res://assets/team.glb").instantiate()
 	add_child(staff)
 	for person in staff.get_children():
@@ -53,6 +60,9 @@ func _ready() -> void:
 	points = raw["points"]
 	for c in raw["colliders"]:
 		collider(Vector3(c["p"][0],c["p"][1],c["p"][2]),Vector3(c["s"][0],c["s"][1],c["s"][2]),float(c["rx"]))
+	var markings:=Traffic.new()
+	add_child(markings)
+	markings.setup()
 	var env_node := WorldEnvironment.new()
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
@@ -87,6 +97,7 @@ func _ready() -> void:
 		lamp.light_energy=1.6
 		add_child(lamp)
 	player=CharacterBody3D.new()
+	player.collision_mask=1|4|8
 	player.position=Vector3(0,0,-1.0)
 	player.floor_snap_length=.45
 	player.floor_max_angle=deg_to_rad(48)
@@ -107,7 +118,7 @@ func _ready() -> void:
 	var hud := CanvasLayer.new()
 	add_child(hud)
 	var title := Label.new()
-	title.text="WHEEL WORKS     /     Смена  /  0.7.1"
+	title.text="WHEEL WORKS     /     Смена  /  0.8"
 	title.position=Vector2(26,22)
 	title.add_theme_font_size_override("font_size",20)
 	title.add_theme_color_override("font_shadow_color",Color.BLACK)
@@ -155,6 +166,10 @@ func _ready() -> void:
 	practice=Practice.new()
 	add_child(practice)
 	practice.setup(self,hud)
+	handling=Handling.new()
+	add_child(handling)
+	handling.setup(self,hud)
+	saw=Saw.new();add_child(saw);saw.setup(self,hall,hud)
 	end_screen=ColorRect.new()
 	end_screen.color=Color("191728f5")
 	hud.add_child(end_screen)
@@ -221,9 +236,9 @@ func _unhandled_input(event:InputEvent) -> void:
 		if pressed(event,"save"):menu.open_menu("save");return
 		if pressed(event,"inventory"):menu.open_menu("inventory");return
 		if pressed(event,"journal"):menu.open_menu("journal");return
-		for action in ["interact","place","rotate_item","measure"]:
+		for action in ["interact","place","rotate_item","measure","belt_stow","belt_1","belt_2","drop_item","tool_use","tool_reverse"]:
 			if pressed(event,action):
-				practice.input_action(action)
+				if not saw.input_action(action) and not handling.input_action(action):practice.input_action(action)
 				return
 		if practice.inspecting:return
 		if pressed(event,"helmet"):
@@ -240,13 +255,18 @@ func _unhandled_input(event:InputEvent) -> void:
 
 func _physics_process(delta:float) -> void:
 	if not is_instance_valid(player):return
-	if end_screen.visible or menu.visible:return
+	if end_screen.visible or menu.visible:
+		handling.pause(true)
+		return
+	handling.pause(false)
 	if Time.get_ticks_msec()>until_ms:notice.text=""
 	session.tick(delta)
 	update_daylight()
 	update_shift(delta)
 	maybe_autosave()
 	practice.tick(delta)
+	handling.tick(delta)
+	saw.tick(delta)
 	var v:=Vector2.ZERO
 	if Input.is_action_pressed("ww_move_forward"):v.y-=1
 	if Input.is_action_pressed("ww_move_back"):v.y+=1
@@ -255,12 +275,15 @@ func _physics_process(delta:float) -> void:
 	var d:=player.transform.basis*Vector3(v.normalized().x,0,v.normalized().y)
 	var speed:=4.0 if Input.is_action_pressed("ww_sprint") else 2.5
 	if practice.state.heavy():speed=1.5
+	if handling.owns_hands():speed=minf(speed,handling.state.carry_speed())
 	if practice.inspecting:speed=0.0
 	player.velocity.x=d.x*speed
 	player.velocity.z=d.z*speed
 	player.velocity.y-=9.8*delta
 	if player.is_on_floor():player.velocity.y=0
-	player.move_and_slide()
+	if handling.carrying_cart:handling.drive(delta,v.normalized())
+	else:player.move_and_slide()
+	practice.rig.tick(delta,Vector2(player.velocity.x,player.velocity.z).length())
 	show_job()
 	if player.position.y < -3 or player.position.z>2:
 		player.position=Vector3(0,.1,-1.0)
@@ -275,6 +298,8 @@ func _physics_process(delta:float) -> void:
 			nearest=p
 	if player.position.distance_to(Vector3(-7.3,0,-6.02))<2.1:
 		zone_label.text="Учебный пост   ·   "+settings.key_name("interact")+" — взять / взаимодействовать   ·   "+settings.key_name("place")+" — положить"
+	elif player.position.distance_to(Vector3(17.5,0,-25.5))<4.2:
+		zone_label.text="Участок сборки и перевозки   ·   "+settings.key_name("interact")+" — взять / тележка   ·   "+settings.key_name("tool_use")+" — инструмент"
 	elif nearest.is_empty():
 		zone_label.text=""
 		inspected=false
@@ -301,6 +326,9 @@ func advance():
 		step=0
 		session.emit_event("order","Начат новый заказ")
 	elif available():
+		if step==0:
+			notify_player("Распил выполняется на пульте станка: "+settings.key_name("interact"))
+			return
 		check_helmet()
 		if step==1:busy=4.0
 		else:complete_step()
@@ -321,7 +349,7 @@ func show_job():
 	var a=points[route[step]].p
 	var local=player.to_local(Vector3(a[0],0,a[2]))
 	var arrow=["↑","↗","→","↘","↓","↙","←","↖"][posmod(roundi(atan2(local.x,-local.z)*4/PI),8)]
-	var hint=settings.key_name("work")+"    "+jobs[step] if available() else "%s    %.1f м" % [arrow,local.length()]
+	var hint=(settings.key_name("interact")+"    Пульт распила" if step==0 else settings.key_name("work")+"    "+jobs[step]) if available() else "%s    %.1f м" % [arrow,local.length()]
 	order.text="  КОЛЕСО    /    %02d из 09      %s       ·       %s  " % [step+1,points[route[step]].title,hint]
 
 var helmet=true
@@ -358,6 +386,8 @@ func update_shift(dt):
 func restart():
 	session.reset()
 	practice.reset()
+	handling.reset()
+	saw.reset()
 	slot_armed=false
 	reset_autosave_timer()
 	step=0
@@ -394,7 +424,7 @@ func update_daylight() -> void:
 
 func make_snapshot() -> Array:
 	last_snapshot_ms=maxi(last_snapshot_ms+1,int(Time.get_unix_time_from_system()*1000.0))
-	return [3,player.position,player.velocity,yaw,pitch,step,busy,helmet,penalized,fines,spindle.rotation,last_snapshot_ms,session.snapshot(),practice.state.snapshot()]
+	return [5,player.position,player.velocity,yaw,pitch,step,busy,helmet,penalized,fines,spindle.rotation,last_snapshot_ms,session.snapshot(),practice.state.snapshot(),handling.snapshot(),saw.state.snapshot()]
 
 func save_shift(path: String="", backup: bool=false) -> bool:
 	if end_screen.visible or player.position.y < -.1:return false
@@ -423,8 +453,12 @@ func apply_snapshot(d: Array) -> bool:
 		session.restore(d[12])
 		last_snapshot_ms=maxi(last_snapshot_ms,d[11])
 	else:session.reset()
-	if d[0]==3:practice.restore_state(d[13])
+	if d[0]>=3:practice.restore_state(d[13])
 	else:practice.reset()
+	if d[0]>=4:handling.restore_state(d[14])
+	else:handling.reset()
+	if d[0]>=5:saw.restore(d[15])
+	else:saw.reset()
 	inspected=false
 	end_screen.hide()
 	update_daylight()

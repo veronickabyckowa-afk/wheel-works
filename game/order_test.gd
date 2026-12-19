@@ -24,7 +24,11 @@ func run():
 				return
 		s.show_job()
 		if w.size()==3:
-			s.advance()
+			if w[2]==1:
+				for id in ["load","guard","start"]:assert(s.saw.operate(id))
+				s.saw.tick(5.)
+				for id in ["guard","unload"]:assert(s.saw.operate(id))
+			else:s.advance()
 			if s.busy>0:
 				for tick in 245:s.update_shift(1.0/60)
 			print("Step ",s.step," at ",p.position)

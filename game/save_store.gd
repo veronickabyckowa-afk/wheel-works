@@ -1,6 +1,8 @@
 extends RefCounted
 const State = preload("res://session_state.gd")
 const PracticeState = preload("res://practice_state.gd")
+const HandlingState = preload("res://handling_state.gd")
+const SawState=preload("res://saw_state.gd")
 const LEGACY := "user://shift_v1.ww"
 const ROOT := "user://slots/"
 const SLOT_COUNT := 3
@@ -10,7 +12,7 @@ func path_for(slot: int, automatic: bool=false) -> String:
 	return directory+"slot_%d%s.ww" % [slot+1,"_auto" if automatic else ""]
 func valid(d: Variant) -> bool:
 	if not d is Array or d.size()<11:return false
-	if (d[0]==1 and d.size()!=11) or (d[0]==2 and d.size()!=13) or (d[0]==3 and d.size()!=14) or d[0] not in [1,2,3]:return false
+	if (d[0]==1 and d.size()!=11) or (d[0]==2 and d.size()!=13) or (d[0]==3 and d.size()!=14) or (d[0]==4 and d.size()!=15) or (d[0]==5 and d.size()!=16) or d[0] not in [1,2,3,4,5]:return false
 	var types=[TYPE_INT,TYPE_VECTOR3,TYPE_VECTOR3,TYPE_FLOAT,TYPE_FLOAT,TYPE_INT,TYPE_FLOAT,TYPE_BOOL,TYPE_BOOL,TYPE_INT,TYPE_VECTOR3]
 	for i in types.size():
 		if typeof(d[i])!=types[i]:return false
@@ -18,7 +20,11 @@ func valid(d: Variant) -> bool:
 	if not is_finite(d[3]) or not is_finite(d[4]) or not is_finite(d[6]) or absf(d[4])>1.36:return false
 	if d[5]<0 or d[5]>9 or d[6]<0 or d[6]>4 or (d[6]>0 and d[5]!=1) or d[9]<0:return false
 	if d[0]>=2 and (typeof(d[11])!=TYPE_INT or d[11]<0 or not State.new().valid(d[12])):return false
-	if d[0]==3 and not PracticeState.valid(d[13]):return false
+	if d[0]>=3 and not PracticeState.valid(d[13]):return false
+	if d[0]>=4:
+		if not HandlingState.valid(d[14]):return false
+		if "held" in d[13].locations.values() and "held" in d[14].locations.values():return false
+	if d[0]>=5 and not SawState.valid(d[15]):return false
 	return true
 func read(path: String) -> Array:
 	var file:=FileAccess.open(path,FileAccess.READ)
