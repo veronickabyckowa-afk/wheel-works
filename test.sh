@@ -34,4 +34,5 @@ run facility_test.gd
 run art_test.gd
 run management_test.gd
 run logistics_test.gd
+run campaign_test.gd
 python clearance.py

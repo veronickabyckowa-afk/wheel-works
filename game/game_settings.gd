@@ -4,6 +4,12 @@ const LABELS := {"move_forward":"Вперёд","move_back":"Назад","move_le
 var bindings := DEFAULTS.duplicate()
 var autosave_minutes := 5
 var active_slot := 0
+var quality:=1 # 0 low / 1 medium / 2 high
+var subtitles:=true
+var large_subtitles:=false
+var reduced_motion:=false
+var sensitivity:=100
+var volume:=80
 var path := "user://settings.cfg"
 func apply() -> void:
 	for action in bindings:
@@ -29,6 +35,12 @@ func read() -> void:
 		var interval=cfg.get_value("general","autosave",5)
 		if interval in [0,5,10,15]:autosave_minutes=interval
 		active_slot=clampi(int(cfg.get_value("general","slot",0)),0,2)
+		quality=clampi(int(cfg.get_value("display","quality",1)),0,2)
+		subtitles=bool(cfg.get_value("access","subtitles",true))
+		large_subtitles=bool(cfg.get_value("access","large_subtitles",false))
+		reduced_motion=bool(cfg.get_value("access","reduced_motion",false))
+		sensitivity=clampi(int(cfg.get_value("access","sensitivity",100)),50,200)
+		volume=clampi(int(cfg.get_value("access","volume",80)),0,100)
 		var used: Array=[]
 		var candidate: Dictionary={}
 		# Preserve explicit existing assignments before filling defaults for new actions.
@@ -53,6 +65,8 @@ func save() -> bool:
 	var cfg:=ConfigFile.new()
 	cfg.set_value("general","autosave",autosave_minutes)
 	cfg.set_value("general","slot",active_slot)
+	cfg.set_value("display","quality",quality)
+	for k in ["subtitles","large_subtitles","reduced_motion","sensitivity","volume"]:cfg.set_value("access",k,get(k))
 	for action in bindings:cfg.set_value("keys",action,bindings[action])
 	return cfg.save(path)==OK
 func key_name(action: String) -> String:return OS.get_keycode_string(bindings[action])

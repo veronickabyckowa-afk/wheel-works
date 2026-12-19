@@ -15,6 +15,7 @@ const ExpansionState=preload("res://expansion_state.gd")
 const ManagementState=preload("res://management_state.gd")
 const LogisticsState=preload("res://logistics_state.gd")
 const UpgradeState=preload("res://upgrade_state.gd")
+const CampaignState=preload("res://campaign_state.gd")
 const LEGACY := "user://shift_v1.ww"
 const ROOT := "user://slots/"
 const SLOT_COUNT := 3
@@ -24,7 +25,7 @@ func path_for(slot: int, automatic: bool=false) -> String:
 	return directory+"slot_%d%s.ww" % [slot+1,"_auto" if automatic else ""]
 func valid(d: Variant) -> bool:
 	if not d is Array or d.size()<11:return false
-	if (d[0]==1 and d.size()!=11) or (d[0]==2 and d.size()!=13) or (d[0]==3 and d.size()!=14) or (d[0]==4 and d.size()!=15) or (d[0]==5 and d.size()!=16) or (d[0]==6 and d.size()!=17) or (d[0]==7 and d.size()!=18) or (d[0]==8 and d.size()!=19) or (d[0]==9 and d.size()!=20) or (d[0]==10 and d.size()!=21) or (d[0]==11 and d.size()!=23) or (d[0]==12 and d.size()!=25) or (d[0]==13 and d.size()!=26) or (d[0]==14 and d.size()!=28) or d[0] not in [1,2,3,4,5,6,7,8,9,10,11,12,13,14]:return false
+	if (d[0]==1 and d.size()!=11) or (d[0]==2 and d.size()!=13) or (d[0]==3 and d.size()!=14) or (d[0]==4 and d.size()!=15) or (d[0]==5 and d.size()!=16) or (d[0]==6 and d.size()!=17) or (d[0]==7 and d.size()!=18) or (d[0]==8 and d.size()!=19) or (d[0]==9 and d.size()!=20) or (d[0]==10 and d.size()!=21) or (d[0]==11 and d.size()!=23) or (d[0]==12 and d.size()!=25) or (d[0]==13 and d.size()!=26) or (d[0]==14 and d.size()!=28) or (d[0]==15 and d.size()!=29) or d[0] not in [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15]:return false
 	var types=[TYPE_INT,TYPE_VECTOR3,TYPE_VECTOR3,TYPE_FLOAT,TYPE_FLOAT,TYPE_INT,TYPE_FLOAT,TYPE_BOOL,TYPE_BOOL,TYPE_INT,TYPE_VECTOR3]
 	for i in types.size():
 		if typeof(d[i])!=types[i]:return false
@@ -59,6 +60,10 @@ func valid(d: Variant) -> bool:
 	if d[0]>=14:
 		if not LogisticsState.valid(d[26]) or not UpgradeState.valid(d[27]):return false
 		if d[26].table_form!=0 and (d[26].table_form in [d[17].held,d[17].mounted] or "table" not in d[27].installed):return false
+	if d[0]>=15:
+		if not CampaignState.valid(d[28]):return false
+		if d[28].stage>0 and (not d[20].active or d[22].stage!=8):return false
+		if d[28].final_id>=d[25].next_id:return false
 	return true
 func read(path: String) -> Array:
 	var file:=FileAccess.open(path,FileAccess.READ)

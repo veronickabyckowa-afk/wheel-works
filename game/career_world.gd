@@ -176,16 +176,16 @@ func operate(id:String)->bool:
 		if m==8 and game.probation.last_pay_day==game.session.day():game.menu.open_menu("gate_shift")
 	elif id=="mentor":
 		talking=3.
-		if m==1:advance_story();game.notify_player("Сергей: Добро пожаловать! Сначала в раздевалку, потом ко мне.")
+		if m==1:advance_story();game.speak("Сергей: Добро пожаловать! Сначала в раздевалку, потом ко мне.")
 		elif m==3:game.menu.open_menu("briefing")
 		elif m==6:
 			if not game.helmet or not game.production.state.glasses:
-				game.notify_player("Сергей: сначала надень каску и очки.")
-			elif not game.handling.state.complete():game.notify_player("Сергей: проверь все четыре крепления учебного колеса.")
-			elif game.handling.state.locations.wrench!="home_wrench" or game.handling.state.locations.impact!="home_impact":game.notify_player("Сергей: верни инструмент на место.")
-			else:advance_story();game.notify_player("Сергей: узел принят. Отличная первая работа.")
+				game.speak("Сергей: сначала надень каску и очки.")
+			elif not game.handling.state.complete():game.speak("Сергей: проверь все четыре крепления учебного колеса.")
+			elif game.handling.state.locations.wrench!="home_wrench" or game.handling.state.locations.impact!="home_impact":game.speak("Сергей: верни инструмент на место.")
+			else:advance_story();game.speak("Сергей: узел принят. Отличная первая работа.")
 		elif m==8:game.menu.open_menu("probation")
-		else:game.notify_player("Сергей: "+State.TASKS[m][2])
+		else:game.speak("Сергей: "+State.TASKS[m][2])
 	elif id.begins_with("worker"):
 		var i:=int(id.trim_prefix("worker"))
 		if i<1 or i>=PERSON_NAMES.size():return false
@@ -198,7 +198,7 @@ func operate(id:String)->bool:
 			workers[i].talk=3.
 			var period:String=game.session.period()
 			var line:String=BREAK_LINES[i] if period in ["Перерыв","Обед"] else COMMENTS[i][posmod(int(game.session.day())+int(clock/10.),2)]
-			game.notify_player(PERSON_NAMES[i]+": "+line)
+			game.speak(PERSON_NAMES[i]+": "+line)
 			game.session.emit_event("dialogue",PERSON_NAMES[i]+": "+line)
 	elif id=="locker":
 		if m!=2:return false
@@ -272,7 +272,8 @@ func ambient_dialogue(dt:float)->void:
 			if not employed(j):continue
 			if b.body.position.distance_to(a.body.position)>2.7 or not b.path.is_empty():continue
 			a.talk=2.5;b.talk=2.5
-			game.notify_player(PERSON_NAMES[i]+": "+BREAK_LINES[i]+" / "+PERSON_NAMES[j]+": "+BREAK_LINES[j])
+			game.speak(PERSON_NAMES[i]+": "+BREAK_LINES[i]+" / "+PERSON_NAMES[j]+": "+BREAK_LINES[j],false)
+			game.session.emit_event("dialogue",PERSON_NAMES[i]+": "+BREAK_LINES[i]+" / "+PERSON_NAMES[j]+": "+BREAK_LINES[j])
 			return
 func tick(dt:float)->void:
 	clock+=dt;talking=maxf(0.,talking-dt);ambient_dialogue(dt)

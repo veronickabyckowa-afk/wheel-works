@@ -27,6 +27,7 @@ const Metal=preload("res://metal_world.gd")
 const Probation=preload("res://probation_state.gd")
 var metal:Node3D
 var probation:=Probation.new()
+var campaign:=preload("res://campaign_state.gd").new()
 const Art=preload("res://art_world.gd")
 var art:Node3D
 const Facility=preload("res://facility_world.gd")
@@ -45,6 +46,8 @@ var settings := Settings.new()
 var menu: Control
 var help: Label
 var time_label: Label
+var subtitles_label:Label
+var subtitle_until:=0
 var world_env: Environment
 var daylight_sun: DirectionalLight3D
 var autosave_deadline := 0
@@ -133,7 +136,7 @@ func _ready() -> void:
 	var hud := CanvasLayer.new()
 	add_child(hud)
 	var title := Label.new()
-	title.text="WHEEL WORKS     /     Смена  /  0.16.0"
+	title.text="WHEEL WORKS     /     Смена  /  0.17.0"
 	title.position=Vector2(26,22)
 	title.add_theme_font_size_override("font_size",20)
 	title.add_theme_color_override("font_shadow_color",Color.BLACK)
@@ -178,6 +181,13 @@ func _ready() -> void:
 	notice.position=Vector2(26,202)
 	notice.add_theme_constant_override("outline_size",5)
 	hud.add_child(notice)
+	subtitles_label=Label.new();hud.add_child(subtitles_label)
+	subtitles_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	subtitles_label.offset_left=-560;subtitles_label.offset_right=560;subtitles_label.offset_top=-195;subtitles_label.offset_bottom=-112
+	subtitles_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER;subtitles_label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	subtitles_label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	var caption_style:=StyleBoxFlat.new();caption_style.bg_color=Color("111820e6");caption_style.content_margin_left=12;caption_style.content_margin_right=12
+	subtitles_label.add_theme_stylebox_override("normal",caption_style);subtitles_label.hide()
 	practice=Practice.new()
 	add_child(practice)
 	practice.setup(self,hud)
@@ -209,6 +219,7 @@ func _ready() -> void:
 	menu=Menu.new()
 	hud.add_child(menu)
 	menu.setup(self)
+	apply_display_settings()
 	update_daylight()
 	Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
 	if DisplayServer.get_name()!="headless":menu.open_menu("home")
@@ -252,8 +263,8 @@ func _unhandled_input(event:InputEvent) -> void:
 		if practice.inspecting:
 			practice.rotate_inspection(event.relative)
 			return
-		yaw-=event.relative.x*.0024
-		pitch=clamp(pitch-event.relative.y*.0024,-1.35,1.35)
+		yaw-=event.relative.x*.0024*settings.sensitivity/100.
+		pitch=clamp(pitch-event.relative.y*.0024*settings.sensitivity/100.,-1.35,1.35)
 		player.rotation.y=yaw
 		camera.rotation.x=pitch
 	if event is InputEventKey and event.pressed and not event.echo:
@@ -292,6 +303,7 @@ func _physics_process(delta:float) -> void:
 		return
 	handling.pause(false)
 	if Time.get_ticks_msec()>until_ms:notice.text=""
+	if Time.get_ticks_msec()>subtitle_until:subtitles_label.hide()
 	session.tick(delta)
 	update_daylight()
 	update_shift(delta)
@@ -325,9 +337,9 @@ func _physics_process(delta:float) -> void:
 	if logistics.active!="":logistics.drive(delta,v.normalized())
 	elif handling.carrying_cart:handling.drive(delta,v.normalized())
 	else:player.move_and_slide()
-	practice.rig.tick(delta,Vector2(player.velocity.x,player.velocity.z).length())
+	practice.rig.tick(delta,0. if settings.reduced_motion else Vector2(player.velocity.x,player.velocity.z).length())
 	facility.tick(delta,Vector2(player.velocity.x,player.velocity.z).length())
-	logistics.tick(delta);upgrades.tick(delta)
+	logistics.tick(delta);upgrades.tick(delta);campaign.tick(self)
 	art.tick(delta)
 	show_job()
 	if player.position.y < -3 or player.position.z>11:
@@ -498,8 +510,9 @@ func restart():
 	prep.reset()
 	production.reset()
 	career.reset()
-	metal.reset();probation.reset();facility.reset();logistics.reset();upgrades.reset()
+	metal.reset();probation.reset();facility.reset();logistics.reset();upgrades.reset();campaign.reset()
 	slot_armed=false
+	if is_instance_valid(subtitles_label):subtitles_label.hide()
 	reset_autosave_timer()
 	step=0
 	busy=0
@@ -525,6 +538,21 @@ func notify_player(message: String) -> void:
 	notice.text=message
 	until_ms=Time.get_ticks_msec()+2700
 
+func speak(message:String,essential:bool=true)->void:
+	if settings.subtitles:
+		subtitles_label.text=message;subtitles_label.show()
+		subtitle_until=Time.get_ticks_msec()+maxi(4500,message.length()*55)
+	elif essential:notify_player(message)
+
+func apply_display_settings()->void:
+	get_viewport().msaa_3d=[Viewport.MSAA_DISABLED,Viewport.MSAA_2X,Viewport.MSAA_4X][settings.quality]
+	daylight_sun.shadow_enabled=settings.quality>0
+	for lamp in art.task_lights:lamp.shadow_enabled=settings.quality==2
+	subtitles_label.add_theme_font_size_override("font_size",26 if settings.large_subtitles else 19)
+	if not settings.subtitles:subtitles_label.hide()
+	AudioServer.set_bus_mute(0,settings.volume==0)
+	AudioServer.set_bus_volume_db(0,linear_to_db(maxf(.001,settings.volume/100.)))
+
 func update_daylight() -> void:
 	if not is_instance_valid(daylight_sun):return
 	var factor:=session.daylight()
@@ -533,10 +561,11 @@ func update_daylight() -> void:
 	world_env.background_color=Color("19283d").lerp(Color("9da6b1"),factor)
 	daylight_sun.rotation_degrees.x=lerpf(-12,-63,sin(clampf((session.minute_of_day()/60.0-6)/12.0,0,1)*PI))
 	time_label.text="%s  ·  %s МСК  ·  %s  ·  Слот %d" % [session.date_text(),session.time_text(),session.period(),settings.active_slot+1]
+	if campaign.available(self):time_label.text+="  ·  "+campaign.title()
 
 func make_snapshot() -> Array:
 	last_snapshot_ms=maxi(last_snapshot_ms+1,int(Time.get_unix_time_from_system()*1000.0))
-	return [14,player.position,player.velocity,yaw,pitch,step,busy,helmet,penalized,fines,spindle.rotation,last_snapshot_ms,session.snapshot(),practice.state.snapshot(),handling.snapshot(),saw.state.snapshot(),catalog.snapshot(),forms.state.snapshot(),prep.state.snapshot(),production.state.snapshot(),career.state.snapshot(),metal.state.snapshot(),probation.snapshot(),facility.state.snapshot(),facility.business.snapshot(),facility.management.snapshot(),logistics.state.snapshot(),upgrades.state.snapshot()]
+	return [15,player.position,player.velocity,yaw,pitch,step,busy,helmet,penalized,fines,spindle.rotation,last_snapshot_ms,session.snapshot(),practice.state.snapshot(),handling.snapshot(),saw.state.snapshot(),catalog.snapshot(),forms.state.snapshot(),prep.state.snapshot(),production.state.snapshot(),career.state.snapshot(),metal.state.snapshot(),probation.snapshot(),facility.state.snapshot(),facility.business.snapshot(),facility.management.snapshot(),logistics.state.snapshot(),upgrades.state.snapshot(),campaign.snapshot()]
 
 func save_shift(path: String="", backup: bool=false) -> bool:
 	if end_screen.visible or player.position.y < -.1:return false
@@ -593,6 +622,8 @@ func apply_snapshot(d: Array) -> bool:
 	else:facility.management.reset()
 	if d[0]>=14:logistics.restore(d[26]);upgrades.restore(d[27])
 	else:logistics.reset();upgrades.reset()
+	if d[0]>=15:campaign.restore(d[28])
+	else:campaign.reset()
 	logistics.sync();forms.sync();career.sync()
 	inspected=false
 	end_screen.get_child(0).text="СМЕНА ПРЕРВАНА\n\nНесчастный случай на производстве.\n\nR — начать заново · F9 — загрузить запись"

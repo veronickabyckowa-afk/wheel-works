@@ -126,12 +126,18 @@ func refresh() -> void:
 		"inventory":inventory()
 		"journal":journal_view()
 		"settings":settings_view()
+		"display":display_view()
 		"catalog":catalog_view()
 		"orders":orders_view()
 		"home":home_view()
 		"profile":profile_view()
 		"intro":intro_view()
 		"missions":mission_view()
+		"campaign":campaign_view()
+		"side":side_view()
+		"events":events_view()
+		"achievements":achievements_view()
+		"tender":tender_view()
 		"briefing":briefing_view()
 		"skills":skills_view()
 		"metal":metal_view()
@@ -319,13 +325,15 @@ func settings_view() -> void:
 	grid.columns=2
 	grid.add_theme_constant_override("h_separation",12)
 	grid.add_theme_constant_override("v_separation",3)
-	body.add_child(grid)
+	var scroll:=ScrollContainer.new();scroll.custom_minimum_size.y=300;body.add_child(scroll)
+	grid.size_flags_horizontal=Control.SIZE_EXPAND_FILL;scroll.add_child(grid)
 	for action in game.settings.DEFAULTS:
 		var desc: String=game.settings.LABELS[action]+"  /  "+game.settings.key_name(action)
 		if action==awaiting_key:desc="Нажми новую клавишу…"
 		var b:=button(desc,func():awaiting_key=action;refresh())
 		b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		grid.add_child(b)
+	body.add_child(button("Графика, звук и доступность",func():show_tab("display")))
 	body.add_child(button("Вернуть стандартное управление",func():game.settings.reset_keys();game.settings.save();game.refresh_help();awaiting_key="";refresh()))
 func receive_key(code: int) -> bool:
 	if awaiting_key=="":return false
@@ -374,6 +382,7 @@ func mission_view()->void:
 	if not st.active:
 		body.add_child(label("В свободном цехе сюжет не активен."))
 		body.add_child(button("Начать карьеру",func():show_tab("profile")));return
+	if game.campaign.available(game):campaign_view();return
 	for i in st.TASKS.size():
 		var entry: Array=st.TASKS[i]
 		var prefix: String="✓" if i<st.mission else ("▶" if i==st.mission else "·")
@@ -531,6 +540,7 @@ func enterprise_view()->void:
 	if not b.rented:body.add_child(button("Арендовать · 1 800 ₽ / 7 дней",func():b.lease(game.session.day());fac.sync();refresh()))
 	var row2:=HBoxContainer.new();body.add_child(row2)
 	for pair in [["Управление","management"],["Логистика","logistics"],["Модернизация","upgrades"],["ТО / загрузка","maintenance"],["Учёт склада","stock_audit"]]:row2.add_child(button(pair[0],func():show_tab(pair[1])))
+	if game.campaign.available(game):body.add_child(button("Кампания и поручения",func():show_tab("campaign")))
 	body.add_child(button("В цех",close_menu))
 func staff_view()->void:
 	title_label.text="Сотрудники / текущая смена"
@@ -640,6 +650,7 @@ func market_view()->void:
 	for i in 3:
 		var recipe:String=b.RECIPE.keys()[i]
 		body.add_child(label("%s · предложение конкурента %d ₽ / %s"%[m.COMPETITORS[i],m.competing_price(recipe,i,game.session.day()),m.TITLES[recipe]],14))
+	if game.campaign.available(game):body.add_child(button("Тендер / конкуренты",func():show_tab("tender")))
 	body.add_child(button("Очередь заказов",func():show_tab("queue")))
 	body.add_child(button("Назад",func():show_tab("management")))
 func queue_view()->void:
@@ -760,3 +771,119 @@ func stock_audit_view()->void:
 	for e in st.ledger.slice(maxi(0,st.ledger.size()-4)):body.add_child(label("%s: %+d · игровая минута %.0f"%[e.id,e.delta,e.time],14))
 	body.add_child(button("Закупки",func():show_tab("enterprise_supply")))
 	body.add_child(button("Назад",func():show_tab("enterprise")))
+
+
+# Campaign screens remain usable independently of the current production post.
+func wrap_label(value:String,size:int=16)->Label:
+	var t:=label(value,size)
+	t.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	t.custom_minimum_size.x=650
+	return t
+func campaign_action(action:Callable)->void:
+	var ok:bool=action.call()
+	game.facility.sync();game.career.sync();refresh()
+	footer.text="Принято" if ok else "Условия не выполнены. Проверь задание и бюджет."
+func campaign_view()->void:
+	var c=game.campaign
+	title_label.text="Кампания / "+str(16+c.stage)+" из 64"
+	if not c.available(game):
+		body.add_child(label("Продолжение доступно после экзамена M16."))
+		body.add_child(button("В журнал",func():show_tab("missions")));return
+	if c.completed():
+		body.add_child(label(c.ENDINGS[c.ending],24))
+		body.add_child(wrap_label(c.END_TEXT[c.ending]))
+		body.add_child(label("Все 64 миссии завершены. Заказы, персонал и развитие остаются доступны."))
+		body.add_child(button("Продолжить свободную игру",close_menu))
+	else:
+		var t:Array=c.TASKS[c.stage]
+		body.add_child(label(c.CHAPTERS[floori(c.stage/6.0)],15))
+		body.add_child(label(c.title(),23))
+		body.add_child(wrap_label(t[1]))
+		body.add_child(label("Результат: %d / %d · грант предприятию %d ₽"%[mini(c.value(game,t[2]),t[3]),t[3],t[4]]))
+		if c.stage==46:
+			if c.final_won:body.add_child(label("Две партии приняты заказчиком."))
+			elif c.final_id>=0:body.add_child(label("Контракт №%d в очереди / производстве."%c.final_id))
+			else:body.add_child(button("Принять финальный контракт",func():campaign_action(func():return c.final_offer(game))))
+		if c.stage==47:
+			for i in c.ENDINGS.size():
+				var btn:=button(c.ENDINGS[i],func():campaign_action(func():return c.select_ending(game,i)))
+				btn.disabled=not c.ending_available(game,i);body.add_child(btn)
+		else:
+			var claim:=button("Сдать задание",func():campaign_action(func():return c.claim(game)));claim.disabled=not c.ready(game);body.add_child(claim)
+		var scroll:=ScrollContainer.new();scroll.custom_minimum_size.y=125;body.add_child(scroll)
+		var list:=VBoxContainer.new();list.size_flags_horizontal=Control.SIZE_EXPAND_FILL;scroll.add_child(list)
+		for i in range(floori(c.stage/6.0)*6,mini(c.TASKS.size(),floori(c.stage/6.0)*6+6)):
+			list.add_child(label("%s M%02d  %s"%["✓" if i<c.stage else ("▶" if i==c.stage else "·"),i+17,c.TASKS[i][0]],15))
+	var row:=HBoxContainer.new();body.add_child(row)
+	for pair in [["Поручения","side"],["События"+(" •" if c.event_id>=0 else ""),"events"],["Достижения","achievements"],["Предприятие","enterprise"]]:
+		row.add_child(button(pair[0],func():show_tab(pair[1])))
+func side_view()->void:
+	title_label.text="Поручения коллег"
+	var c=game.campaign
+	if c.side>=0:
+		var t:Array=c.SIDES[c.side];body.add_child(label(t[0],22));body.add_child(wrap_label(t[1]))
+		body.add_child(label("%d / %d · награда %d ₽ в бюджет"%[maxi(0,c.value(game,t[2])-c.side_base),t[3],t[4]]))
+		var claim:=button("Получить награду",func():campaign_action(func():return c.claim_side(game)))
+		claim.disabled=c.value(game,t[2])-c.side_base<t[3];body.add_child(claim)
+		body.add_child(button("Отказаться",func():c.cancel_side();refresh()))
+	else:
+		for i in c.SIDES.size():
+			var t:Array=c.SIDES[i];var r:=HBoxContainer.new();body.add_child(r)
+			var l:=label("%s · %s · %d ₽"%[t[0],t[1],t[4]],15);l.size_flags_horizontal=Control.SIZE_EXPAND_FILL;r.add_child(l)
+			var btn:=button("Принять",func():campaign_action(func():return c.accept_side(game,i)))
+			btn.disabled=c.side_days[i]>=game.session.day();r.add_child(btn)
+	body.add_child(label("Выполнено поручений: %d"%c.side_done))
+	body.add_child(button("К кампании",func():show_tab("campaign")))
+func events_view()->void:
+	title_label.text="Внеплановые ситуации"
+	var c=game.campaign
+	if c.event_id<0:body.add_child(label("Сейчас новых ситуаций нет. Следи за журналом в рабочие дни."))
+	else:
+		var e:Array=c.EVENTS[c.event_id]
+		body.add_child(label(e[0],22));body.add_child(wrap_label(e[1]))
+		body.add_child(button(e[2],func():campaign_action(func():return c.handle_event(game,true))))
+		body.add_child(button(e[3],func():campaign_action(func():return c.handle_event(game,false))))
+	body.add_child(label("Решено ситуаций: %d"%c.events_done))
+	body.add_child(button("К кампании",func():show_tab("campaign")))
+func achievements_view()->void:
+	var c=game.campaign
+	title_label.text="Достижения / %d из %d"%[c.achievements.size(),c.ACHIEVEMENTS.size()]
+	var scroll:=ScrollContainer.new();scroll.custom_minimum_size.y=300;body.add_child(scroll)
+	var list:=VBoxContainer.new();list.size_flags_horizontal=Control.SIZE_EXPAND_FILL;scroll.add_child(list)
+	for a in c.ACHIEVEMENTS:
+		list.add_child(label("%s %s  ·  %d/%d"%["✓" if a[0] in c.achievements else "○",a[1],mini(c.value(game,a[2]),a[3]),a[3]],17))
+	body.add_child(button("К кампании",func():show_tab("campaign")))
+func tender_view()->void:
+	title_label.text="Рынок / конкурс поставщиков"
+	var c=game.campaign;var m=game.facility.management;var b=game.facility.business
+	var day:int=game.session.day();var rival:int=m.competing_price("precision",day%3,day)
+	body.add_child(label("ТехПарк · прецизионная деталь · одна партия",21))
+	body.add_child(label("Конкурент: %s · %d ₽"%[m.COMPETITORS[day%3],rival]))
+	body.add_child(wrap_label("Сравниваются цена, рейтинг и бренд. Победа добавляет реальный заказ в очередь. Одна заявка за день, доступно бригадиру."))
+	for i in [0,5,10]:
+		var btn:=button("Предложить %d ₽ (−%d%%)"%[roundi(float(b.REVENUE.precision)*(1.-i/100.)),i],func():campaign_action(func():return c.tender(game,i)))
+		btn.disabled=c.tender_day==day or m.rank<1;body.add_child(btn)
+	body.add_child(label("Побед: %d · проигрышей: %d"%[c.tender_wins,c.tender_losses]))
+	body.add_child(button("Назад",func():show_tab("market")))
+
+func display_apply()->void:
+	game.apply_display_settings();game.settings.save()
+func display_view()->void:
+	title_label.text="Графика, звук и доступность"
+	var st=game.settings
+	body.add_child(label("Качество 3D",19))
+	var r:=HBoxContainer.new();body.add_child(r)
+	for i in 3:
+		r.add_child(button(["Низкое","Среднее","Высокое"][i]+(" ✓" if st.quality==i else ""),func():st.quality=i;display_apply();refresh()))
+	body.add_child(wrap_label("Низкое: без теней и искр. Среднее: тени солнца, 2× MSAA. Высокое: тени рабочих светильников, 4× MSAA.",14))
+	var r2:=HBoxContainer.new();body.add_child(r2)
+	for pair in [["subtitles","Субтитры"],["large_subtitles","Крупный текст"],["reduced_motion","Меньше движения"]]:
+		var key:String=pair[0]
+		r2.add_child(button(pair[1]+(" ✓" if st.get(key) else " —"),func():st.set(key,not st.get(key));display_apply();refresh()))
+	for pair in [["sensitivity","Чувствительность мыши",50,200,10],["volume","Громкость",0,100,5]]:
+		var key:String=pair[0];var line:=HBoxContainer.new();body.add_child(line)
+		var cap:=label("%s: %d%%"%[pair[1],st.get(key)],16);cap.custom_minimum_size.x=270;line.add_child(cap)
+		var slider:=HSlider.new();slider.min_value=pair[2];slider.max_value=pair[3];slider.step=pair[4];slider.value=st.get(key);slider.size_flags_horizontal=Control.SIZE_EXPAND_FILL;slider.custom_minimum_size.y=28;line.add_child(slider)
+		slider.value_changed.connect(func(v):st.set(key,int(v));cap.text="%s: %d%%"%[pair[1],int(v)];display_apply())
+	body.add_child(wrap_label("Важные подсказки остаются видимыми даже при отключённых субтитрах. При уменьшении движения убираются искры и покачивание рук.",14))
+	body.add_child(button("К управлению",func():show_tab("settings")))

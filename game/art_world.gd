@@ -159,7 +159,7 @@ func tick(dt:float)->void:
 		if active.get(id,false) and not a.playing:a.play()
 		elif not active.get(id,false) and a.playing:a.stop()
 	for id in fx:
-		var n:Node3D=fx[id];n.visible=active.get(id,false)
+		var n:Node3D=fx[id];n.visible=active.get(id,false) and game.settings.quality>0 and not game.settings.reduced_motion
 		if n.visible:
 			for i in 12:
 				var age:=fposmod(clock*2.+i*.093,1.);var angle:=i*2.399
