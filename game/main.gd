@@ -10,6 +10,8 @@ const Session = preload("res://session_state.gd")
 const Store = preload("res://save_store.gd")
 const Settings = preload("res://game_settings.gd")
 const Menu = preload("res://session_menu.gd")
+const Practice = preload("res://practice_station.gd")
+var practice: Node3D
 var session := Session.new()
 var store := Store.new()
 var settings := Settings.new()
@@ -105,7 +107,7 @@ func _ready() -> void:
 	var hud := CanvasLayer.new()
 	add_child(hud)
 	var title := Label.new()
-	title.text="WHEEL WORKS     /     Смена  /  0.6"
+	title.text="WHEEL WORKS     /     Смена  /  0.7.1"
 	title.position=Vector2(26,22)
 	title.add_theme_font_size_override("font_size",20)
 	title.add_theme_color_override("font_shadow_color",Color.BLACK)
@@ -150,6 +152,9 @@ func _ready() -> void:
 	notice.position=Vector2(26,202)
 	notice.add_theme_constant_override("outline_size",5)
 	hud.add_child(notice)
+	practice=Practice.new()
+	add_child(practice)
+	practice.setup(self,hud)
 	end_screen=ColorRect.new()
 	end_screen.color=Color("191728f5")
 	hud.add_child(end_screen)
@@ -204,6 +209,9 @@ func _unhandled_input(event:InputEvent) -> void:
 		if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode==KEY_R: restart()
 		return
 	if event is InputEventMouseMotion and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED:
+		if practice.inspecting:
+			practice.rotate_inspection(event.relative)
+			return
 		yaw-=event.relative.x*.0024
 		pitch=clamp(pitch-event.relative.y*.0024,-1.35,1.35)
 		player.rotation.y=yaw
@@ -213,6 +221,11 @@ func _unhandled_input(event:InputEvent) -> void:
 		if pressed(event,"save"):menu.open_menu("save");return
 		if pressed(event,"inventory"):menu.open_menu("inventory");return
 		if pressed(event,"journal"):menu.open_menu("journal");return
+		for action in ["interact","place","rotate_item","measure"]:
+			if pressed(event,action):
+				practice.input_action(action)
+				return
+		if practice.inspecting:return
 		if pressed(event,"helmet"):
 			helmet=not helmet
 			if helmet: penalized=false
@@ -233,6 +246,7 @@ func _physics_process(delta:float) -> void:
 	update_daylight()
 	update_shift(delta)
 	maybe_autosave()
+	practice.tick(delta)
 	var v:=Vector2.ZERO
 	if Input.is_action_pressed("ww_move_forward"):v.y-=1
 	if Input.is_action_pressed("ww_move_back"):v.y+=1
@@ -240,6 +254,8 @@ func _physics_process(delta:float) -> void:
 	if Input.is_action_pressed("ww_move_right"):v.x+=1
 	var d:=player.transform.basis*Vector3(v.normalized().x,0,v.normalized().y)
 	var speed:=4.0 if Input.is_action_pressed("ww_sprint") else 2.5
+	if practice.state.heavy():speed=1.5
+	if practice.inspecting:speed=0.0
 	player.velocity.x=d.x*speed
 	player.velocity.z=d.z*speed
 	player.velocity.y-=9.8*delta
@@ -257,7 +273,9 @@ func _physics_process(delta:float) -> void:
 		if dd<dist:
 			dist=dd
 			nearest=p
-	if nearest.is_empty():
+	if player.position.distance_to(Vector3(-7.3,0,-6.02))<2.1:
+		zone_label.text="Учебный пост   ·   "+settings.key_name("interact")+" — взять / взаимодействовать   ·   "+settings.key_name("place")+" — положить"
+	elif nearest.is_empty():
 		zone_label.text=""
 		inspected=false
 	else:
@@ -339,6 +357,7 @@ func update_shift(dt):
 
 func restart():
 	session.reset()
+	practice.reset()
 	slot_armed=false
 	reset_autosave_timer()
 	step=0
@@ -375,7 +394,7 @@ func update_daylight() -> void:
 
 func make_snapshot() -> Array:
 	last_snapshot_ms=maxi(last_snapshot_ms+1,int(Time.get_unix_time_from_system()*1000.0))
-	return [2,player.position,player.velocity,yaw,pitch,step,busy,helmet,penalized,fines,spindle.rotation,last_snapshot_ms,session.snapshot()]
+	return [3,player.position,player.velocity,yaw,pitch,step,busy,helmet,penalized,fines,spindle.rotation,last_snapshot_ms,session.snapshot(),practice.state.snapshot()]
 
 func save_shift(path: String="", backup: bool=false) -> bool:
 	if end_screen.visible or player.position.y < -.1:return false
@@ -400,10 +419,12 @@ func apply_snapshot(d: Array) -> bool:
 	penalized=d[8]
 	fines=d[9]
 	spindle.rotation=d[10]
-	if d[0]==2:
+	if d[0]>=2:
 		session.restore(d[12])
 		last_snapshot_ms=maxi(last_snapshot_ms,d[11])
 	else:session.reset()
+	if d[0]==3:practice.restore_state(d[13])
+	else:practice.reset()
 	inspected=false
 	end_screen.hide()
 	update_daylight()

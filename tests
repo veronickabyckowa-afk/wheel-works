@@ -11,14 +11,14 @@ PASS
 Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
 
 Step 1 at (0.0, 0.00084, -10.25002)
-Step 2 at (-6.168271, 0.000816, -6.595608)
-Step 3 at (5.541539, 0.000837, -13.94997)
-Step 4 at (4.711575, 0.000837, -4.450481)
-Step 5 at (6.649823, -0.004064, -3.408562)
-Step 6 at (2.336093, 0.00084, -33.14949)
-Step 7 at (4.169421, 0.00084, -33.14999)
-Step 8 at (5.074928, 0.000836, -28.00026)
-Step 9 at (-5.454923, 0.00084, -3.100164)
+Step 2 at (-6.168273, 0.000651, -6.595607)
+Step 3 at (5.541538, 0.000837, -13.94997)
+Step 4 at (4.711574, 0.00084, -4.450481)
+Step 5 at (6.649823, 0.000837, -3.408561)
+Step 6 at (2.336096, 0.00084, -33.14949)
+Step 7 at (4.169425, 0.00084, -33.14999)
+Step 8 at (5.074926, 0.000834, -28.00026)
+Step 9 at (-5.454923, 0.000837, -3.100163)
   01    /    Колесо отгружено     ·     F    Повторить заказ  
 Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
 
@@ -32,22 +32,15 @@ PASS 01.07/01.08: independent slots, manual/auto generations; settings written
 Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
 
 PASS 01.07–01.13 / 04.16: restore, recovery, calendar, day/night, pause, events, bindings, inventory
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+
+PASS 04.01-04.10: camera ray pickup, placement, two grips, inspection, storage, stand, clamp, tooling, buttons, handwheel, measurement and reach
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+
+PASS practice v3 restart/restore and v2 migration
 Clear 1.2 m square, main and transfer axes
 
-# Local Windows export attempt
-ERROR: Cannot export project with preset "Windows Desktop" due to configuration errors:
-No export template found at the expected path:
-/home/agent/.local/share/godot/export_templates/4.8.stable/windows_debug_x86_64.exe
-No export template found at the expected path:
-/home/agent/.local/share/godot/export_templates/4.8.stable/windows_release_x86_64.exe
+# Additional route-to-practice check and repeat restore
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
 
-   at: _fs_changed (editor/editor_node.cpp:1471)
-
-# Windows build — GitHub Actions
-Run 50499328262 / job 155818933712: SUCCESS
-Official Godot 4.8 Windows and templates: success
-Import and export: success
-Standalone launch --headless --quit-after 180: success; Godot 4.8 startup, no SCRIPT ERROR/ERROR
-WheelWorks.exe SHA256: 3c8a998c6b8777c6e605c24e910b94309c101937fc167f7cf374f353284fd248
-ZIP artifact 17313774669: 55795705 bytes; SHA256 29e27c38e09d0336fb20a2c4f373b2d53019d41b2f76d7db3c141b70b498041e
-Graphical interactive Windows test pending.
+PASS 04.01-04.10: camera ray pickup, placement, two grips, inspection, storage, stand, clamp, tooling, buttons, handwheel, measurement and reach

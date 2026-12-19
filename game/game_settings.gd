@@ -1,6 +1,6 @@
 extends RefCounted
-const DEFAULTS := {"move_forward":KEY_W,"move_back":KEY_S,"move_left":KEY_A,"move_right":KEY_D,"sprint":KEY_SHIFT,"helmet":KEY_H,"inspect":KEY_E,"work":KEY_F,"save":KEY_F5,"load":KEY_F9,"inventory":KEY_I,"journal":KEY_J,"pause":KEY_P}
-const LABELS := {"move_forward":"Вперёд","move_back":"Назад","move_left":"Влево","move_right":"Вправо","sprint":"Бег","helmet":"Каска","inspect":"Осмотр","work":"Выполнить операцию","save":"Сохранить","load":"Загрузить","inventory":"Инвентарь","journal":"Журнал событий","pause":"Пауза"}
+const DEFAULTS := {"move_forward":KEY_W,"move_back":KEY_S,"move_left":KEY_A,"move_right":KEY_D,"sprint":KEY_SHIFT,"helmet":KEY_H,"inspect":KEY_E,"work":KEY_F,"save":KEY_F5,"load":KEY_F9,"inventory":KEY_I,"journal":KEY_J,"pause":KEY_P,"interact":KEY_T,"place":KEY_G,"rotate_item":KEY_Q,"wheel_left":KEY_Z,"wheel_right":KEY_X,"measure":KEY_M}
+const LABELS := {"move_forward":"Вперёд","move_back":"Назад","move_left":"Влево","move_right":"Вправо","sprint":"Бег","helmet":"Каска","inspect":"Осмотр","work":"Выполнить операцию","save":"Сохранить","load":"Загрузить","inventory":"Инвентарь","journal":"Журнал событий","pause":"Пауза","interact":"Взять / взаимодействовать","place":"Положить / закрепить","rotate_item":"Осмотр предмета","wheel_left":"Маховик назад","wheel_right":"Маховик вперёд","measure":"Измерить"}
 var bindings := DEFAULTS.duplicate()
 var autosave_minutes := 5
 var active_slot := 0
@@ -30,14 +30,24 @@ func read() -> void:
 		if interval in [0,5,10,15]:autosave_minutes=interval
 		active_slot=clampi(int(cfg.get_value("general","slot",0)),0,2)
 		var used: Array=[]
-		var candidate:=DEFAULTS.duplicate()
+		var candidate: Dictionary={}
+		# Preserve explicit existing assignments before filling defaults for new actions.
 		for action in DEFAULTS:
-			candidate[action]=int(cfg.get_value("keys",action,DEFAULTS[action]))
-			if candidate[action] in [KEY_NONE,KEY_ESCAPE,KEY_R] or candidate[action] in used:
-				candidate=DEFAULTS.duplicate()
-				break
-			used.append(candidate[action])
-		bindings=candidate
+			if not cfg.has_section_key("keys",action):continue
+			var key:=int(cfg.get_value("keys",action,DEFAULTS[action]))
+			if key in [KEY_NONE,KEY_ESCAPE,KEY_R] or key in used:continue
+			candidate[action]=key
+			used.append(key)
+		for action in DEFAULTS:
+			if candidate.has(action):continue
+			var key: int=DEFAULTS[action]
+			if key in used:
+				for fallback in range(KEY_0,KEY_9+1):
+					if fallback not in used:key=fallback;break
+			if key in used:continue
+			candidate[action]=key
+			used.append(key)
+		bindings=candidate if candidate.size()==DEFAULTS.size() else DEFAULTS.duplicate()
 	apply()
 func save() -> bool:
 	var cfg:=ConfigFile.new()

@@ -15,4 +15,6 @@ run order_test.gd
 run nav_test.gd
 run foundation_test.gd -- write
 run foundation_test.gd
+run practice_test.gd
+run practice_test.gd -- read
 python clearance.py
