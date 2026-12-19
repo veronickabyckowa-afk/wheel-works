@@ -7,10 +7,11 @@ static var cache:Dictionary={}
 const IDENTITIES=[
  [0,.62,.0,.035,.012], [0,.12,.0,.075,.005], [0,.22,.0,-.045,.025],
  [1,0.,.0,-.035,-.008], [0,.45,.0,.03,-.015], [0,.72,.0,.055,.022],
- [0,.58,.0,-.015,.010], [0,.06,.0,.02,-.018], [0,.04,.0,-.07,.008]]
-const SKIN=["b98770","c7977b","d1a996","d8ab94","b68a71","ba947e","c49c87","bd907a","d6ae94"]
-const HAIR=["514139","594333","382e28","533a2e","453631","3c3531","65584f","6a513b","302a27"]
-const IRIS=["5a6757","6b523b","637982","685a44","59554a","4d6569","7c7d68","6e5847","536b78"]
+ [0,.58,.0,-.015,.010], [0,.06,.0,.02,-.018], [0,.04,.0,-.07,.008],
+ [0,.025,.0,.046,-.032], [1,0.,.0,.049,.016], [0,.28,.0,-.038,.033]]
+const SKIN=["b98770","c7977b","d1a996","d8ab94","b68a71","ba947e","c49c87","bd907a","d6ae94","b47c60","e1b09c","95634f"]
+const HAIR=["514139","594333","382e28","533a2e","453631","3c3531","65584f","6a513b","302a27","251e21","753e32","211d24"]
+const IRIS=["5a6757","6b523b","637982","685a44","59554a","4d6569","7c7d68","6e5847","536b78","60432f","426589","432c25"]
 static func ensure()->void:
 	if source.is_empty():
 		var pack:Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://assets/human_anatomy.json"))
@@ -20,10 +21,13 @@ static func gauss(x:float,y:float,cx:float,cy:float,sx:float,sy:float)->float:
 	return exp(-pow((x-cx)/sx,2.)-pow((y-cy)/sy,2.))
 static func eye_center(identity:int)->Vector3:
 	ensure()
-	var v:Array=IDENTITIES[identity%9]
+	var v:Array=IDENTITIES[identity%IDENTITIES.size()]
 	return vec(source.head.eyes[int(v[0])]).lerp(vec(source.head.eyes[2]),v[1])+Vector3(0.,-.0016,0.)
+const EYES:=[1.11,1.14,1.18,1.2,1.08,1.11,1.09,1.21,1.18,1.18,1.23,1.14]
+const CHIN:=[.95,1.06,1.02,.92,.89,1.08,1.055,.95,1.015,1.,.96,1.04]
+const NOSE:=[1.27,.91,.85,.82,1.32,1.14,1.07,.88,1.17,1.01,.78,1.22]
 static func position(i:int,id:int)->Vector3:
-	var d:Array=IDENTITIES[id%9];var p:=vec(source.head.morphs[int(d[0])][i]).lerp(vec(source.head.morphs[2][i]),d[1])
+	var d:Array=IDENTITIES[id%IDENTITIES.size()];var p:=vec(source.head.morphs[int(d[0])][i]).lerp(vec(source.head.morphs[2][i]),d[1])
 	var q:=vec(source.head.base[i])
 	# Small individual jaw, nose and facial asymmetry, not uniform scaling of a single face.
 	p.x*=1.+d[3]*(.4+.6*gauss(absf(q.x),q.y,.52,6.65,.55,.72))
@@ -32,13 +36,13 @@ static func position(i:int,id:int)->Vector3:
 	p.x*=lerpf(.72,1.,smoothstep(-.095,-.055,p.y))
 	p.z*=lerpf(.52,1.,smoothstep(-.095,-.046,p.y)) if p.z<0. else 1.
 	# Sculpt the jaw and cheek planes below the eye sockets.
-	var jaw:float=[.04,.08,-.06,-.045,.09,.055,-.06,-.02,-.08][id]
+	var jaw:float=[.04,.08,-.022,-.045,.073,.055,-.06,-.02,-.08,.018,-.095,.077][id]
 	p.x*=1.+jaw*gauss(p.x,p.y,0.,-.032,.105,.039)
 	p.z+=jaw*.047*gauss(p.x,p.y,0.,-.048,.033,.020)*smoothstep(.04,.09,p.z)
-	var mood:float=[.002,.005,-.001,.007,.002,-.001,.0,.006,.003][id]
+	var mood:float=[.002,.005, .001,.005,.002,-.001,.0,.006,.003,.004,.005,.001][id]
 	p.y+=(mood+.0015*signf(p.x))*gauss(absf(p.x),p.y,.024,-.021,.013,.012)*smoothstep(.065,.092,p.z)
 	var upper:=gauss(absf(p.x),p.y,.031,.054,.013,.004)*smoothstep(.074,.086,p.z)
-	p.y+=upper*(-.00045 if id==3 else .0016)
+	p.y+=upper*(.0006 if id in [3,10] else .0021)
 	var cheek:=gauss(absf(p.x),p.y,.042,.017,.024,.021)*smoothstep(.046,.075,p.z)
 	p.z+=cheek*(.004 if id in [1,3,7] else -.0015)
 	p.x*=1.+cheek*(.044 if id in [3,4,7] else -.02)
@@ -56,19 +60,30 @@ static func position(i:int,id:int)->Vector3:
 		p.x=lerpf(p.x,p.x/ellipse,tuck)
 		p.z=lerpf(p.z,p.z/ellipse,tuck)
 	p.z=lerpf(p.z,clampf(p.z,-.037,.037),tuck)
+	# Keep the eyeball and rim of each lid concentric as the eye aperture grows.
+	var center:=eye_center(id)
+	center.x*=signf(p.x)
+	var delta:=p-center
+	var socket:=smoothstep(.032,.016,Vector2(delta.x,delta.y).length())*smoothstep(.049,.073,p.z)
+	p+=delta*(EYES[id]-1.)*socket
+	var nose:=gauss(p.x,p.y,0.,.007,.019,.022)*smoothstep(.073,.104,p.z)
+	p.x*=1.+nose*(NOSE[id]-1.)
+	p.z+=nose*(NOSE[id]-1.)*.033
+	p.y*=1.+(CHIN[id]-1.)*smoothstep(.018,-.05,p.y)*smoothstep(.012,.065,p.z)
+	p.x*=1.+[.02,.03,-.05,.055,.11,.015,-.04,.055,-.035,-.01,.02,.025][id]*gauss(absf(p.x),p.y,.054,.003,.028,.046)
 	return p
 static func skin_color(q:Vector3,id:int,p:Vector3)->Color:
-	var col:=Color(SKIN[id%9]);var front:=smoothstep(.60,1.39,q.z);var x:=absf(q.x)
+	var col:=Color(SKIN[id%IDENTITIES.size()]);var front:=smoothstep(.60,1.39,q.z);var x:=absf(q.x)
 	var cheek:=gauss(x,q.y,.52,6.97,.28,.32)*front
 	var nose:=gauss(x,q.y,.09,6.92,.17,.22)*front
 	var lip:=gauss(x,q.y,.13,6.68,.30,.095)*smoothstep(1.34,1.52,q.z)
 	var orbit:=gauss(x,q.y,.31,7.23,.25,.11)*front
 	var brow:=gauss(x,q.y,.38,7.49-.12*absf(x-.3),.29,.085)*front
 	var ear:=smoothstep(.66,.85,x)*gauss(x,q.y,.79,7.06,.22,.43)
-	col=col.lerp(Color("bd796c"),clampf(.41*cheek+.30*nose+.40*ear,0.,.4))
+	col=col.lerp(Color("c6655e"),clampf(.41*cheek+.30*nose+.40*ear,0.,.4))
 	col=col.lerp(Color("9e625e"),lip*.92)
 	col=col.lerp(Color("826f68"),orbit*.37)
-	col=col.lerp(Color(HAIR[id%9]),brow*.15)
+	col=col.lerp(Color(HAIR[id%IDENTITIES.size()]),brow*.15)
 	if id in [0,1,4,5,6,7]:
 		var beard:=gauss(x,q.y,.39,6.45,.50,.31)*front+gauss(x,q.y,.18,6.79,.18,.07)*front
 		col=col.lerp(Color("726052"),clampf(beard*(.17 if id in [1,7] else .34),0.,.36))
@@ -99,7 +114,7 @@ static func arrays(v:PackedVector3Array,fs:Array,colors:PackedColorArray,mirror:
 	if colors.size()==v.size():a[Mesh.ARRAY_COLOR]=colors
 	return a
 static func head(id:int)->ArrayMesh:
-	ensure();id=posmod(id,9);var key:="head%d"%id
+	ensure();id=posmod(id,IDENTITIES.size());var key:="head%d"%id
 	if cache.has(key):return cache[key]
 	var vertices:=PackedVector3Array();var colors:=PackedColorArray()
 	var talk_pos:=PackedVector3Array();var blink_pos:=PackedVector3Array()
@@ -114,13 +129,13 @@ static func head(id:int)->ArrayMesh:
 		v=p
 		# Blink brings the upper lid down near the eyeball, leaves nose and brow untouched.
 		var d:=Vector2(absf(p.x)-ec.x,p.y-ec.y)
-		if d.y>0. and d.y<.013 and absf(d.x)<.016 and p.z>ec.z:
-			v.y-=minf(d.y+.003,.010)*exp(-pow(d.x/.012,4.))*smoothstep(.013,.006,d.y)
+		if d.y>0. and d.y<.016 and absf(d.x)<.020 and p.z>ec.z:
+			v.y-=minf(d.y+.004,.013)*exp(-pow(d.x/.015,4.))*smoothstep(.016,.008,d.y)
 		blink_pos.append(v)
 		var front:=smoothstep(.052,.085,p.z)
 		var corner:=gauss(absf(p.x),p.y,.026,-.018,.016,.014)*front
 		var cheek:=gauss(absf(p.x),p.y,.04,.021,.022,.018)*front
-		smile.append(p+Vector3(signf(p.x)*.003*corner,.006*corner+.0028*cheek,.002*cheek))
+		smile.append(p+Vector3(signf(p.x)*.003*corner,.004*corner+.0028*cheek,.002*cheek))
 		var brow:=gauss(absf(p.x),p.y,.019,.071,.025,.013)*front
 		var lip:=gauss(p.x,p.y,0.,-.019,.024,.01)*front
 		focus.append(p+Vector3(-signf(p.x)*.002*brow,-.004*brow-.001*corner,-.0015*lip))
@@ -147,14 +162,14 @@ static func grooming(p:Vector3,id:int)->Vector2:
 	var y:=p.y*1000.
 	var z:=p.z*1000.
 	var temple:=smoothstep(42.,71.,x)
-	var recession:float=[12.,2.,4.,0.,6.,14.,21.,3.,1.][id]
+	var recession:float=[12.,2.,4.,0.,6.,14.,21.,3.,1.,0.,1.,9.][id]
 	var line:=110.+recession+temple*9.+3.*sin(p.x*80.+id)
 	line=lerpf(10.,line,smoothstep(-42.,75.,z))
 	line=maxf(line,55.*smoothstep(57.,72.,x)+9.)
 	var scalp:=smoothstep(line-3.,line+3.,y)*(1.-smoothstep(76.,82.,x))
 
 	var beard:=0.
-	if id in [0,1,4,5,7]:
+	if id in [0,1,4,5,7,11]:
 		var jaw:=smoothstep(-32.+.60*x,-41.+.62*x,y)*smoothstep(6.,29.,z)*smoothstep(-80.,-55.,y)
 		var upper:=smoothstep(0.,-7.,y)*smoothstep(-18.-x*.20,-11.-x*.20,y)*smoothstep(30.,17.,x)*smoothstep(81.,97.,z)
 		beard=maxf(jaw,upper)*(1.-smoothstep(65.,72.,x))
@@ -177,7 +192,7 @@ static func fibre_map()->Texture2D:
 	return cache.fibres
 
 static func hair(id:int)->ArrayMesh:
-	id=posmod(id,9)
+	id=posmod(id,IDENTITIES.size())
 	var key:="hair%d"%id
 	if cache.has(key):return cache[key]
 	const N:=192
@@ -186,12 +201,12 @@ static func hair(id:int)->ArrayMesh:
 	var colors:=PackedColorArray()
 	var uv:=PackedVector2Array()
 	var faces:=[]
-	var sweep:float=[-.32,.82,-.63,-1.03,.2,.08,-.78,.52,-.65][id]
-	var lift:float=[7.,17.,11.,14.,6.,3.,9.,14.,18.][id]
-	var recede:float=[12.,1.,4.,-9.,7.,12.,31.,3.,0.][id]
-	var is_bun:=id==3
-	var width:float=[79.,80.,76.,74.,79.,80.,77.,78.,76.][id]
-	var base:=Color(HAIR[id]).lerp(Color("b2a99e"),[.34,.0,.0,.0,.12,.43,.69,.0,.0][id])
+	var sweep:float=[-.32,.82,-.63,-1.03,.2,.08,-.78,.52,-.65,-.92,.74,-.23][id]
+	var lift:float=[7.,17.,11.,14.,6.,3.,9.,14.,18.,15.,16.,6.][id]
+	var recede:float=[12.,1.,4.,-9.,7.,12.,31.,3.,0.,-4.,-5.,8.][id]
+	var is_bun:=id in [3,10]
+	var width:float=[79.,80.,76.,74.,79.,80.,77.,78.,76.,79.,77.,77.][id]
+	var base:=Color(HAIR[id]).lerp(Color("b2a99e"),[.34,.0,.0,.0,.12,.43,.69,.0,.0,.0,.0,.06][id])
 	for row in ROWS+1:
 		var f:=float(row)/ROWS
 		for j in N+1:
@@ -208,26 +223,34 @@ static func hair(id:int)->ArrayMesh:
 				edge+=front*(14.*sin(2.6*a)*sin(2.6*a)-4.)
 			elif id==5:
 				edge=lerpf(edge,117.+7.*sin(a*2.)*sin(a*2.),front)
+			if id in [2,7,9,10]:
+				edge-=front*(6.+8.*sin(a*4.+id)+3.*cos(a*13.))
+			if id in [0,4]:edge+=front*16.
 			var angle:=lerpf(asin(clampf((edge-76.)/98.,-.99,.99)),PI*.5,f)
 			var crest:=smoothstep(0.,.20,f)*smoothstep(1.,.55,f)
 			var t:=a+sweep*f*(1.9-f)*.83
-			var wave:=a*28.+1.2*sin(7.*a+id)+1.4*f
+			var wave:float=a*[22.,17.,13.,15.,31.,46.,25.,19.,14.,16.,12.,44.][id]+1.3*sin(6.*a+id)+2.4*f
 			var groove:=pow(.5+.5*cos(wave),4.)
 			var part:=exp(-pow((a+signf(sweep)*.49)/.047,2.))*front
 			var shape:=lift*(.29+.71*front)*(.88+.12*sin(7.*a)-.13*groove-.44*part)
 			var puff:=smoothstep(.0,.13,f)*(3.+shape*crest)
 			if id==5:puff*=.29
+			if id in [2,7,8,9,10,11]:
+				puff+=crest*(1.9*sin(wave*2.)+2.7*cos(wave+f*7.))
+			if id in [0,4,6]:puff*=.61
 			var radius:=cos(angle)*(1.+.11*sin(angle)*sin(angle))
 			var x:=(width+puff)*sin(t)*radius
 			var z:=(-6. if not is_bun else 6.)+((108. if not is_bun else 101.)+puff)*cos(t)*radius
 			var y:=76.+sin(angle)*(96.+(lift*.50 if not is_bun else 5.))+crest*shape*.62
 			var root:=smoothstep(.052,0.,f)
+			if id in [2,7,8,9,10,11]:
+				y+=crest*front*5.*sin(wave)
 			var point:=Vector3(x*(1.-root*.11),y-root*2.,z*(1.-root*.11))
 			verts.append(point*.001)
 			var hue:=base.lightened(.044+.034*sin(wave*.48)+.026*sin(a*79.))
 			hue=hue.darkened(.16*groove+.42*part+.23*root)
-			if id==5:
-				hue=base.lerp(Color(SKIN[id]),.12+.14*sin(577.*a+195.*f))
+			if id in [5,11]:
+				hue=base.lerp(Color(SKIN[id]),.08+.085*sin(577.*a+195.*f))
 			colors.append(hue.srgb_to_linear())
 			uv.append(Vector2(3.*j/N+.015*sin(5.*f+7.*a),f))
 			if row and j:
@@ -269,17 +292,17 @@ static func complexion(id:int)->Texture2D:
 			var col:=Color.WHITE.darkened(noise)
 			if y>52. and y<86. and ax>8. and ax<59.:
 				var t:=clampf((ax-10.)/46.,0.,1.)
-				var arch:float=[3.,4.,5.,8.,3.,4.,6.,5.,5.][id]
-				var center:=66.+arch*sin(PI*t*.94)-7.*pow(t,4.)+signf(x)*sin(id+.4)*1.5
-				var breadth:float=[4.,4.5,3.,2.8,4.,4.8,3.8,3.2,3.4][id]
+				var arch:float=[3.,4.,5.,8.,3.,4.,6.,5.,5.,3.,6.,2.][id]
+				var center:=69.+arch*sin(PI*t*.94)-7.*pow(t,4.)+signf(x)*sin(id+.4)*1.5
+				var breadth:float=[4.,4.5,3.,2.8,4.,4.8,3.8,3.2,3.4,5.,3.,5.][id]
 				var d:=(y-center)/(breadth*(1.1-.73*t*t))
 				var line:=smoothstep(0.,.12,t)*smoothstep(1.,.78,t)
-				var hairs:=.85+.08*cos(4.*ax-y*3.)+.07*sin(ax*2.-y*6.)
-				var value:=exp(-d*d*.85)*line*hairs
+				var hairs:=.94+.08*cos(4.*ax-y*3.)+.07*sin(ax*2.-y*6.)
+				var value:=exp(-d*d*.85)*line*minf(1.,hairs)
 				col=col.lerp(Color("342a27") if id!=6 else Color("736663"),value)
-			if y<40. and y>6. and id in [2,3,7,8] and rng.randf()<.018:
+			if y<40. and y>6. and id in [2,3,7,8,10] and rng.randf()<.018:
 				col=col.lerp(Color("bb886c"),.57*strength)
-			if y<3. and id in [0,1,4,5,7]:
+			if y<3. and id in [0,1,4,5,7,11]:
 				var mask:=smoothstep(-26.+ax*.50,-40.+ax*.55,y)
 				mask=maxf(mask,smoothstep(-1.,-8.,y)*smoothstep(-16.-ax*.23,-11.-ax*.23,y)*smoothstep(32.,18.,ax))
 				var dark:=rng.randf_range(.07,.36) if id in [0,5] else rng.randf_range(.0,.26)
@@ -302,15 +325,15 @@ static func iris(id:int)->ArrayMesh:
 	var key:="iris%d"%id
 	if cache.has(key):return cache[key]
 	var st:=SurfaceTool.new();st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var rings:=[0.,.0028,.0032,.0042,.0054,.0061,.0065]
+	var rings:=[0.,.0032,.0038,.0048,.0059,.0067,.0071]
 	for i in rings.size()-1:
 		for j in 64:
 			for ij in [[i,j],[i+1,j+1],[i+1,j],[i,j],[i,j+1],[i+1,j+1]]:
 				var k:int=ij[0];var t:float=TAU*float(ij[1]%64)/64.;var r:float=rings[k]
-				var col:=Color(IRIS[id%9])
+				var col:=Color(IRIS[id%IDENTITIES.size()])
 				if k<=1:col=Color("111414")
 				elif k>=5:col=Color("303637").lerp(col,.26 if k==5 else 0.)
-				else:col=col.lightened(.11+.13*sin(t*31.+k*1.2)+.07*cos(t*19.))
+				else:col=col.lightened(.055+.09*sin(t*31.+k*1.2)+.07*cos(t*19.))
 				var z:=sqrt(.0146*.0146-r*r)+.0003
 				st.set_color(col.srgb_to_linear());st.set_normal(Vector3(cos(t)*r,sin(t)*r,z).normalized());st.add_vertex(Vector3(cos(t)*r,sin(t)*r,z))
 	st.index();var mesh:=st.commit();cache[key]=mesh;return mesh
