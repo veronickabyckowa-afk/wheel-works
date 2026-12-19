@@ -175,3 +175,73 @@ Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
 
 PASS catalog: 8 products, 5 hubs, 4 bearings and bushings, 3 materials, order choice, wrong length rejected, save migration
 Clear 1.2 m square, main and transfer axes
+
+# Windows 0.9.1
+Run 50503417933 success, artifact 17315842213, digest eca4509a03877b823a7bb319c5abaa2686b0477786eb2bcc95b0cadddc31c548
+
+# 0.9.3 — full suite
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+
+PASS WRITE
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+
+PASS READ
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+
+5 crew, spindle parts 19
+PASS
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+
+Step 1 at (0.0, 0.00084, -10.25002)
+Step 2 at (-6.168273, 0.000651, -6.595607)
+Step 3 at (5.541538, 0.000837, -13.94997)
+Step 4 at (4.711574, 0.00084, -4.450481)
+Step 5 at (6.649823, 0.000837, -3.408561)
+Step 6 at (2.336096, 0.00084, -33.14949)
+Step 7 at (4.169425, 0.00084, -33.14999)
+Step 8 at (5.074926, 0.000834, -28.00026)
+Step 9 at (-5.454923, 0.000837, -3.100163)
+  01    /    Колесо отгружено     ·     F    Повторить заказ  
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+
+STAIR RESULT: (-0.25, 3.650057, -28.60511)
+WAREHOUSE RESULT: (15.43339, 0.000229, -15.0)
+AISLE RESULT: (1.42, 0.000229, -26.99988)
+TRANSFER RESULT: (21.04497, 0.000229, -15.0)
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+
+PASS 01.07/01.08: independent slots, manual/auto generations; settings written
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+
+PASS 01.07–01.13 / 04.16: restore, recovery, calendar, day/night, pause, events, bindings, inventory
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+
+PASS 04.01-04.10: camera ray pickup, placement, two grips, inspection, storage, stand, clamp, tooling, buttons, handwheel, measurement and reach
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+
+PASS practice v3 restart/restore and v2 migration
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+
+PASS handling: ray interactions, manual/impact, torque correction, belt, load size, gravity, pause, cart drive and dense transfer
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+
+PASS handling save/restart, v3 migration
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+
+PASS traffic: 4 marked lanes, 21 service pads, actual collision geometry
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+
+PASS saw physical panel, stock, length, guard, helmet, head, stop, restart
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+
+PASS saw: saved running cycle, resumed, unloaded; old version migrates
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+
+PASS catalog: 8 products, 5 hubs, 4 bearings and bushings, 3 materials, order choice, wrong length rejected, save migration
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+
+PASS forms: ray shelf selection, carried geometry, mount, mismatch rejection, return and save
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+
+PASS prep: ray panel, turned blank gate, door, cycle, abort, raw/clean hub, snapshot and order
+Clear 1.2 m square, main and transfer axes

@@ -28,6 +28,16 @@ func run():
 				for id in ["load","guard","start"]:assert(s.saw.operate(id))
 				s.saw.tick(5.)
 				for id in ["guard","unload"]:assert(s.saw.operate(id))
+			elif w[2]==3:
+				for id in ["door","load","door","start"]:assert(s.prep.operate(id))
+				s.prep.tick(5.)
+				for id in ["door","unload"]:assert(s.prep.operate(id))
+			elif w[2]==4:
+				s.advance()
+				assert(s.step==3)
+				assert(s.forms.operate("take:125","interact"))
+				assert(s.forms.operate("mount","place"))
+				s.advance()
 			else:s.advance()
 			if s.busy>0:
 				for tick in 245:s.update_shift(1.0/60)

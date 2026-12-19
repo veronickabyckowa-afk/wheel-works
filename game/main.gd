@@ -16,6 +16,10 @@ const Traffic = preload("res://traffic_markings.gd")
 const Lathe = preload("res://lathe_detail.gd")
 const Saw=preload("res://saw_station.gd")
 const Catalog=preload("res://catalog_state.gd")
+const Forms=preload("res://form_station.gd")
+const Prep=preload("res://prep_station.gd")
+var prep:Node3D
+var forms:Node3D
 var catalog:=Catalog.new()
 var saw: Node3D
 var lathe_detail: Node3D
@@ -120,7 +124,7 @@ func _ready() -> void:
 	var hud := CanvasLayer.new()
 	add_child(hud)
 	var title := Label.new()
-	title.text="WHEEL WORKS     /     Смена  /  0.9.1"
+	title.text="WHEEL WORKS     /     Смена  /  0.9.3"
 	title.position=Vector2(26,22)
 	title.add_theme_font_size_override("font_size",20)
 	title.add_theme_color_override("font_shadow_color",Color.BLACK)
@@ -172,6 +176,8 @@ func _ready() -> void:
 	add_child(handling)
 	handling.setup(self,hud)
 	saw=Saw.new();add_child(saw);saw.setup(self,hall,hud)
+	forms=Forms.new();add_child(forms);forms.setup(self,hud)
+	prep=Prep.new();add_child(prep);prep.setup(self,hall,hud)
 	end_screen=ColorRect.new()
 	end_screen.color=Color("191728f5")
 	hud.add_child(end_screen)
@@ -240,7 +246,7 @@ func _unhandled_input(event:InputEvent) -> void:
 		if pressed(event,"journal"):menu.open_menu("journal");return
 		for action in ["interact","place","rotate_item","measure","belt_stow","belt_1","belt_2","drop_item","tool_use","tool_reverse"]:
 			if pressed(event,action):
-				if not saw.input_action(action) and not handling.input_action(action):practice.input_action(action)
+				if not forms.input_action(action) and not prep.input_action(action) and not saw.input_action(action) and not handling.input_action(action):practice.input_action(action)
 				return
 		if practice.inspecting:return
 		if pressed(event,"helmet"):
@@ -269,6 +275,8 @@ func _physics_process(delta:float) -> void:
 	practice.tick(delta)
 	handling.tick(delta)
 	saw.tick(delta)
+	forms.tick()
+	prep.tick(delta)
 	var v:=Vector2.ZERO
 	if Input.is_action_pressed("ww_move_forward"):v.y-=1
 	if Input.is_action_pressed("ww_move_back"):v.y+=1
@@ -278,6 +286,7 @@ func _physics_process(delta:float) -> void:
 	var speed:=4.0 if Input.is_action_pressed("ww_sprint") else 2.5
 	if practice.state.heavy():speed=1.5
 	if handling.owns_hands():speed=minf(speed,handling.state.carry_speed())
+	if forms.state.held!=0:speed=minf(speed,2.1)
 	if practice.inspecting:speed=0.0
 	player.velocity.x=d.x*speed
 	player.velocity.z=d.z*speed
@@ -333,6 +342,12 @@ func advance():
 		if step==0:
 			notify_player("Распил выполняется на пульте станка: "+settings.key_name("interact"))
 			return
+		if step==2:
+			notify_player("Подготовь ступицу в камере: "+settings.key_name("interact"))
+			return
+		if step==3 and not forms.matches_order():
+			notify_player("Установи форму Ø%d мм по заказу"%catalog.product().diameter)
+			return
 		check_helmet()
 		if step==1:busy=4.0
 		else:complete_step()
@@ -364,7 +379,7 @@ func show_job():
 	var a=points[route[step]].p
 	var local=player.to_local(Vector3(a[0],0,a[2]))
 	var arrow=["↑","↗","→","↘","↓","↙","←","↖"][posmod(roundi(atan2(local.x,-local.z)*4/PI),8)]
-	var hint=(settings.key_name("interact")+"    Пульт распила" if step==0 else settings.key_name("work")+"    "+jobs[step]) if available() else "%s    %.1f м" % [arrow,local.length()]
+	var hint=(settings.key_name("interact")+"    Пульт распила" if step==0 else (settings.key_name("interact")+"    Пульт подготовки" if step==2 else ("Форма Ø%d мм"%catalog.product().diameter if step==3 and not forms.matches_order() else settings.key_name("work")+"    "+jobs[step]))) if available() else "%s    %.1f м" % [arrow,local.length()]
 	order.text="  %s    /    %02d из 09      %s       ·       %s  " % [catalog.product().name,step+1,points[route[step]].title,hint]
 
 var helmet=true
@@ -404,6 +419,8 @@ func restart():
 	handling.reset()
 	saw.reset()
 	catalog.reset()
+	forms.reset()
+	prep.reset()
 	slot_armed=false
 	reset_autosave_timer()
 	step=0
@@ -440,7 +457,7 @@ func update_daylight() -> void:
 
 func make_snapshot() -> Array:
 	last_snapshot_ms=maxi(last_snapshot_ms+1,int(Time.get_unix_time_from_system()*1000.0))
-	return [6,player.position,player.velocity,yaw,pitch,step,busy,helmet,penalized,fines,spindle.rotation,last_snapshot_ms,session.snapshot(),practice.state.snapshot(),handling.snapshot(),saw.state.snapshot(),catalog.snapshot()]
+	return [8,player.position,player.velocity,yaw,pitch,step,busy,helmet,penalized,fines,spindle.rotation,last_snapshot_ms,session.snapshot(),practice.state.snapshot(),handling.snapshot(),saw.state.snapshot(),catalog.snapshot(),forms.state.snapshot(),prep.state.snapshot()]
 
 func save_shift(path: String="", backup: bool=false) -> bool:
 	if end_screen.visible or player.position.y < -.1:return false
@@ -477,6 +494,10 @@ func apply_snapshot(d: Array) -> bool:
 	else:saw.reset()
 	if d[0]>=6:catalog.restore(d[16])
 	else:catalog.reset()
+	if d[0]>=7:forms.restore(d[17])
+	else:forms.reset()
+	if d[0]>=8:prep.restore(d[18])
+	else:prep.reset()
 	inspected=false
 	end_screen.hide()
 	update_daylight()

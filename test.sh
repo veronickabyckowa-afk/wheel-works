@@ -23,4 +23,6 @@ run traffic_test.gd
 run saw_test.gd
 run saw_test.gd -- read
 run catalog_test.gd
+run form_test.gd
+run prep_test.gd
 python clearance.py
