@@ -1,0 +1,28 @@
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+
+PASS WRITE
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+
+PASS READ
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+
+5 crew, spindle parts 18
+PASS
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+
+Step 1 at (0.0, 0.00084, -10.25002)
+Step 2 at (-6.168271, 0.000816, -6.595608)
+Step 3 at (5.541539, 0.000837, -13.94997)
+Step 4 at (4.711575, 0.000837, -4.450481)
+Step 5 at (6.649823, -0.004064, -3.408562)
+Step 6 at (2.336093, 0.00084, -33.14949)
+Step 7 at (4.169421, 0.00084, -33.14999)
+Step 8 at (5.074928, 0.000836, -28.00026)
+Step 9 at (-5.454923, 0.00084, -3.100164)
+  01    /    Колесо отгружено     ·     F    Повторить заказ  
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+
+STAIR RESULT: (-0.25, 3.650057, -28.60511)
+WAREHOUSE RESULT: (15.43339, 0.000229, -15.0)
+AISLE RESULT: (1.42, 0.000229, -26.99988)
+TRANSFER RESULT: (21.04497, 0.000229, -15.0)
