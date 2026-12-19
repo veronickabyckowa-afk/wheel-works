@@ -42,3 +42,12 @@ No export template found at the expected path:
 /home/agent/.local/share/godot/export_templates/4.8.stable/windows_release_x86_64.exe
 
    at: _fs_changed (editor/editor_node.cpp:1471)
+
+# Windows build — GitHub Actions
+Run 50499328262 / job 155818933712: SUCCESS
+Official Godot 4.8 Windows and templates: success
+Import and export: success
+Standalone launch --headless --quit-after 180: success; Godot 4.8 startup, no SCRIPT ERROR/ERROR
+WheelWorks.exe SHA256: 3c8a998c6b8777c6e605c24e910b94309c101937fc167f7cf374f353284fd248
+ZIP artifact 17313774669: 55795705 bytes; SHA256 29e27c38e09d0336fb20a2c4f373b2d53019d41b2f76d7db3c141b70b498041e
+Graphical interactive Windows test pending.
