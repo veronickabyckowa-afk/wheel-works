@@ -39,5 +39,23 @@ func setup(hall: Node3D,spindle: Node3D) -> void:
 		for x in [-1.76,-.28,1.28]:
 			model.cylinder(group,Vector3(x,1.03,.492),.013,.019,"steel",Vector3(PI/2,0,0),12)
 			model.cylinder(group,Vector3(x,1.03,.505),.006,.010,"dark",Vector3(PI/2,0,0),12)
+		# Cast housings, recessed bolts, mounting feet and lubrication lines stay inside the envelope.
+		for x in [-1.76,-1.28,1.30,1.70]:
+			for y in [.31,.73]:
+				model.cylinder(group,Vector3(x,y,.481),.019,.008,"dark",Vector3(PI/2,0,0),12)
+				model.cylinder(group,Vector3(x,y,.491),.013,.009,"steel",Vector3(PI/2,0,0),6)
+				model.box(group,Vector3(x,y,.498),Vector3(.013,.003,.003),"dark",Vector3(0,0,PI/7))
+		for x in [-1.72,1.69]:
+			model.box(group,Vector3(x,.065,.37),Vector3(.24,.055,.20),"dark")
+			model.cylinder(group,Vector3(x,.100,.40),.033,.035,"steel",Vector3.ZERO,6)
+		for j in 17:
+			var x:float=-.65+j*.094
+			model.box(group,Vector3(x,.885,.36),Vector3(.033,.003,.012),"steel",Vector3(0,j*.63,0))
+		# Small worn polished corners and serial plate, deliberately restrained palette.
+		for x in [-1.85,1.82]:
+			model.box(group,Vector3(x,.19,.491),Vector3(.063,.012,.003),"steel")
+		model.box(group,Vector3(-1.38,1.685,.493),Vector3(.32,.08,.008),"dark")
+		model.text_plate(group,Vector3(-1.38,1.685,.500),"СМАЗКА / ТО",19,.0012)
+		for j in 3:model.cylinder(group,Vector3(-1.72+j*.048,1.33,.494),.009,.013,"steel",Vector3(PI/2,0,0),16)
 		group.scale=SCALE
 		var light:=SpotLight3D.new();light.position=Vector3(center.x-.65,1.87,center.z-.10);light.rotation_degrees=Vector3(-70,0,0);light.light_color=Color("f7eccf");light.light_energy=1.5;light.spot_range=2.2;light.spot_angle=48.;add_child(light)

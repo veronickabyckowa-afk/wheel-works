@@ -49,7 +49,7 @@ func setup(owner:Node,hud:CanvasLayer)->void:
 	for i in HOME.size():
 		var body:=CharacterBody3D.new();body.collision_layer=1;body.collision_mask=1|4|8;body.position=HOME[i];add_child(body)
 		var c:=CollisionShape3D.new();var sh:=CapsuleShape3D.new();sh.radius=.24;sh.height=1.72;c.shape=sh;c.position.y=.86;body.add_child(c)
-		var rig:=Rig.new();body.add_child(rig);rig.setup(JOBS[i],[0,2,1,1,2,0,0,2,1][i])
+		var rig:=Rig.new();body.add_child(rig);rig.setup(JOBS[i],[0,2,1,1,2,0,0,2,1][i],i)
 		workers.append({"body":body,"rig":rig,"home":HOME[i],"leg":0,"wait":float(i)*.45+2.,"period":"","path":[],"stuck":0.,"talk":0.,"dialog":-1.,"skill":SKILLS[i]})
 		game.people.append(body)
 		if i==0:

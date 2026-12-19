@@ -8,6 +8,7 @@ var wear:Array=[]
 var emitters:Dictionary={}
 var fx:Dictionary={}
 var task_lights:Array=[]
+var probes:Array=[]
 var clock:=0.
 var sounds:Dictionary={}
 func setup(owner:Node,hall:Node3D)->void:
@@ -15,8 +16,26 @@ func setup(owner:Node,hall:Node3D)->void:
 	for pair in [["cream","d4c7b3"],["navy","283a50"],["burgundy","713646"],["concrete","a59a89"],["paper","eee6d4"],["brass","b69c74"],["tyre","2a2a2b"],["window","536574"]]:
 		geo.material(pair[0],pair[1],.12,.62)
 	retexture(hall)
+	# Lathe machines were reparented before the hall material pass.
+	for group in game.lathe_detail.groups:retexture(group)
+	for maker in [game.lathe_detail.model,game.saw.model,game.prep.model,game.production.model,game.metal.geo,game.facility.geo,game.logistics.geo,game.handling.model,game.forms.model,geo]:finish_materials(maker)
+	build_reflections()
 	# Physical models retain existing colliders. Art details never narrow the lanes.
 	build_facade();build_floor();build_office();build_lighting();build_effects();build_audio()
+func finish_materials(maker:Node)->void:
+	for id in maker.colors:
+		var mat:StandardMaterial3D=maker.colors[id]
+		if mat.transparency!=BaseMaterial3D.TRANSPARENCY_DISABLED or mat.emission_enabled or mat.albedo_texture!=null:continue
+		if id in ["steel","zip","brass"] or mat.metallic>.65:Materials.apply_to(mat,"steel",4.)
+		elif id in ["rubber","tyre","glove"]:Materials.apply_to(mat,"rubber",6.)
+		elif id in ["wood"]:Materials.apply_to(mat,"wood",2.)
+		elif id in ["fabric","seam"]:Materials.apply_to(mat,"cloth",6.)
+		elif id in ["concrete"]:Materials.apply_to(mat,"concrete",1.3)
+		elif id in ["paint","blue","red","dark","navy","burgundy","cream"]:Materials.apply_to(mat,"paint",2.5)
+func build_reflections()->void:
+	# Baked-once reflection volumes: no dynamic mirror-like redraw each frame.
+	for spec in [[Vector3(-3.8,2.1,-11),Vector3(14.,6.,22.)],[Vector3(-2.,2.4,-27),Vector3(16.,6.,14.)],[Vector3(6.,2.4,-9),Vector3(8.,6.,19.)],[Vector3(19.,2.4,-14),Vector3(14.,6.,27.)]]:
+		var p:=ReflectionProbe.new();add_child(p);p.position=spec[0];p.size=spec[1];p.box_projection=true;p.interior=true;p.intensity=.72;p.cull_mask=1;p.update_mode=ReflectionProbe.UPDATE_ONCE;probes.append(p)
 func classify(name:String)->String:
 	var n:=name.to_lower()
 	if "concrete" in n or "slab" in n:return "concrete"
@@ -32,6 +51,7 @@ func retexture(root:Node)->void:
 				var m:Material=child.get_active_material(i)
 				if not m is StandardMaterial3D:continue
 				var name:String=m.resource_name
+				if name.is_empty():continue
 				var kind:=classify(name)
 				if kind.is_empty():continue
 				var key:=name+kind
@@ -39,7 +59,7 @@ func retexture(root:Node)->void:
 					var copy:StandardMaterial3D=m.duplicate()
 					if kind=="concrete":copy.albedo_color=Color("aaa092")
 					if "Lower walls" in name:copy.albedo_color=Color("a98b82")
-					if "Garnet" in name:copy.albedo_color=Color("753d4c")
+					if "Garnet" in name:copy.albedo_color=Color("714653")
 					if "Ultramarine" in name:copy.albedo_color=Color("405b79")
 					Materials.apply_to(copy,kind,1.4 if kind=="concrete" else 3.8)
 					cache[key]=copy

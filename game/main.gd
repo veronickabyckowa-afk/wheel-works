@@ -136,7 +136,7 @@ func _ready() -> void:
 	var hud := CanvasLayer.new()
 	add_child(hud)
 	var title := Label.new()
-	title.text="WHEEL WORKS     /     Смена  /  0.17.0"
+	title.text="WHEEL WORKS     /     Смена  /  0.18.0"
 	title.position=Vector2(26,22)
 	title.add_theme_font_size_override("font_size",20)
 	title.add_theme_color_override("font_shadow_color",Color.BLACK)
@@ -548,6 +548,7 @@ func apply_display_settings()->void:
 	get_viewport().msaa_3d=[Viewport.MSAA_DISABLED,Viewport.MSAA_2X,Viewport.MSAA_4X][settings.quality]
 	daylight_sun.shadow_enabled=settings.quality>0
 	for lamp in art.task_lights:lamp.shadow_enabled=settings.quality==2
+	for probe in art.probes:probe.visible=settings.quality>0
 	subtitles_label.add_theme_font_size_override("font_size",26 if settings.large_subtitles else 19)
 	if not settings.subtitles:subtitles_label.hide()
 	AudioServer.set_bus_mute(0,settings.volume==0)
