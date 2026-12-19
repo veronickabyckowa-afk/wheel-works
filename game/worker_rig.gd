@@ -19,6 +19,8 @@ var shield:Node3D
 var glove_nodes:Array=[]
 var phase:=0.
 var face_time:=0.
+var smile_weight:=0.
+var focus_weight:=0.
 var role:=""
 var respirator:Node3D
 var welding_mask:Node3D
@@ -50,10 +52,27 @@ func jacket_collar()->ArrayMesh:
 			var angle:=lerpf(.18,TAU-.18,(i+float(corner[0]))/48.)
 			var front:=pow(maxf(cos(angle),0.),6.)
 			var edge:=float(corner[1])
-			var radius:=lerpf(.068,.139,edge)
-			var y:=lerpf(.361-.018*front,.323-.049*front,edge)
-			var depth:=lerpf(.069,.112+.024*front,edge)
+			var radius:=lerpf(.065,.115,edge)
+			var y:=lerpf(.374-.014*front,.33-.022*front,edge)
+			var depth:=lerpf(.063,.094+.016*front,edge)
 			st.add_vertex(Vector3(sin(angle)*radius,y,cos(angle)*depth))
+	st.generate_normals()
+	st.index()
+	return st.commit()
+
+func apron_strap(side:int)->ArrayMesh:
+	# The path wraps over the top of the shoulder and returns down the back.
+	var path:=[Vector2(.244,.160),Vector2(.266,.159),Vector2(.287,.130),
+		Vector2(.307,.088),Vector2(.329,.056),Vector2(.338,.024),
+		Vector2(.338,-.021),Vector2(.326,-.060),Vector2(.303,-.090),
+		Vector2(.264,-.109),Vector2(.215,-.097)]
+	var st:=SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for row in path.size()-1:
+		for corner in [[0,0],[0,1],[1,1],[0,0],[1,1],[1,0]]:
+			var point:Vector2=path[row+corner[0]]
+			var x:float=side*(.095+maxf(point.x-.27,0.)*.17)+(corner[1]-.5)*.021
+			st.add_vertex(Vector3(x,point.x,point.y))
 	st.generate_normals()
 	st.index()
 	return st.commit()
@@ -75,7 +94,9 @@ func setup(job:String,variant:int=0,person:int=-1)->void:
 	geo.material("skin_tint","ffffff",0.,.73)
 	geo.colors.skin_tint.vertex_color_use_as_albedo=true
 	geo.colors.skin_tint.roughness=.64
-	ArtMaterial.apply_to(geo.colors.skin_tint,"skin",7.,false)
+	geo.colors.skin_tint.albedo_texture=Real.complexion(identity)
+	geo.colors.skin_tint.metallic_specular=.28
+	geo.colors.skin_tint.texture_repeat=false
 	ArtMaterial.apply_to(geo.colors.skin,"skin",7.,false)
 	geo.material("hair_tint","ffffff",0.,.86);geo.colors.hair_tint.vertex_color_use_as_albedo=true;geo.colors.hair_tint.cull_mode=BaseMaterial3D.CULL_DISABLED
 	geo.material("iris_tint","ffffff",0.,.36);geo.colors.iris_tint.vertex_color_use_as_albedo=true
@@ -115,7 +136,11 @@ func setup(job:String,variant:int=0,person:int=-1)->void:
 		geo.material("apron","64463d" if job=="casting" else "443b38",0.,.9)
 		var apron:=Anatomy.loft([[-.43,.144,.012,.104],[-.24,.15,.015,.120],[-.06,.153,.015,.127],[.11,.156,.016,.134],[.28,.116,.009,.118]],36)
 		geo.mesh(chest,apron,Vector3(0,0,.032),"apron")
-		for side in [-1,1]:geo.box(chest,Vector3(side*.096,.276,.119),Vector3(.025,.146,.012),"leather",Vector3(-.72,0,side*.18))
+		for side in [-1,1]:
+			var x:float=side*.095
+			geo.colors.leather.cull_mode=BaseMaterial3D.CULL_DISABLED
+			geo.mesh(chest,apron_strap(side),Vector3.ZERO,"leather")
+			geo.cylinder(chest,Vector3(x,.252,.161),.006,.005,"zip",Vector3(PI/2,0,0),16)
 	if job in ["warehouse","driver"]:
 		for side in [-1,1]:geo.box(chest,Vector3(side*.126,.15,.125),Vector3(.032,.27,.012),"reflect",Vector3(0,side*.20,0))
 		geo.box(chest,Vector3(0,.045,.135),Vector3(.32,.021,.012),"reflect")
@@ -126,11 +151,12 @@ func setup(job:String,variant:int=0,person:int=-1)->void:
 	# CC0 anatomical mesh includes eyelids, ears, lips, nose and neck.
 	var head:=bone("head","neck",Vector3(0,.105,0))
 	face=geo.mesh(head,Real.head(identity),Vector3.ZERO,"skin_tint")
-	# Close-fitting cropped scalp with individually shaded strands.
-	var strands:=geo.mesh(head,Real.hair(identity),Vector3.ZERO,"hair_tint")
-	strands.visibility_range_end=5.5
-	strands.visibility_range_end_margin=.4
-	geo.mesh(neck,Anatomy.loft([[-.019,.051,.046,0.],[.012,.051,.045,0.],[.042,.044,.042,0.],[.083,.042,.041,0.]]),Vector3.ZERO,"skin")
+	# Continuous scalp and directional fibre texture.
+	geo.colors.hair_tint.albedo_texture=Real.fibre_map()
+	geo.mesh(head,Real.hair(identity),Vector3.ZERO,"hair_tint")
+	geo.material("neck_skin",Real.SKIN[identity],0.,.77)
+	geo.colors.neck_skin.albedo_color=Color(Real.SKIN[identity]).darkened(.16)
+	geo.mesh(neck,Anatomy.loft([[-.019,.049,.043,0.],[.012,.048,.045,0.],[.042,.046,.044,0.],[.083,.044,.042,0.]]),Vector3.ZERO,"neck_skin")
 	geo.mesh(neck,Anatomy.loft([[-.012,.058,.054,0.],[.030,.057,.050,0.]]),Vector3.ZERO,"collar")
 	var ec:=Real.eye_center(identity)
 	for side in [-1,1]:
@@ -233,7 +259,16 @@ func animate(dt:float,speed:float,mode:String="idle")->void:
 	var watching:=mode in ["lathe","assembly","casting","weld","work"]
 	var gaze_y:=-.14 if watching else .012*sin(beat*.92)
 	var gaze_x:=.022*sin(beat*.84)+glance*(.035 if watching else .112)*cos(floor(beat/3.35)+identity)
-	face.set_blend_shape_value(0,absf(sin(phase*3.))*.65 if mode=="talk" else 0.)
+	var softness:=1.-exp(-dt*8.)
+	var warmth:float=[.32,.56,.27,.68,.38,.19,.25,.58,.45][identity]
+	smile_weight=lerpf(smile_weight,warmth if mode=="talk" else 0.,softness)
+	focus_weight=lerpf(focus_weight,.7 if watching else 0.,softness)
+	var speech:=absf(sin(beat*7.1))*(.36+.14*sin(beat*3.)) if mode=="talk" else 0.
+	# Normalized blend shapes share one weight budget. Preserve full eyelid closure.
+	var available:=(1.-blink)/maxf(1.,speech+smile_weight+focus_weight)
+	face.set_blend_shape_value(0,speech*available)
+	face.set_blend_shape_value(2,smile_weight*available)
+	face.set_blend_shape_value(3,focus_weight*available)
 	face.set_blend_shape_value(1,blink)
 	for eye in eyes:
 		eye.rotation=Vector3(-gaze_y,gaze_x,0.)

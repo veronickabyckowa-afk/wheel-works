@@ -35,9 +35,27 @@ static func position(i:int,id:int)->Vector3:
 	var jaw:float=[.04,.08,-.06,-.045,.09,.055,-.06,-.02,-.08][id]
 	p.x*=1.+jaw*gauss(p.x,p.y,0.,-.032,.105,.039)
 	p.z+=jaw*.047*gauss(p.x,p.y,0.,-.048,.033,.020)*smoothstep(.04,.09,p.z)
-	p.y+=.003*gauss(absf(p.x),p.y,.024,-.021,.013,.012)*smoothstep(.065,.092,p.z)
+	var mood:float=[.002,.005,-.001,.007,.002,-.001,.0,.006,.003][id]
+	p.y+=(mood+.0015*signf(p.x))*gauss(absf(p.x),p.y,.024,-.021,.013,.012)*smoothstep(.065,.092,p.z)
 	var upper:=gauss(absf(p.x),p.y,.031,.054,.013,.004)*smoothstep(.074,.086,p.z)
-	p.y+=upper*(.00045 if id==3 else .0016)
+	p.y+=upper*(-.00045 if id==3 else .0016)
+	var cheek:=gauss(absf(p.x),p.y,.042,.017,.024,.021)*smoothstep(.046,.075,p.z)
+	p.z+=cheek*(.004 if id in [1,3,7] else -.0015)
+	p.x*=1.+cheek*(.044 if id in [3,4,7] else -.02)
+	var muzzle:=gauss(p.x,p.y,0.,-.019,.046,.017)*smoothstep(.066,.089,p.z)
+	p.x*=1.+muzzle*(.12 if id in [1,3,5,7] else -.045)
+	p.z+=muzzle*(.002 if id in [3,8] else -.001)
+	p.x*=1.+gauss(p.x,p.y,0.,.005,.020,.013)*smoothstep(.086,.106,p.z)*(.15 if id in [0,4,5] else -.1)
+	# Taper the base of the cut neck into the shirt.
+	var neck:=smoothstep(-.016,-.075,p.y)*smoothstep(.05,-.015,p.z)
+	p.z=lerpf(p.z,maxf(p.z,-.042),neck)
+	p.x*=1.-.31*neck
+	var tuck:=smoothstep(-.019,-.063,p.y)*smoothstep(.075,.025,p.z)
+	var ellipse:=Vector2(p.x/.042,p.z/.039).length()
+	if ellipse>1.:
+		p.x=lerpf(p.x,p.x/ellipse,tuck)
+		p.z=lerpf(p.z,p.z/ellipse,tuck)
+	p.z=lerpf(p.z,clampf(p.z,-.037,.037),tuck)
 	return p
 static func skin_color(q:Vector3,id:int,p:Vector3)->Color:
 	var col:=Color(SKIN[id%9]);var front:=smoothstep(.60,1.39,q.z);var x:=absf(q.x)
@@ -47,17 +65,17 @@ static func skin_color(q:Vector3,id:int,p:Vector3)->Color:
 	var orbit:=gauss(x,q.y,.31,7.23,.25,.11)*front
 	var brow:=gauss(x,q.y,.38,7.49-.12*absf(x-.3),.29,.085)*front
 	var ear:=smoothstep(.66,.85,x)*gauss(x,q.y,.79,7.06,.22,.43)
-	col=col.lerp(Color("bd796c"),clampf(.23*cheek+.18*nose+.33*ear,0.,.4))
-	col=col.lerp(Color("9e625e"),lip*.77)
-	col=col.lerp(Color("826f68"),orbit*.24)
-	col=col.lerp(Color(HAIR[id%9]),brow*.94)
+	col=col.lerp(Color("bd796c"),clampf(.41*cheek+.30*nose+.40*ear,0.,.4))
+	col=col.lerp(Color("9e625e"),lip*.92)
+	col=col.lerp(Color("826f68"),orbit*.37)
+	col=col.lerp(Color(HAIR[id%9]),brow*.15)
 	if id in [0,1,4,5,6,7]:
 		var beard:=gauss(x,q.y,.39,6.45,.50,.31)*front+gauss(x,q.y,.18,6.79,.18,.07)*front
 		col=col.lerp(Color("726052"),clampf(beard*(.17 if id in [1,7] else .34),0.,.36))
 	var fine:=sin(q.x*410.+q.y*264.+q.z*189.)*sin(q.y*311.-q.z*415.)
 	var mask:=grooming(p,id)
 	var tint:=Color(HAIR[id]).lerp(Color("968779"),.57 if id==6 else .0)
-	col=col.lerp(tint,maxf(mask.x,maxf(mask.y*.89,mask.z*(.66 if id in [0,5] else .31))))
+	col=col.lerp(tint,maxf(mask.x*.23,mask.y*(.58 if id in [0,5] else .22)))
 	return col.lightened(maxf(0.,fine)*.026).darkened(maxf(0.,-fine)*.035).srgb_to_linear()
 static func normal_array(verts:PackedVector3Array,fs:Array,mirror:bool=false)->PackedVector3Array:
 	var normals:=PackedVector3Array();normals.resize(verts.size())
@@ -85,6 +103,8 @@ static func head(id:int)->ArrayMesh:
 	if cache.has(key):return cache[key]
 	var vertices:=PackedVector3Array();var colors:=PackedColorArray()
 	var talk_pos:=PackedVector3Array();var blink_pos:=PackedVector3Array()
+	var smile:=PackedVector3Array()
+	var focus:=PackedVector3Array()
 	var ec:=eye_center(id)
 	for i in source.head.base.size():
 		var p:=position(i,id);var q:=vec(source.head.base[i]);vertices.append(p);colors.append(skin_color(q,id,p))
@@ -97,14 +117,32 @@ static func head(id:int)->ArrayMesh:
 		if d.y>0. and d.y<.013 and absf(d.x)<.016 and p.z>ec.z:
 			v.y-=minf(d.y+.003,.010)*exp(-pow(d.x/.012,4.))*smoothstep(.013,.006,d.y)
 		blink_pos.append(v)
+		var front:=smoothstep(.052,.085,p.z)
+		var corner:=gauss(absf(p.x),p.y,.026,-.018,.016,.014)*front
+		var cheek:=gauss(absf(p.x),p.y,.04,.021,.022,.018)*front
+		smile.append(p+Vector3(signf(p.x)*.003*corner,.006*corner+.0028*cheek,.002*cheek))
+		var brow:=gauss(absf(p.x),p.y,.019,.071,.025,.013)*front
+		var lip:=gauss(p.x,p.y,0.,-.019,.024,.01)*front
+		focus.append(p+Vector3(-signf(p.x)*.002*brow,-.004*brow-.001*corner,-.0015*lip))
 	var fs:Array=source.head.faces;var ar:=arrays(vertices,fs,colors)
-	var bm:Array=[];bm.resize(Mesh.ARRAY_MAX);bm[Mesh.ARRAY_VERTEX]=talk_pos;bm[Mesh.ARRAY_NORMAL]=normal_array(talk_pos,fs)
-	var bk:Array=[];bk.resize(Mesh.ARRAY_MAX);bk[Mesh.ARRAY_VERTEX]=blink_pos;bk[Mesh.ARRAY_NORMAL]=normal_array(blink_pos,fs)
-	var mesh:=ArrayMesh.new();mesh.blend_shape_mode=Mesh.BLEND_SHAPE_MODE_NORMALIZED;mesh.add_blend_shape("Speech");mesh.add_blend_shape("Blink")
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,ar,[bm,bk])
+	var uv:=PackedVector2Array()
+	for point in vertices:uv.append(face_uv(point))
+	ar[Mesh.ARRAY_TEX_UV]=uv
+	var mesh:=ArrayMesh.new()
+	mesh.blend_shape_mode=Mesh.BLEND_SHAPE_MODE_NORMALIZED
+	var shapes:=[]
+	for label in ["Speech","Blink","Smile","Focus"]:
+		mesh.add_blend_shape(label)
+	for verts in [talk_pos,blink_pos,smile,focus]:
+		var shape:=[]
+		shape.resize(Mesh.ARRAY_MAX)
+		shape[Mesh.ARRAY_VERTEX]=verts
+		shape[Mesh.ARRAY_NORMAL]=normal_array(verts,fs)
+		shapes.append(shape)
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,ar,shapes)
 	cache[key]=mesh;return mesh
 # Masks use the morphed mesh in millimetres. Keep the hairline off the ears.
-static func grooming(p:Vector3,id:int)->Vector3:
+static func grooming(p:Vector3,id:int)->Vector2:
 	var x:=absf(p.x)*1000.
 	var y:=p.y*1000.
 	var z:=p.z*1000.
@@ -114,84 +152,143 @@ static func grooming(p:Vector3,id:int)->Vector3:
 	line=lerpf(10.,line,smoothstep(-42.,75.,z))
 	line=maxf(line,55.*smoothstep(57.,72.,x)+9.)
 	var scalp:=smoothstep(line-3.,line+3.,y)*(1.-smoothstep(76.,82.,x))
-	var arch:=sin(clampf((x-11.)/44.,0.,1.)*PI)
-	var by:=68.+arch*(6. if id in [3,6,8] else 3.)-maxf(x-43.,0.)*.47+1.4*sin(id+signf(p.x))
-	var brow:=smoothstep(9.,16.,x)*smoothstep(56.,46.,x)*smoothstep(6. if id!=3 else 4.,1.,absf(y-by))*smoothstep(53.,74.,z)
+
 	var beard:=0.
 	if id in [0,1,4,5,7]:
 		var jaw:=smoothstep(-32.+.60*x,-41.+.62*x,y)*smoothstep(6.,29.,z)*smoothstep(-80.,-55.,y)
 		var upper:=smoothstep(0.,-7.,y)*smoothstep(-18.-x*.20,-11.-x*.20,y)*smoothstep(30.,17.,x)*smoothstep(81.,97.,z)
 		beard=maxf(jaw,upper)*(1.-smoothstep(65.,72.,x))
-	return Vector3(scalp,brow,beard)
+	return Vector2(scalp,beard)
+
+# The scalp is a swept continuous surface. A shared tiled texture supplies the
+# fine fibres, so the silhouette and parting stay stable across camera distances.
+static func fibre_map()->Texture2D:
+	if cache.has("fibres"):return cache.fibres
+	var img:=Image.create(256,128,false,Image.FORMAT_RGB8)
+	var rng:=RandomNumberGenerator.new()
+	rng.seed=64
+	for x in 256:
+		var value:=rng.randf_range(.66,.97)
+		for y in 128:
+			var v:=value+.026*sin(TAU*(3.*y/128.+x*.42))
+			img.set_pixel(x,y,Color(v,v,v))
+	img.generate_mipmaps()
+	cache.fibres=ImageTexture.create_from_image(img)
+	return cache.fibres
 
 static func hair(id:int)->ArrayMesh:
-	ensure()
 	id=posmod(id,9)
 	var key:="hair%d"%id
 	if cache.has(key):return cache[key]
-	var st:=SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var rng:=RandomNumberGenerator.new()
-	rng.seed=3849+id
-	var data:=head(id).surface_get_arrays(0)
-	var points:PackedVector3Array=data[Mesh.ARRAY_VERTEX]
+	const N:=192
+	const ROWS:=44
+	var verts:=PackedVector3Array()
+	var colors:=PackedColorArray()
+	var uv:=PackedVector2Array()
+	var faces:=[]
+	var sweep:float=[-.32,.82,-.63,-1.03,.2,.08,-.78,.52,-.65][id]
+	var lift:float=[7.,17.,11.,14.,6.,3.,9.,14.,18.][id]
+	var recede:float=[12.,1.,4.,-9.,7.,12.,31.,3.,0.][id]
+	var is_bun:=id==3
+	var width:float=[79.,80.,76.,74.,79.,80.,77.,78.,76.][id]
+	var base:=Color(HAIR[id]).lerp(Color("b2a99e"),[.34,.0,.0,.0,.12,.43,.69,.0,.0][id])
+	for row in ROWS+1:
+		var f:=float(row)/ROWS
+		for j in N+1:
+			var a:=TAU*(float(j)/N-.5)
+			var side:=absf(a)
+			var front:=smoothstep(1.6,.32,side)
+			var edge:=lerpf(74.,9.,smoothstep(1.71,2.63,side))
+			edge-=17.*exp(-pow((side-1.27)/.14,2.))
+			edge+=smoothstep(1.28,.72,side)*(29.+recede+8.*sin(a*2.7)*sin(a*2.7))
+			edge+=front*(3.*sin(7.*a+id)+2.*sin(13.*a+1.))
+			if is_bun:
+				edge+=front*(7.+9.*sin(a*3.1))
+			elif id==6:
+				edge+=front*(14.*sin(2.6*a)*sin(2.6*a)-4.)
+			elif id==5:
+				edge=lerpf(edge,117.+7.*sin(a*2.)*sin(a*2.),front)
+			var angle:=lerpf(asin(clampf((edge-76.)/98.,-.99,.99)),PI*.5,f)
+			var crest:=smoothstep(0.,.20,f)*smoothstep(1.,.55,f)
+			var t:=a+sweep*f*(1.9-f)*.83
+			var wave:=a*28.+1.2*sin(7.*a+id)+1.4*f
+			var groove:=pow(.5+.5*cos(wave),4.)
+			var part:=exp(-pow((a+signf(sweep)*.49)/.047,2.))*front
+			var shape:=lift*(.29+.71*front)*(.88+.12*sin(7.*a)-.13*groove-.44*part)
+			var puff:=smoothstep(.0,.13,f)*(3.+shape*crest)
+			if id==5:puff*=.29
+			var radius:=cos(angle)*(1.+.11*sin(angle)*sin(angle))
+			var x:=(width+puff)*sin(t)*radius
+			var z:=(-6. if not is_bun else 6.)+((108. if not is_bun else 101.)+puff)*cos(t)*radius
+			var y:=76.+sin(angle)*(96.+(lift*.50 if not is_bun else 5.))+crest*shape*.62
+			var root:=smoothstep(.052,0.,f)
+			var point:=Vector3(x*(1.-root*.11),y-root*2.,z*(1.-root*.11))
+			verts.append(point*.001)
+			var hue:=base.lightened(.044+.034*sin(wave*.48)+.026*sin(a*79.))
+			hue=hue.darkened(.16*groove+.42*part+.23*root)
+			if id==5:
+				hue=base.lerp(Color(SKIN[id]),.12+.14*sin(577.*a+195.*f))
+			colors.append(hue.srgb_to_linear())
+			uv.append(Vector2(3.*j/N+.015*sin(5.*f+7.*a),f))
+			if row and j:
+				var k:=row*(N+1)+j
+				faces.append([k-N-2,k-N-1,k,k-1])
+	var data:=arrays(verts,faces,colors)
 	var normals:PackedVector3Array=data[Mesh.ARRAY_NORMAL]
-	var sweep:float=[-.45,.85,-.9,.26,.7,-.6,-.87,.42,-.75][id]
-	var lift:float=[7.,16.,14.,13.,5.,4.,9.,12.,17.][id]
-	for f in source.head.faces:
-		for k in range(1,f.size()-1):
-			var a:int=f[0]
-			var b:int=f[k]
-			var c:int=f[k+1]
-			var ab:=points[b]-points[a]
-			var ac:=points[c]-points[a]
-			var count:=int(ab.cross(ac).length()*70000.+rng.randf())
-			for j in count:
-				var u:=rng.randf()
-				var v:=rng.randf()
-				if u+v>1.:
-					u=1.-u
-					v=1.-v
-				var p:=points[a]+ab*u+ac*v
-				var mask:=grooming(p,id)
-				if mask.z>0. and id not in [0,5]:continue
-				if mask[mask.max_axis_index()]<=rng.randf():continue
-				var n:=(normals[a]*(1.-u-v)+normals[b]*u+normals[c]*v).normalized()
-				var top:=smoothstep(.068,.135,p.y)
-				var direction:=Vector3(sweep*top*2.7,-1.+top*1.45,-.66)
-				var length:=lerpf(7.,lift*1.7,top)
-				var height:=lerpf(3.,lift,top)
-				var width:=1.13
-				if mask.y>0.:
-					direction=Vector3(signf(p.x),.25,-.2)
-					length=5.
-					height=1.3
-					width=.64
-				elif mask.z>0.:
-					direction=Vector3(signf(p.x)*.18,-1.,-.28)
-					length=10. if id in [0,5] else 3.
-					height=5. if id in [0,5] else 1.6
-					width=.76
-				direction+=Vector3(rng.randf_range(-.15,.15),rng.randf_range(-.1,.1),rng.randf_range(-.12,.12))
-				var t:=direction.slide(n).normalized()
-				var across:=n.cross(t).normalized()
-				var h:=height*.001*rng.randf_range(.68,1.08)
-				var flow:=t*length*.001*rng.randf_range(.72,1.14)
-				var middle:=p+flow*.47+n*h
-				var tip:=p+flow+n*(h*.47-flow.length_squared()*5.)
-				var w:=across*width*.001
-				var color:=Color(HAIR[id]).lightened(rng.randf_range(.0,.105))
-				if mask.y>0.:color=color.darkened(.42)
-				if mask.y==0. and id in [0,5,6] and rng.randf()<(.67 if id==6 else .23):color=Color("94887e")
-				for idx in [0,1,2,2,1,3,2,3,4]:
-					var side:float=[-1.,1.,-1.,1.,0.][idx]
-					st.set_normal((n+across*side*.48).normalized())
-					st.set_color(color.darkened(.12 if idx<2 else .0).srgb_to_linear())
-					st.add_vertex((p-n*.0004 if idx<2 else middle if idx<4 else tip)+w*side)
-	st.index()
-	var mesh:=st.commit()
+	for row in ROWS+1:
+		var first:=row*(N+1)
+		var merged:=(normals[first]+normals[first+N]).normalized()
+		normals[first]=merged
+		normals[first+N]=merged
+	for j in N+1:normals[ROWS*(N+1)+j]=Vector3.UP
+	data[Mesh.ARRAY_NORMAL]=normals
+	data[Mesh.ARRAY_TEX_UV]=uv
+	var mesh:=ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,data)
 	cache[key]=mesh
 	return mesh
+# Frontal UVs in millimetres. Fold rear and side vertices away from the brow patch.
+static func face_uv(p:Vector3)->Vector2:
+	return Vector2(.5+p.x*5.,.5-(p.y-.022)*5.+.38*smoothstep(.058,.024,p.z))
+
+static func complexion(id:int)->Texture2D:
+	var key:="complexion%d"%id
+	if cache.has(key):return cache[key]
+	const SIZE:=384
+	var img:=Image.create(SIZE,SIZE,false,Image.FORMAT_RGB8)
+	var rng:=RandomNumberGenerator.new()
+	rng.seed=1041+id
+	img.fill(Color.WHITE)
+	for j in range(45,382):
+		var y:=22.+(.5-float(j)/SIZE)*200.
+		for i in range(63,321):
+			var x:=(float(i)/SIZE-.5)*200.
+			var ax:=absf(x)
+			var strength:=smoothstep(67.,52.,ax)*smoothstep(96.,81.,y)*smoothstep(-76.,-58.,y)
+			var noise:=rng.randf_range(.0,.046)*strength
+			var col:=Color.WHITE.darkened(noise)
+			if y>52. and y<86. and ax>8. and ax<59.:
+				var t:=clampf((ax-10.)/46.,0.,1.)
+				var arch:float=[3.,4.,5.,8.,3.,4.,6.,5.,5.][id]
+				var center:=66.+arch*sin(PI*t*.94)-7.*pow(t,4.)+signf(x)*sin(id+.4)*1.5
+				var breadth:float=[4.,4.5,3.,2.8,4.,4.8,3.8,3.2,3.4][id]
+				var d:=(y-center)/(breadth*(1.1-.73*t*t))
+				var line:=smoothstep(0.,.12,t)*smoothstep(1.,.78,t)
+				var hairs:=.85+.08*cos(4.*ax-y*3.)+.07*sin(ax*2.-y*6.)
+				var value:=exp(-d*d*.85)*line*hairs
+				col=col.lerp(Color("342a27") if id!=6 else Color("736663"),value)
+			if y<40. and y>6. and id in [2,3,7,8] and rng.randf()<.018:
+				col=col.lerp(Color("bb886c"),.57*strength)
+			if y<3. and id in [0,1,4,5,7]:
+				var mask:=smoothstep(-26.+ax*.50,-40.+ax*.55,y)
+				mask=maxf(mask,smoothstep(-1.,-8.,y)*smoothstep(-16.-ax*.23,-11.-ax*.23,y)*smoothstep(32.,18.,ax))
+				var dark:=rng.randf_range(.07,.36) if id in [0,5] else rng.randf_range(.0,.26)
+				col=col.darkened(dark*mask*strength)
+			img.set_pixel(i,j,col)
+	img.generate_mipmaps()
+	cache[key]=ImageTexture.create_from_image(img)
+	return cache[key]
+
 static func hand(side:int,gloved:bool)->ArrayMesh:
 	ensure();var key:="hand%d_%d"%[side,int(gloved)]
 	if cache.has(key):return cache[key]
