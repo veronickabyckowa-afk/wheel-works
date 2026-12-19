@@ -397,3 +397,6 @@ Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
 
 PASS career navigation: gate, mentor, changing room, 4 signs, pickup and delivery reachable
 Clear 1.2 m square, main and transfer axes
+
+# Windows 0.11.0
+GitHub Actions 50529423506: install, import, export, standalone launch, upload — success. Artifact 17326447394, 55958215 bytes.
