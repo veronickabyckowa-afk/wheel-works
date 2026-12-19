@@ -151,8 +151,13 @@ func operate(id:String)->bool:
 		if m==0:advance_story();game.notify_player("Пропуск выдан. Сергей ждёт в цехе.")
 		elif m==7:
 			if not state.settle(game.fines):return false
-			game.session.emit_event("career","Первая смена закрыта. Расчёт зачислен.");game.notify_player("Первая смена завершена!")
+			game.probation.last_fines=game.fines;game.probation.last_pay_day=game.session.day();game.session.emit_event("career","Первая смена закрыта. Расчёт зачислен.");game.notify_player("Первая смена завершена!")
+		elif m==8 and game.session.day()>0:
+			var pay:int=game.probation.settle(game.session.day(),game.session.minute_of_day(),game.fines)
+			if pay>=0:game.session.emit_event("career","Расчёт смены: %d ₽"%pay);game.notify_player("Расчёт смены: %d ₽"%pay)
+			else:game.notify_player("Расчёт доступен после 16:00 в рабочий день, один раз за смену.")
 		else:game.notify_player("КПП: пропуск действителен")
+		if m==8 and game.probation.last_pay_day==game.session.day():game.menu.open_menu("gate_shift")
 	elif id=="mentor":
 		talking=3.
 		if m==1:advance_story();game.notify_player("Сергей: Добро пожаловать! Сначала в раздевалку, потом ко мне.")
@@ -163,11 +168,17 @@ func operate(id:String)->bool:
 			elif not game.handling.state.complete():game.notify_player("Сергей: проверь все четыре крепления учебного колеса.")
 			elif game.handling.state.locations.wrench!="home_wrench" or game.handling.state.locations.impact!="home_impact":game.notify_player("Сергей: верни инструмент на место.")
 			else:advance_story();game.notify_player("Сергей: узел принят. Отличная первая работа.")
-		else:game.notify_player("Сергей: "+(State.TASKS[m][2] if m<8 else "Первая смена позади. До завтра!"))
+		elif m==8:game.menu.open_menu("probation")
+		else:game.notify_player("Сергей: "+State.TASKS[m][2])
 	elif id.begins_with("worker"):
 		var i:=int(id.trim_prefix("worker"))
 		if i<1 or i>=PERSON_NAMES.size():return false
-		game.notify_player(PERSON_NAMES[i]+": "+["","Проверяй размеры до запуска.","Не спеши затягивать крепления.","Печь должна завершить цикл.","Комплект для стажёра на складе."][i])
+		if i==4 and m==8 and game.probation.stage==1:
+			var saved_items: Array=game.session.items.duplicate(true)
+			if game.session.add_item("bearing",4)==0:
+				game.probation.finish();game.notify_player("Поставка принята: 4 подшипника.");game.session.emit_event("mission","Принята поставка подшипников")
+			else:game.session.items=saved_items;game.notify_player("Освободи место в инвентаре.")
+		else:game.notify_player(PERSON_NAMES[i]+": "+["","Проверяй размеры до запуска.","Не спеши затягивать крепления.","Печь должна завершить цикл.","Комплект для стажёра на складе."][i])
 	elif id=="locker":
 		if m!=2:return false
 		game.helmet=true;game.production.state.glasses=true;game.production.state.gloves=true;game.production.state.shield=true
@@ -210,7 +221,7 @@ func tick(dt:float)->void:
 		if i==0:
 			var diff:Vector3=game.player.position-body.position
 			if diff.length()<4.:body.rotation.y=lerp_angle(body.rotation.y,atan2(diff.x,diff.z),minf(1.,dt*4.))
-		w.rig.animate(dt,speed,"talk" if i==0 and talking>0 else ("work" if i>0 and speed<.05 else "idle"))
+		w.rig.animate(dt,speed,"talk" if i==0 and talking>0 else (JOBS[i] if i>0 and speed<.05 else "idle"))
 	sync()
 	var id:=ray()
 	focus_hud.visible=state.active and not id.is_empty()
@@ -228,6 +239,9 @@ func sync()->void:
 	locker_kit.visible=not opened
 	mission_hud.visible=state.active
 	mission_hud.text=("%s · Стажёр  |  %d XP  |  %d ₽\n%s  ·  %s"%[state.name_text,state.xp,state.balance,State.TASKS[state.mission][0],State.TASKS[state.mission][2]]) if state.mission<8 else "Первый рабочий день завершён  ·  %d XP  ·  %d ₽"%[state.xp,state.balance]
+	if state.active and state.mission==8:
+		var p=game.probation
+		mission_hud.text="%s · %s  |  %d XP  |  %d ₽\n%s"%[state.name_text,p.rank(),state.xp+p.xp,state.balance+p.wallet,p.TASKS[p.stage][2] if p.stage<8 else "Самостоятельные заказы доступны"]
 	for key in targets:
 		if key!="kit":targets[key].collision_layer=2 if state.active else 0
 func restore(d:Dictionary)->void:

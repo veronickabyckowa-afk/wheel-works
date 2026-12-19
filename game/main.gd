@@ -23,6 +23,10 @@ const Production=preload("res://production_station.gd")
 var production:Node3D
 const Career=preload("res://career_world.gd")
 var career:Node3D
+const Metal=preload("res://metal_world.gd")
+const Probation=preload("res://probation_state.gd")
+var metal:Node3D
+var probation:=Probation.new()
 var forms:Node3D
 var catalog:=Catalog.new()
 var saw: Node3D
@@ -121,7 +125,7 @@ func _ready() -> void:
 	var hud := CanvasLayer.new()
 	add_child(hud)
 	var title := Label.new()
-	title.text="WHEEL WORKS     /     Смена  /  0.11.0"
+	title.text="WHEEL WORKS     /     Смена  /  0.12.0"
 	title.position=Vector2(26,22)
 	title.add_theme_font_size_override("font_size",20)
 	title.add_theme_color_override("font_shadow_color",Color.BLACK)
@@ -177,6 +181,7 @@ func _ready() -> void:
 	prep=Prep.new();add_child(prep);prep.setup(self,hall,hud)
 	production=Production.new();add_child(production);production.setup(self,hall,hud)
 	career=Career.new();add_child(career);career.setup(self,hud)
+	metal=Metal.new();add_child(metal);metal.setup(self,hud)
 	end_screen=ColorRect.new()
 	end_screen.color=Color("191728f5")
 	hud.add_child(end_screen)
@@ -250,14 +255,14 @@ func _unhandled_input(event:InputEvent) -> void:
 				if career.state.active and career.state.mission<8:
 					if career.state.mission==6 and handling.input_action(action):return
 					notify_player("Сначала выполни задание наставника.");return
-				if not forms.input_action(action) and not production.input_action(action) and not prep.input_action(action) and not saw.input_action(action) and not handling.input_action(action):practice.input_action(action)
+				if not metal.input_action(action) and not forms.input_action(action) and not production.input_action(action) and not prep.input_action(action) and not saw.input_action(action) and not handling.input_action(action):practice.input_action(action)
 				return
 		if practice.inspecting:return
 		if pressed(event,"helmet"):
 			helmet=not helmet
 			if helmet: penalized=false
 		if pressed(event,"inspect"):
-			if busy>0 and available():
+			if (busy>0 or metal.state.machines.lathe.running) and available():
 				session.emit_event("safety","Смена прервана: несчастный случай")
 				end_screen.show()
 			else: inspected=not inspected
@@ -283,6 +288,8 @@ func _physics_process(delta:float) -> void:
 	prep.tick(delta)
 	production.tick(delta)
 	career.tick(delta)
+	metal.tick(delta)
+	observe_probation()
 	var v:=Vector2.ZERO
 	if Input.is_action_pressed("ww_move_forward"):v.y-=1
 	if Input.is_action_pressed("ww_move_back"):v.y+=1
@@ -362,7 +369,11 @@ func advance():
 			notify_player("Выполни этап на пульте участка: "+settings.key_name("interact"))
 			return
 		check_helmet()
-		if step==1:busy=4.0
+		if step==1:
+			if career.state.active or metal.state.machines.lathe.loaded or metal.state.machines.lathe.ready:
+				notify_player("Работай через пульт токарного станка (T).")
+				return
+			busy=4.0
 		else:complete_step()
 
 func can_change_product() -> bool:
@@ -381,6 +392,25 @@ func complete_step() -> void:
 	session.emit_event("order",jobs[step]+" — выполнено")
 	step+=1
 	if step==route.size():session.emit_event("order","Заказ отгружен")
+
+func next_shift()->bool:
+	if not career.state.active or career.state.mission!=8 or probation.last_pay_day!=session.day() or busy>0 or career.state.kit==1:return false
+	if saw.state.running or prep.state.running or production.state.auto_time>0 or production.state.press_time>0 or production.state.coating_time>0 or production.stack_motion>0:return false
+	if handling.owns_hands() or not practice.state.held().is_empty() or forms.state.held!=0:return false
+	for o in production.state.ovens:
+		if o.running:return false
+	for m in metal.state.machines.values():
+		if m.running:return false
+	var day:=session.day()+1
+	while posmod(day,7)>=5:day+=1
+	session.minutes=day*1440.+465.;session.last_period=session.period();session.emit_event("calendar","Новая смена")
+	player.position=Vector3(0,.04,8.2);player.velocity=Vector3.ZERO;update_daylight();return true
+
+func observe_probation()->void:
+	if not career.state.active or career.state.mission!=8:return
+	var message:=probation.observe(step,production.state.shipments,session.minutes)
+	if not message.is_empty():
+		session.emit_event("mission",message);notify_player(message)
 
 func show_job():
 	if career.state.active and career.state.mission<8:
@@ -432,6 +462,7 @@ func restart():
 	prep.reset()
 	production.reset()
 	career.reset()
+	metal.reset();probation.reset()
 	slot_armed=false
 	reset_autosave_timer()
 	step=0
@@ -468,7 +499,7 @@ func update_daylight() -> void:
 
 func make_snapshot() -> Array:
 	last_snapshot_ms=maxi(last_snapshot_ms+1,int(Time.get_unix_time_from_system()*1000.0))
-	return [10,player.position,player.velocity,yaw,pitch,step,busy,helmet,penalized,fines,spindle.rotation,last_snapshot_ms,session.snapshot(),practice.state.snapshot(),handling.snapshot(),saw.state.snapshot(),catalog.snapshot(),forms.state.snapshot(),prep.state.snapshot(),production.state.snapshot(),career.state.snapshot()]
+	return [11,player.position,player.velocity,yaw,pitch,step,busy,helmet,penalized,fines,spindle.rotation,last_snapshot_ms,session.snapshot(),practice.state.snapshot(),handling.snapshot(),saw.state.snapshot(),catalog.snapshot(),forms.state.snapshot(),prep.state.snapshot(),production.state.snapshot(),career.state.snapshot(),metal.state.snapshot(),probation.snapshot()]
 
 func save_shift(path: String="", backup: bool=false) -> bool:
 	if end_screen.visible or player.position.y < -.1:return false
@@ -514,6 +545,10 @@ func apply_snapshot(d: Array) -> bool:
 		production.state.reset();production.state.migrate(step);production.sync()
 	if d[0]>=10:career.restore(d[20])
 	else:career.reset()
+	if d[0]>=11:
+		metal.restore(d[21]);probation.restore(d[22])
+	else:
+		metal.reset();probation.reset()
 	inspected=false
 	end_screen.hide()
 	update_daylight()

@@ -29,9 +29,9 @@ func run():
 			seen[n]=false
 			var p:=Vector2(n)*.25
 			if floor_at(p) and clear(s,p):seen[n]=true;todo.append(n)
-	for p in [Vector2(-.9,5.1),Vector2(-2,-5.28),Vector2(13.15,-17.05),Vector2(-2,-6),Vector2(1.42,-4.4),Vector2(2,-27.5),Vector2(14.8,-15),Vector2(21.75,-17.4),Vector2(17.25,-25.5)]:
+	for p in [Vector2(-.9,5.1),Vector2(-2,-5.28),Vector2(13.15,-17.05),Vector2(-2,-6),Vector2(1.42,-4.4),Vector2(2,-27.5),Vector2(14.8,-15),Vector2(21.75,-17.4),Vector2(17.25,-25.5),Vector2(-6.2,-6.1),Vector2(-5.3,-18.3),Vector2(7.4,-30.1),Vector2(-5.3,-30.35),Vector2(-5.4,-22.65)]:
 		var n:=Vector2i((p*4).round())
 		if not seen.get(n,false):
 			printerr("Mission approach not reachable: ",p);quit(1);return
-	print("PASS career navigation: gate, mentor, changing room, 4 signs, pickup and delivery reachable")
+	print("PASS career navigation: gate, mentor, changing room, 4 signs, pickup, delivery and 5 new metal panel approaches reachable")
 	quit()

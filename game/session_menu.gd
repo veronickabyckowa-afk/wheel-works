@@ -134,6 +134,10 @@ func refresh() -> void:
 		"missions":mission_view()
 		"briefing":briefing_view()
 		"skills":skills_view()
+		"metal":metal_view()
+		"probation":probation_view()
+		"incidents":incidents_view()
+		"gate_shift":gate_shift_view()
 		_:pause_view()
 func catalog_view() -> void:
 	title_label.text="Заказ / каталог изделий"
@@ -167,6 +171,7 @@ func pause_view() -> void:
 	body.add_child(label(game.session.date_text()+"  /  "+game.session.period(),23))
 	body.add_child(label("Заказ: %d из 9 операций завершено" % game.step))
 	body.add_child(button("Продолжить работу",close_menu))
+	body.add_child(button("Безопасность / журнал происшествий",func():show_tab("incidents")))
 	body.add_child(label("Время, производство и движение приостановлены."))
 	if game.career.state.active:
 		body.add_child(button("Навыки и личный баланс",func():show_tab("skills")))
@@ -177,6 +182,7 @@ func pause_view() -> void:
 		var k:String=pair[1]
 		row.add_child(button(pair[0]+(" ✓" if st.get(k) else " –"),func():st.set(k,not st.get(k));refresh()))
 	body.add_child(label("Для печей требуется щиток. Игровые правила, не реальная инструкция.",15))
+	body.add_child(button("Режим металлообработки: "+("Сложный" if game.metal.state.difficult else "Обычный"),func():game.metal.state.difficult=not game.metal.state.difficult;refresh()))
 
 func orders_view()->void:
 	title_label.text="Производственный заказ"
@@ -320,7 +326,7 @@ func home_view()->void:
 	title_label.text="WHEEL WORKS"
 	body.add_child(label("ПЕРВАЯ СМЕНА",30))
 	body.add_child(label("Из стажёра в владельца производства.",20))
-	body.add_child(label("Промышленный симулятор  /  Альфа 0.11.0",15))
+	body.add_child(label("Промышленный симулятор  /  Альфа 0.12.0",15))
 	body.add_child(button("Новая карьера",func():show_tab("profile")))
 	body.add_child(button("Загрузить сохранение",func():show_tab("load")))
 	body.add_child(button("Свободный цех",close_menu))
@@ -356,17 +362,26 @@ func mission_view()->void:
 		var prefix: String="✓" if i<st.mission else ("▶" if i==st.mission else "·")
 		body.add_child(label("%s  %s  %s"%[prefix,entry[0],entry[1]],17))
 	if st.mission<8:body.add_child(label(st.TASKS[st.mission][2],15))
-	else:body.add_child(label("Первый рабочий день завершён. Доступен свободный производственный заказ.",15))
+	else:
+		var p=game.probation
+		var line:=HBoxContainer.new();body.add_child(line)
+		for i in p.TASKS.size():
+			var entry:Array=p.TASKS[i]
+			line.add_child(label(("✓ " if i<p.stage else ("▶ " if i==p.stage else "· "))+entry[0],14))
+		body.add_child(label(p.TASKS[p.stage][2] if p.stage<8 else "Испытательный срок завершён. Самостоятельная работа доступна.",15))
 	body.add_child(button("Навыки и баланс",func():show_tab("skills")))
 func skills_view()->void:
 	var st=game.career.state
 	title_label.text="Личное дело / навыки"
-	body.add_child(label("%s  ·  Стажёр"%st.name_text,22))
+	body.add_child(label("%s  ·  %s"%[st.name_text,game.probation.rank() if st.mission==8 else "Стажёр"],22))
 	portrait(st.appearance,game.helmet,game.production.state.glasses,game.production.state.shield,game.production.state.gloves,182)
 	body.add_child(label("Опыт: %d XP   ·   Репутация: %d   ·   Личные средства: %d ₽"%[st.xp,st.reputation,st.balance],18))
 	for i in st.SKILLS.size():
 		body.add_child(label("%s  ·  %s"%[st.SKILLS[i],"Освоено на вводном уровне" if st.skills[i] else "Не освоено"]))
 	body.add_child(label("Расчёт первой смены: "+("получен" if st.paid else "ожидается"),16))
+	if st.mission==8:
+		var p=game.probation
+		body.add_child(label("%s · %d XP · Баланс %d ₽ · Репутация %d"%[p.rank(),st.xp+p.xp,st.balance+p.wallet,st.reputation-p.errors+game.metal.state.reputation],16))
 	body.add_child(button("К заданиям",func():show_tab("missions")))
 func briefing_view()->void:
 	title_label.text="Сергей / вводный инструктаж"
@@ -407,3 +422,76 @@ func intro_view()->void:
 	body.add_child(label("Сергей, мастер смены, ждёт тебя в цехе. От первого задания зависит допуск к работе.",17))
 	body.add_child(label("В кармане 500 ₽. До конца смены нужно освоить сборку и получить первый расчёт.",17))
 	body.add_child(button("Подойти к проходной",close_menu))
+
+func metal_view()->void:
+	var post=game.metal;var st=post.state;var id:String=post.selected;var m:Dictionary=st.machines[id]
+	title_label.text=st.NAMES[id]+" / пульт"
+	body.add_child(label("%s  ·  Износ %d%%  ·  Готовых деталей %d"%[post.status(id),m.wear,m.total],23))
+	body.add_child(label("Допуск: %s  ·  СИЗ: %s"%["есть" if post.enabled(id) else "нет","есть" if post.ppe(id) else "нет"]))
+	if id!="lathe":
+		var choice:=OptionButton.new();var types:Array=st.BRACKETS.keys()
+		for k in types:choice.add_item(st.BRACKETS[k].name+" / "+k)
+		choice.select(types.find(st.bracket_type));choice.item_selected.connect(func(i):st.change_bracket(types[i]);refresh());body.add_child(choice)
+		body.add_child(label("Следующий пост: %s  ·  Кронштейнов %d/2"%[st.NAMES[st.next_bracket()],st.brackets]))
+	var row:=HBoxContainer.new();body.add_child(row)
+	for verb in ["check","load","secure","start"]:
+		row.add_child(button(post.VERBS[verb],func():post.operate(id,verb);refresh()))
+	var row2:=HBoxContainer.new();body.add_child(row2)
+	for verb in ["stop","unload","service"]:
+		row2.add_child(button(post.VERBS[verb],func():post.operate(id,verb);refresh()))
+	body.add_child(label("Пуск возвращает в цех; цикл идёт только без паузы. Условные игровые операции.",14))
+	body.add_child(button("В цех",close_menu))
+func probation_view()->void:
+	title_label.text="Сергей / испытательный срок"
+	var p=game.probation
+	if p.qualified():
+		body.add_child(label("Квалификация получена. Доступны самостоятельные заказы и кронштейны.",18))
+		body.add_child(button("Получить ежедневное поручение",func():p.daily(game.session.day(),game.production.state.shipments);refresh()))
+		if p.daily_day==game.session.day():
+			body.add_child(label("Отгрузи ещё одну партию сегодня. "+("Премия получена" if p.daily_done else "Премия 200 ₽")))
+			body.add_child(button("Получить премию",func():p.claim_daily(game.session.day(),game.production.state.shipments);refresh()))
+		body.add_child(button("В цех",close_menu));return
+	body.add_child(label(p.TASKS[p.stage][0]+" · "+p.TASKS[p.stage][2],19))
+	match p.stage:
+		0:
+			body.add_child(label("Какой подшипник предусмотрен для "+game.catalog.product().name+"?"))
+			for id in game.catalog.BEARINGS:
+				body.add_child(button(game.catalog.BEARINGS[id].name,func():var ok:bool=p.choose(id==game.catalog.hub().bearing);refresh();footer.text="Верно" if ok else "Сверься с каталогом"))
+		5:
+			body.add_child(label("На контроль пришло колесо с незаполненным объёмом формы. Что произошло?"))
+			for i in 3:
+				body.add_child(button(["Недолив материала","Перекос подшипника","Ошибка этикетки"][i],func():var ok:bool=p.choose(i==0);refresh();footer.text="Верно" if ok else "Сергей объясняет причину. Попробуй снова."))
+		6:
+			if p.urgent_deadline<0:body.add_child(button("Принять поручение · 8 игровых часов",func():p.begin_urgent(game.session.minutes,game.production.state.shipments);refresh()))
+			else:body.add_child(label("Осталось %.0f игровых минут. Премия 300 ₽."%maxf(0,p.urgent_deadline-game.session.minutes)))
+		7:
+			var q:Array=p.QUESTIONS[p.correct];body.add_child(label("Вопрос %d/3: %s"%[p.correct+1,q[0]]))
+			for i in 2:body.add_child(button(q[i+1],func():var ok:bool=p.answer(i);refresh();footer.text="Верно" if ok else "Экзамен начинается заново"))
+		_:
+			if p.stage==4:body.add_child(label("Годных колёс: %d / 5"%((game.production.state.shipments-p.shipment_base)*2)))
+	body.add_child(button("В цех",close_menu))
+func incidents_view()->void:
+	title_label.text="Журнал безопасности"
+	var st=game.metal.state
+	body.add_child(label("Штрафы на металлопостах: %d ₽ · Репутация: %d"%[st.penalty,st.reputation]))
+	if st.incidents.is_empty():body.add_child(label("Нарушений на новых постах нет."))
+	for i in range(maxi(0,st.incidents.size()-5),st.incidents.size()):
+		var row:Dictionary=st.incidents[i]
+		body.add_child(label(st.NAMES[row.station]+": "+row.reason,15))
+		if not row.reviewed:
+			var causes:=OptionButton.new();causes.add_item("Указать причину происшествия")
+			for cause in st.CAUSES:causes.add_item(cause)
+			causes.item_selected.connect(func(n):
+				if n==0:return
+				var ok:bool=st.review(i,n-1)
+				if ok:game.session.emit_event("safety","Причина зарегистрирована: "+row.reason)
+				refresh();footer.text="Разбор завершён" if ok else "Причина не совпадает с обстоятельствами")
+			body.add_child(causes)
+		else:body.add_child(label("Разбор завершён",14))
+func gate_shift_view()->void:
+	title_label.text="КПП / конец дня"
+	body.add_child(label("Следующий рабочий день начнётся в 07:45."))
+	body.add_child(button("Домой / новая смена",func():
+		if game.next_shift():close_menu()
+		else:footer.text="Заверши активные операции, дождись расчёта."))
+	body.add_child(button("Остаться",close_menu))

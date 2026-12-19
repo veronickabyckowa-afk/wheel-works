@@ -120,8 +120,10 @@ func animate(dt:float,speed:float,mode:String="idle")->void:
 		pose("shin"+suf,maxf(0.,-swing)*.8)
 		pose("arm"+suf,-swing*.55,0.,side*.12)
 		pose("fore"+suf,-.12-absf(swing)*.22)
-		if mode=="work":
-			pose("arm"+suf,-.72+.13*sin(phase*2.+side),0.,side*.18);pose("fore"+suf,-.80+.17*cos(phase*2.+side))
+		if mode in ["work","lathe","assembly","casting","warehouse"]:
+			var reach:float={"lathe":-.55,"assembly":-.88,"casting":-.65,"warehouse":-.32}.get(mode,-.72)
+			var amp:float={"lathe":.08,"assembly":.24,"casting":.12,"warehouse":.29}.get(mode,.13)
+			pose("arm"+suf,reach+amp*sin(phase*2.+side),0.,side*.18);pose("fore"+suf,-.80+amp*cos(phase*2.+side))
 		if mode=="talk" and side==1:
 			pose("arm"+suf,-.6,0.,.30);pose("fore"+suf,-1.0+.22*sin(phase*2.))
 	pose("head",.04*sin(phase),.09*sin(phase*.6))

@@ -227,7 +227,11 @@ func operate(id:String)->bool:
 			ok=state.press_action(verb,game.catalog.hub().bearing)
 			if not ok:return warn("Проверь тип подшипника, воздух, наличие заготовки")
 		"assembly":
-			ok=state.assembly_action(verb,game.catalog.hub().bushing,game.catalog.product().support)
+			var support:String=game.catalog.product().support
+			var require_brackets:bool=game.career.state.active and game.probation.qualified() and support!="без кронштейна"
+			if verb=="assemble" and require_brackets and (game.metal.state.brackets!=2 or game.metal.state.bracket_type!=support):return warn("Изготовь два кронштейна на металлических постах")
+			ok=state.assembly_action(verb,game.catalog.hub().bushing,support)
+			if ok and verb=="assemble" and require_brackets and state.all_flag("assembled"):game.metal.state.consume_brackets(support)
 			if not ok:
 				if verb=="bush" and state.selected_bushing!=game.catalog.hub().bushing:return warn("Нужна втулка "+game.catalog.bushing().name)
 				if verb=="assemble" and state.selected_support!=game.catalog.product().support:return warn("Выбери: "+game.catalog.product().support)
