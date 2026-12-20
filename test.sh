@@ -10,6 +10,7 @@ timeout "${IMPORT_TIMEOUT:-180}" godot --headless --path game --editor --import 
 run() { script=$1; shift; timeout "${TEST_TIMEOUT:-150}" godot --headless --path game --fixed-fps 60 --script "res://$script" "$@"; }
 run save_test.gd -- write
 run save_test.gd
+run family_test.gd
 run shift_test.gd
 run order_test.gd
 run nav_test.gd

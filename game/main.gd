@@ -616,10 +616,11 @@ func apply_display_settings()->void:
 			var factor:=minf(1.,minf(float(available.x)/requested.x,float(available.y-45)/requested.y))
 			DisplayServer.window_set_size(Vector2i(Vector2(requested)*maxf(.3,factor)))
 			last_window_preset=settings.window_preset
-	get_viewport().msaa_3d=[Viewport.MSAA_DISABLED,Viewport.MSAA_2X,Viewport.MSAA_4X][settings.quality]
+	get_viewport().msaa_3d=[Viewport.MSAA_DISABLED,Viewport.MSAA_DISABLED,Viewport.MSAA_4X][settings.quality]
 	daylight_sun.shadow_enabled=settings.quality>0
 	for lamp in art.task_lights:lamp.shadow_enabled=settings.quality==2
-	for probe in art.probes:probe.visible=settings.quality>0
+	for probe in art.probes:probe.visible=settings.quality==2
+	get_viewport().scaling_3d_scale=[.75,.9,1.][settings.quality]
 	subtitles_label.add_theme_font_size_override("font_size",26 if settings.large_subtitles else 19)
 	if not settings.subtitles:subtitles_label.hide()
 	AudioServer.set_bus_mute(0,settings.volume==0)

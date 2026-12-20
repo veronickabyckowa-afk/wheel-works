@@ -23,7 +23,7 @@ func run():
 		game.apply_display_settings()
 		assert(game.daylight_sun.shadow_enabled==(quality>0))
 		for lamp in game.art.task_lights:assert(lamp.shadow_enabled==(quality==2))
-		for probe in game.art.probes:assert(probe.visible==(quality>0))
+		for probe in game.art.probes:assert(probe.visible==(quality==2))
 	for power in [false,true]:
 		game.facility.state.power=power
 		game.art.tick(.016)

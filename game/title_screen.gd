@@ -8,6 +8,7 @@ const TEXT=Color("f1e9d9")
 const MUTED=Color("b8c5d0")
 var menu:Control
 var content:MarginContainer
+var family_button:Button
 var actions:VBoxContainer
 var status:Label
 var continue_button:Button
@@ -36,7 +37,7 @@ func setup(owner:Control)->void:
 	var column:=VBoxContainer.new();column.add_theme_constant_override("separation",0);margin.add_child(column)
 	var top:=HBoxContainer.new();column.add_child(top)
 	var fill:=Control.new();fill.size_flags_horizontal=Control.SIZE_EXPAND_FILL;top.add_child(fill)
-	top.add_child(copy("0.32",15,MUTED))
+	top.add_child(copy("0.33",15,MUTED))
 	var middle:=HBoxContainer.new();middle.size_flags_vertical=Control.SIZE_EXPAND_FILL;column.add_child(middle)
 	var left:=VBoxContainer.new();left.custom_minimum_size.x=386;left.alignment=BoxContainer.ALIGNMENT_CENTER;middle.add_child(left)
 	left.add_theme_constant_override("separation",10)
@@ -44,9 +45,10 @@ func setup(owner:Control)->void:
 	var logo:=copy("WHEEL\nWORKS",86,TEXT,true);logo.add_theme_constant_override("line_spacing",-21);left.add_child(logo)
 	left.add_child(copy("Симулятор производства",17,MUTED))
 	var gap:=Control.new();gap.custom_minimum_size.y=12;left.add_child(gap)
+	family_button=action("Семейная мастерская",func():get_tree().change_scene_to_file("res://family.tscn"),true);left.add_child(family_button)
 	actions=VBoxContainer.new();actions.add_theme_constant_override("separation",7);left.add_child(actions)
 	continue_button=action("Продолжить карьеру",func():menu.continue_latest(),true);actions.add_child(continue_button)
-	new_button=action("Начать карьеру",func():menu.show_tab("profile"),true);actions.add_child(new_button)
+	new_button=action("Новая карьера на заводе",func():menu.show_tab("profile"),true);actions.add_child(new_button)
 	actions.add_child(action("Загрузить сохранение",func():menu.show_tab("load")))
 	actions.add_child(action("Свободный цех",func():menu.start_free()))
 	actions.add_child(action("Посмотреть вступление",func():menu.opening.play(true)))
@@ -95,7 +97,7 @@ func refresh()->void:
 	continue_button.disabled=resume_slot<0
 	continue_button.visible=resume_slot>=0
 	actions.get_child(2).visible=resume_slot>=0
-	style_action(new_button,resume_slot<0)
+	style_action(new_button,false)
 	continue_button.text="Продолжить" if resume_slot>=0 else "Продолжить"
 	status.text=""
 	if resume_slot>=0:
@@ -104,7 +106,7 @@ func refresh()->void:
 		status.text="%s  ·  Слот %d  ·  %s"%[person,resume_slot+1,"автозапись" if latest.auto else "сохранение"]
 		if latest.backup:status.text+=" (резерв)"
 	show();content.show()
-	if continue_button.disabled:actions.get_child(1).grab_focus()
+	if continue_button.disabled:family_button.grab_focus()
 	else:continue_button.grab_focus()
 
 func backdrop()->void:
