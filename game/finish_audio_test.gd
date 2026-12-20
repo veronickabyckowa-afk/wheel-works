@@ -34,7 +34,9 @@ func run():
 	g.settings.reset_audio();mix.apply();assert(not AudioServer.is_bus_mute(AudioServer.get_bus_index("WW Machines")))
 	assert(Voice.parse("Сергей: Привет.").actor==0 and Voice.parse("Лена · заливщик: Привет.").actor==3 and Voice.parse("Сообщение").is_empty())
 	var manifest:Variant=JSON.parse_string(FileAccess.get_file_as_string("res://assets/voices/manifest.json"))
-	assert(manifest.size()==36)
+	assert(manifest.size()>=100)
+	assert(is_equal_approx(Voice.sample_envelope({"rate":50,"values":[0.,.6,0.]},.01),.3))
+	assert(Voice.sample_envelope({},0.)==-1. and Voice.sample_envelope({"rate":50,"values":[.6]},.5)==0.)
 	for line in manifest:
 		assert(Voice.parse(line.name+": "+line.text).file=="res://assets/voices/"+line.path)
 	assert(not mix.voice.speak("Лена: Проверка без записанного файла."))

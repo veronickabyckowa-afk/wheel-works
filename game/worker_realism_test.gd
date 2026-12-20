@@ -9,6 +9,8 @@ func check(ok:bool,msg:String)->bool:
 func run():
 	var seen:Dictionary={}
 	var signatures:={}
+	var hair_signatures:={}
+	var normal_signatures:={}
 	for i in 12:
 		var r:=Rig.new();root.add_child(r);r.setup(["mentor","lathe","assembly","casting","warehouse","weld","director","driver","driver","trainee","trainee","trainee"][i],i%3,i if i<9 else -1)
 		if not check(r.identity==i,"NPC and player mapping"):return
@@ -21,6 +23,13 @@ func run():
 		var groom:=Real.hair(i)
 		if not check(groom==Real.hair(i) and groom.surface_get_array_len(0)>500,"cached hair"):return
 		if not check(groom.get_aabb().size.length()<.5,"hair bounds"):return
+		var hs:=hash(groom.surface_get_arrays(0)[Mesh.ARRAY_VERTEX])
+		if not check(not hair_signatures.has(hs),"unique hair geometry"):return
+		hair_signatures[hs]=true
+		var normal=Real.skin_normal(i)
+		var ns:=hash(normal.get_image().get_data())
+		if not check(not normal_signatures.has(ns) and r.geo.colors.skin_tint.normal_texture==normal,"unique facial normal"):return
+		normal_signatures[ns]=true
 		if not check(r.geo.colors.hat.albedo_color.to_html(false) in ["244970","793448","e8e5db"],"helmet palette"):return
 		if i==5:
 			var brim:MeshInstance3D=r.helmet.get_child(1)

@@ -34,7 +34,8 @@ static func maps(kind:String)->Array:
 				"steel":
 					var grain:=sin(b*74.+sin(a*2.)*.19+coarse*.16);var scratches:=pow(maxf(0.,sin(b*103.+sin(a*4.)*.23)),18.)*smoothstep(-.17,.20,coarse)
 					scratches+=.21*pow(maxf(0.,sin(a*29.+b*48.+f*.4)),22.)*smoothstep(.0,.32,coarse)
-					v=.96+.025*grain-.12*scratches+.02*fine;h=.045*grain-.15*scratches+.04*fine;r=.38+.21*scratches+.08*coarse
+					var polish:=smoothstep(-.4,.4,f)*.09
+					v=.96+.019*grain-.105*scratches+.012*fine;h=.038*grain-.11*scratches+.024*fine;r=.44-polish+.23*scratches+.07*coarse
 				"cast":
 					var pores:=smoothstep(.24,.57,fine)
 					v=.91+.08*coarse-.16*pores;h=.14*coarse-.25*pores+.10*fine;r=.67+.17*pores+.10*coarse
@@ -59,7 +60,7 @@ static func maps(kind:String)->Array:
 				"paint":
 					var speck:=pow(maxf(0.,fine),5.)
 					var flecks:=smoothstep(.24,.43,coarse)*smoothstep(.08,.27,f)*smoothstep(-.2,.34,fine)
-					v=.95+.05*f-.11*speck-.18*flecks
+					v=.965+.035*f-.09*speck-.16*flecks
 					h=.09*f-.15*speck-.12*flecks
 					r=.48+.12*f+.13*speck+.21*flecks
 			heights[y*SIZE+x]=h;v=clampf(v,.47,1.);r=clampf(r,.12,.98)

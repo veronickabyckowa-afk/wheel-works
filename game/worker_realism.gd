@@ -202,7 +202,7 @@ static func hair(id:int)->ArrayMesh:
 	var uv:=PackedVector2Array()
 	var faces:=[]
 	var sweep:float=[-.32,.82,-.63,-1.03,.2,.08,-.78,.52,-.65,-.92,.74,-.23][id]
-	var lift:float=[7.,17.,11.,14.,6.,3.,9.,14.,18.,15.,16.,6.][id]
+	var lift:float=[6.,13.,8.,10.,5.,3.,8.,11.,13.,11.,10.,5.][id]
 	var recede:float=[12.,1.,4.,-9.,7.,12.,31.,3.,0.,-4.,-5.,8.][id]
 	var is_bun:=id in [3,10]
 	var width:float=[79.,80.,76.,74.,79.,80.,77.,78.,76.,79.,77.,77.][id]
@@ -236,7 +236,7 @@ static func hair(id:int)->ArrayMesh:
 			var puff:=smoothstep(.0,.13,f)*(3.+shape*crest)
 			if id==5:puff*=.29
 			if id in [2,7,8,9,10,11]:
-				puff+=crest*(1.9*sin(wave*2.)+2.7*cos(wave+f*7.))
+				puff+=crest*(.65*sin(wave*2.)+1.2*cos(wave+f*7.))
 			if id in [0,4,6]:puff*=.61
 			var radius:=cos(angle)*(1.+.11*sin(angle)*sin(angle))
 			var x:=(width+puff)*sin(t)*radius
@@ -244,11 +244,11 @@ static func hair(id:int)->ArrayMesh:
 			var y:=76.+sin(angle)*(96.+(lift*.50 if not is_bun else 5.))+crest*shape*.62
 			var root:=smoothstep(.052,0.,f)
 			if id in [2,7,8,9,10,11]:
-				y+=crest*front*5.*sin(wave)
+				y+=crest*front*1.7*sin(wave)
 			var point:=Vector3(x*(1.-root*.11),y-root*2.,z*(1.-root*.11))
 			verts.append(point*.001)
 			var hue:=base.lightened(.044+.034*sin(wave*.48)+.026*sin(a*79.))
-			hue=hue.darkened(.16*groove+.42*part+.23*root)
+			hue=hue.darkened(.075*groove+.28*part+.17*root)
 			if id in [5,11]:
 				hue=base.lerp(Color(SKIN[id]),.08+.085*sin(577.*a+195.*f))
 			colors.append(hue.srgb_to_linear())
@@ -317,11 +317,25 @@ static func complexion(id:int)->Texture2D:
 			if y<3. and id in [0,1,4,5,7,11]:
 				var mask:=smoothstep(-26.+ax*.50,-40.+ax*.55,y)
 				mask=maxf(mask,smoothstep(-1.,-8.,y)*smoothstep(-16.-ax*.23,-11.-ax*.23,y)*smoothstep(32.,18.,ax))
-				var dark:=rng.randf_range(.07,.36) if id in [0,5] else rng.randf_range(.0,.26)
+				var dark:=rng.randf_range(.05,.24) if id in [0,5] else rng.randf_range(.0,.17)
 				col=col.darkened(dark*mask*strength)
 			img.set_pixel(i,j,col)
 	img.generate_mipmaps()
 	cache[key]=ImageTexture.create_from_image(img)
+	return cache[key]
+
+static func skin_normal(id:int)->Texture2D:
+	var key:="skin_normal%d"%id
+	if cache.has(key):return cache[key]
+	var img:=Image.create(256,256,false,Image.FORMAT_RGB8)
+	var noise:=FastNoiseLite.new();noise.seed=1841+id;noise.frequency=.54
+	for y in 256:
+		for x in 256:
+			var dx:=noise.get_noise_2d(x+1,y)-noise.get_noise_2d(x-1,y)
+			var dy:=noise.get_noise_2d(x,y+1)-noise.get_noise_2d(x,y-1)
+			var v:=Vector3(-dx*.12,-dy*.12,1.).normalized()*.5+Vector3.ONE*.5
+			img.set_pixel(x,y,Color(v.x,v.y,v.z))
+	img.generate_mipmaps();cache[key]=ImageTexture.create_from_image(img)
 	return cache[key]
 
 static func hand(side:int,gloved:bool)->ArrayMesh:
@@ -337,7 +351,8 @@ static func iris(id:int)->ArrayMesh:
 	var key:="iris%d"%id
 	if cache.has(key):return cache[key]
 	var st:=SurfaceTool.new();st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var rings:=[0.,.0032,.0038,.0048,.0059,.0067,.0071]
+	var pupil:float=[.0030,.0034,.0032,.0031,.0033,.0030,.0032,.0036,.0033,.0032,.0035,.0031][id]
+	var rings:=[0.,pupil,pupil+.0006,.0048,.0059,.0067,.0071]
 	for i in rings.size()-1:
 		for j in 64:
 			for ij in [[i,j],[i+1,j+1],[i+1,j],[i,j],[i,j+1],[i+1,j+1]]:
@@ -345,7 +360,7 @@ static func iris(id:int)->ArrayMesh:
 				var col:=Color(IRIS[id%IDENTITIES.size()])
 				if k<=1:col=Color("111414")
 				elif k>=5:col=Color("303637").lerp(col,.26 if k==5 else 0.)
-				else:col=col.lightened(.055+.09*sin(t*31.+k*1.2)+.07*cos(t*19.))
+				else:col=col.lerp(Color("4a4b46"),.20).lightened(.025+.06*sin(t*31.+k*1.2)+.04*cos(t*19.))
 				var z:=sqrt(.0146*.0146-r*r)+.0003
 				st.set_color(col.srgb_to_linear());st.set_normal(Vector3(cos(t)*r,sin(t)*r,z).normalized());st.add_vertex(Vector3(cos(t)*r,sin(t)*r,z))
 	st.index();var mesh:=st.commit();cache[key]=mesh;return mesh

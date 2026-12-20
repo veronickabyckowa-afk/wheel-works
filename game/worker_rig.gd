@@ -35,6 +35,7 @@ var contact_error:=INF
 var work_tools:Dictionary={}
 var pose_mode:="idle"
 var stride_weight:=0.
+var speech_level:=-1.
 const ARM_LENGTH=.28
 const FORE_LENGTH=.245
 func bone(id:String,parent:String,origin:Vector3)->Node3D:
@@ -66,10 +67,10 @@ func jacket_collar()->ArrayMesh:
 				var angle:=lerpf(gap,TAU-gap,(i+float(corner[0]))/64.)
 				var front:=pow(maxf(cos(angle),0.),6.)
 				var edge:float=[0.,.08,.57,.97,1.,.98][k]
-				var radius:=lerpf(.061,.087 if stand else .11,edge)
-				var fall:=.011 if stand else (.055 if lapel else .031)
-				var y:=lerpf(.382-.015*front,.333-fall*front,edge)
-				var depth:=lerpf(.059,.088+front*(.013 if stand else .03),edge)
+				var radius:=lerpf(.061,.078 if stand else .093,edge)
+				var fall:=.011 if stand else (.033 if lapel else .020)
+				var y:=lerpf(.376-.012*front,.344-fall*front,edge)
+				var depth:=lerpf(.059,.077+front*(.009 if stand else .018),edge)
 				var roll:float=[-.003,.001,.005,.002,.0,-.003][k]
 				var turn:=angle+sin(angle)*front*edge*(.66 if lapel else .24)
 				st.add_vertex(Vector3(sin(turn)*(radius+roll),y+roll,cos(turn)*(depth+roll)))
@@ -132,7 +133,7 @@ func portrait_details(head:Node3D)->void:
 	if identity==0:
 		for side in [-1,1]:
 			var moustache:=Color("796659")
-			strand(head,Vector3(0,-10,106),Vector3(side*10,-6,116),Vector3(side*26,-14,105),Vector3(side*32,-24,87),7.,5.,moustache)
+			strand(head,Vector3(0,-10,106),Vector3(side*10,-6,116),Vector3(side*26,-14,105),Vector3(side*32,-24,87),3.7,1.9,moustache)
 	if identity in [2,6]:
 		var square:=identity==6
 		geo.material("spectacle","514439" if square else "29374b",.48,.33)
@@ -144,20 +145,20 @@ func portrait_details(head:Node3D)->void:
 	if identity in [3,10]:
 		var direction:=1 if identity==3 else -1
 		if identity==3:
-			strand(fringe,Vector3(-32,137,69),Vector3(-4,145,115),Vector3(52,104,101),Vector3(68,78,40),18.,9.,shade)
+			strand(fringe,Vector3(-32,137,69),Vector3(-4,145,115),Vector3(52,104,101),Vector3(68,78,40),10.,3.8,shade)
 
 		for side in [-1,1]:
-			strand(fringe,Vector3(side*49,131,61),Vector3(side*75,105,66),Vector3(side*70,63,46),Vector3(side*63,32,55),8.,6.,shade)
-		strand(fringe,Vector3(-direction*36,137,68),Vector3(-direction*12,111,118),Vector3(direction*46,83,108),Vector3(direction*69,84,38),14.,8.,shade)
-		strand(fringe,Vector3(-direction*39,130,68),Vector3(-direction*4,129,117),Vector3(direction*35,95,107),Vector3(direction*64,87,56),17.,8.,shade)
+			strand(fringe,Vector3(side*49,131,61),Vector3(side*75,105,66),Vector3(side*70,63,46),Vector3(side*63,32,55),5.5,2.4,shade)
+		strand(fringe,Vector3(-direction*36,137,68),Vector3(-direction*12,111,118),Vector3(direction*46,83,108),Vector3(direction*69,84,38),9.,3.4,shade)
+		strand(fringe,Vector3(-direction*39,130,68),Vector3(-direction*4,129,117),Vector3(direction*35,95,107),Vector3(direction*64,87,56),10.,3.6,shade)
 	elif identity in [1,7,9]:
 		var s:=1 if identity==1 else -1
-		for j in 3:
-			strand(fringe,Vector3(s*46,130,70),Vector3(s*24,170-j*9,108),Vector3(-s*38,132-j*12,110),Vector3(-s*(66-j*11),100-j*7,62+j*14),12.,10.,shade)
+		for j in 6:
+			strand(fringe,Vector3(s*(41+j*2),130+j*.9,70-j*1.5),Vector3(s*24,159-j*4.5,105+j),Vector3(-s*38,130-j*6,110),Vector3(-s*(65-j*5),103-j*3.4,63+j*6),6.5+j*.35,3.8,shade)
 	elif identity in [2,8]:
-		for j in 4:
-			var x:=j*21-32
-			strand(fringe,Vector3(x-9,145,58),Vector3(x-13,130,107),Vector3(x+7,111,108),Vector3(x+13,91+6*sin(j*4.),94-absf(x)*.21),13.,7.,shade)
+		for j in 8:
+			var x:=j*10-35
+			strand(fringe,Vector3(x-9,145,58),Vector3(x-13,130,107),Vector3(x+7,111,108),Vector3(x+13,91+6*sin(j*4.),94-absf(x)*.21),6.7,3.3,shade)
 
 func setup(job:String,variant:int=0,person:int=-1)->void:
 	face_time=.5;role=job;body_variant=variant%3;identity=person if person>=0 else (9+body_variant if job=="trainee" else [1,3,7][body_variant]);add_child(geo);geo.setup();add_child(skeleton)
@@ -181,11 +182,14 @@ func setup(job:String,variant:int=0,person:int=-1)->void:
 	geo.colors.skin_tint.metallic_specular=.20
 	geo.colors.skin_tint.roughness=.72
 	geo.colors.skin_tint.texture_repeat=false
+	geo.colors.skin_tint.normal_enabled=true
+	geo.colors.skin_tint.normal_texture=Real.skin_normal(identity)
+	geo.colors.skin_tint.normal_scale=.14
 	ArtMaterial.apply_to(geo.colors.skin,"skin",7.,false)
 	geo.material("hair_tint","ffffff",0.,.86);geo.colors.hair_tint.vertex_color_use_as_albedo=true;geo.colors.hair_tint.cull_mode=BaseMaterial3D.CULL_DISABLED
 	geo.material("iris_tint","ffffff",0.,.36);geo.colors.iris_tint.vertex_color_use_as_albedo=true
 	geo.colors.iris_tint.metallic_specular=.18
-	geo.material("eye_white","f1e0cf",0.,.39)
+	geo.material("eye_white","e5d9ce",0.,.48)
 	geo.material("stitch","747579",0.,.96)
 	geo.material("sole","29272a",0.,.83)
 	geo.colors.uniform.roughness=.91
@@ -471,6 +475,7 @@ func animate(dt:float,speed:float,mode:String="idle",target:Vector3=Vector3.INF,
 	smile_weight=lerpf(smile_weight,warmth if mode=="talk" else 0.,softness)
 	focus_weight=lerpf(focus_weight,.7 if watching else 0.,softness)
 	var speech:=absf(sin(beat*7.1))*(.36+.14*sin(beat*3.)) if mode=="talk" else 0.
+	if speech_level>=0.:speech=clampf(speech_level,0.,.85)
 	# Normalized blend shapes share one weight budget. Preserve full eyelid closure.
 	var available:=(1.-blink)/maxf(1.,speech+smile_weight+focus_weight)
 	face.set_blend_shape_value(0,speech*available)
@@ -545,7 +550,9 @@ func fabric_surface(rows:Array,garment:String="jacket")->void:
 				var seam:=pow(maxf(0.,cos(t)),54.)+pow(maxf(0.,-cos(t)),54.)
 				var wrinkle:=1.+fold+seam*.013
 				var body_fit:float=[1.0,1.0,.95,.94,1.07,1.05,.97,1.02,.97,.99,.94,1.03][identity]
-				var radius_x:float=r[3]*(lerpf(1.,body_fit,smoothstep(.8,1.07,r[1])) if not limb else body_fit)
+				var waist_fit:float=[1.06,.96,.93,.91,1.08,1.05,.94,1.0,.90,.96,.92,1.04][identity]
+				var fit:=lerpf(waist_fit,body_fit,smoothstep(1.02,1.25,r[1]))
+				var radius_x:float=r[3]*(lerpf(1.,fit,smoothstep(.82,.97,r[1])) if not limb else body_fit)
 				var tint:=clampf(.96+.045*fold*10.-.055*seam-.028*cos(t*3.+r[1]*13.),.78,1.)
 				var tone:=Color(tint,tint,tint,1.)
 				if leg or garment=="waist":tone*=Color(.81,.85,.90,1.) if identity in [0,2,6,7,9] else Color(.87,.90,.93,1.)

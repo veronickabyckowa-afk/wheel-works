@@ -168,7 +168,7 @@ func build_lighting()->void:
 		var top:=3.6 if p.z< -28. else 6.57
 		for side in [-1,1]:
 			geo.cylinder(self,Vector3(p.x+side*.21,(p.y+top)*.5,p.z),.008,top-p.y,"dark",Vector3.ZERO,8)
-		var l:=SpotLight3D.new();add_child(l);l.position=p+Vector3(0,-.08,0);l.rotation.x=-PI/2;l.spot_range=4.;l.spot_angle=55.;l.light_energy=1.8 if p.x<0 else 2.15;l.light_color=Color("fff3e5") if p.x<0 else Color("e1ebff");l.shadow_bias=.045;l.shadow_normal_bias=.55;l.light_specular=.7;l.set_meta("nominal_energy",l.light_energy);task_lights.append(l)
+		var l:=SpotLight3D.new();add_child(l);l.position=p+Vector3(0,-.08,0);l.rotation.x=-PI/2;l.spot_range=4.;l.spot_angle=55.;l.light_energy=1.95 if p.x<0 else 2.05;l.light_color=Color("fff1e0") if p.x<0 else Color("e6edfa");l.shadow_bias=.045;l.shadow_normal_bias=.55;l.light_specular=.54;l.set_meta("nominal_energy",l.light_energy);task_lights.append(l)
 	game.daylight_sun.shadow_enabled=true
 	game.daylight_sun.shadow_bias=.06;game.daylight_sun.shadow_normal_bias=.65;game.daylight_sun.directional_shadow_max_distance=45.
 func build_effects()->void:

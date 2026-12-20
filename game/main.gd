@@ -562,7 +562,9 @@ func notify_player(message: String) -> void:
 	until_ms=Time.get_ticks_msec()+2700
 
 func speak(message:String,essential:bool=true)->void:
-	if is_instance_valid(art):art.mixer.voice.speak(message)
+	if is_instance_valid(art):
+		if not essential and art.mixer.voice.essential_playing and art.mixer.voice.active():return
+		art.mixer.voice.speak(message,essential)
 	if settings.subtitles:
 		subtitles_label.text=message;subtitles_label.show()
 		subtitle_until=Time.get_ticks_msec()+maxi(4500,message.length()*55)
@@ -595,8 +597,8 @@ func update_daylight() -> void:
 	if not is_instance_valid(daylight_sun):return
 	var factor:=session.daylight()
 	daylight_sun.light_energy=lerpf(.025,.80,factor)
-	world_env.ambient_light_energy=lerpf(.21,.46,factor)
-	world_env.ambient_light_color=Color("8da5cb").lerp(Color("dbe4f3"),factor)
+	world_env.ambient_light_energy=lerpf(.23,.49,factor)
+	world_env.ambient_light_color=Color("9babcb").lerp(Color("e5e8ef"),factor)
 	daylight_sun.light_color=Color("f2d3bb").lerp(Color("fff3db"),factor)
 	if is_instance_valid(art):art.design.daytime(factor)
 	world_env.background_color=Color("19283d").lerp(Color("9da6b1"),factor)

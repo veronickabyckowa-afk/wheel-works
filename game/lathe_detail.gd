@@ -8,6 +8,8 @@ var model:=Model.new()
 var original_spindle:=Vector3(-6.99,1.6,-8)
 func setup(hall: Node3D,spindle: Node3D) -> void:
 	add_child(model);model.setup()
+	model.material("worn_edge","8c9095",.65,.58)
+	model.material("oil_dark","413d38",.1,.78)
 	var all:=hall.get_children()
 	for i in 3:
 		var center:=Vector3(-6.2,0,-8-i*4)
@@ -57,5 +59,15 @@ func setup(hall: Node3D,spindle: Node3D) -> void:
 		model.box(group,Vector3(-1.38,1.685,.493),Vector3(.32,.08,.008),"dark")
 		model.text_plate(group,Vector3(-1.38,1.685,.500),"СМАЗКА / ТО",19,.0012)
 		for j in 3:model.cylinder(group,Vector3(-1.72+j*.048,1.33,.494),.009,.013,"steel",Vector3(PI/2,0,0),16)
+		# Each machine has a different maintenance/wear pattern on its stationary housing.
+		var rng:=RandomNumberGenerator.new();rng.seed=2219+i*101
+		for j in 17:
+			var side:float=-1. if j%2==0 else 1.
+			var x:=side*(1.72+rng.randf_range(-.045,.055))
+			var y:=rng.randf_range(.23,.66)
+			model.box(group,Vector3(x,y,.499),Vector3(rng.randf_range(.012,.036),.0035,.0018),"worn_edge",Vector3(0,0,rng.randf_range(-.35,.35)))
+		for j in 5:
+			var y:=1.116-j*.021
+			model.box(group,Vector3(-1.75+rng.randf_range(-.016,.016),y,.503),Vector3(.003+rng.randf()*.003,.025,.0018),"oil_dark")
 		group.scale=SCALE
 		var light:=SpotLight3D.new();light.position=Vector3(center.x-.65,1.87,center.z-.10);light.rotation_degrees=Vector3(-70,0,0);light.light_color=Color("f7eccf");light.light_energy=1.5;light.spot_range=2.2;light.spot_angle=48.;add_child(light)

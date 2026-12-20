@@ -15,6 +15,7 @@ var active:Dictionary={}
 var clock:=0.
 var occlusion:Dictionary={}
 var next_occlusion:=0.
+var voice_duck:=0.
 var staff_feet:Array[AudioStreamPlayer3D]=[]
 var staff_last:Array[Vector3]=[]
 var staff_distance:Array[float]=[]
@@ -45,7 +46,9 @@ func fade(a:AudioStreamPlayer,db:float,dt:float)->void:
 	if db<=-55. and a.volume_db< -54. and a.playing:a.stop()
 func menu_tick(dt:float)->void:
 	fade(music,-13. if game.menu.title_screen.visible else -60.,dt);fade(outside,-60.,dt);fade(ventilation,-60.,dt)
-	foot.stop();voice.stop()
+	foot.stop()
+	if game.menu.title_screen.visible:voice.stop()
+	else:voice.tick()
 	for a in switcher:a.stop()
 	before=Vector3.INF;distance=0.;active.clear()
 	for i in staff_feet.size():staff_feet[i].stop();staff_last[i]=Vector3.INF;staff_distance[i]=0.
@@ -90,18 +93,19 @@ func tick(dt:float,emitters:Dictionary,states:Dictionary,power:bool)->void:
 	var p:Vector3=game.player.global_position
 	fade(music,-60.,dt);fade(outside,-26. if p.z>.5 else -51.,dt);fade(ventilation,-34. if p.z<0. and power else -60.,dt)
 	footsteps(dt);staff_steps();voice.tick()
+	voice_duck=lerpf(voice_duck,5.5 if voice.active() else 0.,1.-exp(-dt*(9. if voice.active() else 3.)))
 	if clock>=next_occlusion:
 		next_occlusion=clock+.25;resolve_occlusion(emitters,states,power)
 	for id in emitters:
 		var a:AudioStreamPlayer3D=emitters[id];var on:bool=states.get(id,false) and power
 		if on!=active.get(id,false):
 			if p.distance_to(a.global_position)<16.:
-				var b:AudioStreamPlayer3D=switcher[step_number%switcher.size()];step_number+=1;b.global_position=a.global_position;b.stream=Bank.foley("start" if on else "stop");b.play()
+				var b:AudioStreamPlayer3D=switcher[step_number%switcher.size()];step_number+=1;b.global_position=a.global_position;b.stream=Bank.foley("start" if on else "stop",posmod(str(id).hash(),4));b.play()
 			active[id]=on
 		# Fade in/out to avoid hard start/stop clicks. Preserve power-off stop.
 		if on and not a.playing:a.volume_db=-48.;a.play()
 		if on:
-			var target:float=-20.
+			var target:float=-20.-voice_duck
 			if p.z>0. and a.global_position.z < -1.:target-=10.
 			if p.y>3.7 and a.global_position.y<3.:target-=9.
 			if occlusion.get(id,false):target-=8.

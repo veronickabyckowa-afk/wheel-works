@@ -419,6 +419,9 @@ func tick(dt:float)->void:
 			var other:Vector3=workers[w.peer].body.position if w.peer>=0 else game.player.position
 			var diff:=other-body.position
 			if speed<.05 and diff.length()<4.:body.rotation.y=lerp_angle(body.rotation.y,atan2(diff.x,diff.z),1.-exp(-dt*7.))
+		var voice=game.art.mixer.voice
+		if voice.speaking==i and voice.active() and speed<.05 and mode!="panel":mode="talk"
+		w.rig.speech_level=voice.mouth_amplitude(i)
 		w.activity=mode
 		# Preserve navigation and interactions at full physics rate; only distant pose updates are reduced.
 		var dist:=body.position.distance_squared_to(game.player.position)
