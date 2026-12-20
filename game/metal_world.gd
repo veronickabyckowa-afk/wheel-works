@@ -83,9 +83,7 @@ func tick(dt:float)->void:
 		var m:Dictionary=state.machines[id]
 		if m.running:
 			if id=="lathe":game.spindle.rotate_x(dt*TAU*1.5)
-			elif id=="mill" or id=="drill":parts[id].rotation.y=sin(m.time*5.)*.06
-			elif id=="grind":parts[id].rotation.z=sin(m.time*8.)*.025
-			else:parts[id].position.y=POSTS[id].y-.24+sin(m.time*6.)*.006
+
 	sync();var id:=ray();focus.visible=not id.is_empty();focus.text=game.settings.key_name("interact")+"  ·  "+State.NAMES.get(id,"")
 func reset()->void:state.reset();sync()
 func restore(d:Dictionary)->void:state.restore(d);sync()

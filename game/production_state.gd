@@ -27,6 +27,8 @@ var glasses:=true
 var shield:=false
 var gloves:=true
 var shipments:=0
+var pour_remaining:=0.
+var mix_remaining:=0.
 var scrap_count:=0
 var rework_count:=0
 var coating_time:=0.0
@@ -47,6 +49,7 @@ func reset()->void:
 	stack_lift=0.;stack_dock=0.;stack_load=false;stack_delivered=false
 	new_batch()
 func new_batch()->void:
+	pour_remaining=0.;mix_remaining=0.
 	units=[blank(),blank()];ovens=[empty_oven(),empty_oven(),empty_oven(),empty_oven()]
 	selected_material="standard";selected_bearing="b15";selected_bushing="v15";selected_support="без кронштейна"
 	air=0.;compressor=false;prepared=false;auto_time=0.;press_time=0.;press_index=-1;aligned=false
@@ -85,16 +88,16 @@ func cast_action(id:String,material:String,mold_ok:bool)->bool:
 			selected_material=cycle_id(selected_material,MATERIAL_IDS);return true
 		"prepare":
 			if not mold_ok or i<0 or selected_material!=material or auto_time>0:return false
-			prepared=true;return true
+			prepared=true;mix_remaining=1.15;return true
 		"dose":
 			if not prepared or not mold_ok or i<0 or auto_time>0 or selected_material!=material:return false
 			if units[i].fill>=125:return false
-			units[i].fill+=25;return true
+			units[i].fill+=25;pour_remaining=.55;return true
 		"finish":
 			if not prepared or i<0 or not mold_ok or units[i].fill==0 or auto_time>0 or selected_material!=material:return false
 			units[i].cast=true
 			units[i].defect="underfill" if units[i].fill<100 else ("flash" if units[i].fill>100 else "")
-			prepared=false;return true
+			prepared=false;pour_remaining=0.;mix_remaining=0.;return true
 		"auto":
 			if not auto_unlocked() or i<0 or auto_time>0 or selected_material!=material or prepared or not mold_ok:return false
 			auto_time=3.0;return true
@@ -189,6 +192,7 @@ func dispatch_action(id:String)->bool:
 			shipped=true;shipments+=1;return true
 	return false
 func tick(dt:float,auto_speed:float=1.,oven_speed:float=1.,press_speed:float=1.)->void:
+	pour_remaining=maxf(0.,pour_remaining-dt);mix_remaining=maxf(0.,mix_remaining-dt)
 	if compressor:air=minf(100.,air+dt*35.)
 	if auto_time>0:
 		auto_time=maxf(0.,auto_time-dt*auto_speed)
@@ -261,5 +265,6 @@ static func valid(d:Variant)->bool:
 			if not u.checked or u.defect!="":return false
 	return true
 func restore(d:Dictionary)->void:
+	pour_remaining=0.;mix_remaining=0.
 	for k in d:set(k,d[k].duplicate(true) if d[k] is Array or d[k] is Dictionary else d[k])
 	while ovens.size()<OVEN_COUNT:ovens.append(empty_oven())

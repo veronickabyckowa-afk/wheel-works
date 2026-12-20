@@ -13,22 +13,33 @@ static func maps(kind:String)->Array:
 		for x in SIZE:
 			var a:float=TAU*x/float(SIZE);var b:float=TAU*y/float(SIZE)
 			var f:float=n.get_noise_3d(cos(a)*15.+cos(b)*11.,sin(a)*15.,sin(b)*11.)
-			var fine:float=n.get_noise_2d(x*13.,y*13.)
+			var fine:float=n.get_noise_3d(cos(a)*420.+cos(b)*307.,sin(a)*420.,sin(b)*307.)
+			var coarse:float=n.get_noise_3d(cos(a)*48.+cos(b)*39.,sin(a)*48.,sin(b)*39.)
 			var v:=.92+f*.08+fine*.025;var h:=f*.3+fine*.15;var r:=.82
 			match kind:
 				"skin":
 					v=.98+.012*fine;h=.018*fine;r=.65+.06*f
 				"wood":
-					var grain:=sin(a*25.+sin(b*3.)*1.6+f*3.)
-					v=.86+.11*grain+f*.05;h=.32*grain+.2*f;r=.79+.08*f
+					var grain:=sin(a*17.+sin(b*2.)*1.55+f*5.+coarse*.75)
+					var latewood:=pow(maxf(0.,grain),7.)
+					v=.91-.14*latewood+.039*grain+f*.065;h=.20*grain+.10*coarse;r=.76+.12*latewood+.06*f
 				"steel":
-					var grain:=sin(b*71.+f*2.);var scratches:=pow(maxf(0.,sin(b*107.+sin(a*4.)*.23)),12.)
-					v=.91+.045*grain-.09*scratches+.02*fine;h=.12*grain-.19*scratches+.06*fine;r=.34+.14*scratches+.07*f
+					var grain:=sin(b*74.+sin(a*2.)*.19+coarse*.16);var scratches:=pow(maxf(0.,sin(b*103.+sin(a*4.)*.23)),18.)*smoothstep(-.17,.20,coarse)
+					v=.96+.025*grain-.12*scratches+.02*fine;h=.045*grain-.15*scratches+.04*fine;r=.38+.21*scratches+.08*coarse
+				"cast":
+					var pores:=smoothstep(.24,.57,fine)
+					v=.91+.08*coarse-.16*pores;h=.14*coarse-.25*pores+.10*fine;r=.67+.17*pores+.10*coarse
+				"polymer":
+					v=.97+.025*coarse+.012*fine;h=.025*fine;r=.52+.08*coarse
+				"cardboard":
+					var fibre:=sin(a*83.+coarse*4.)*fine
+					v=.92+.07*coarse+.04*fibre;h=.15*fibre+.08*coarse;r=.88+.07*fine
 				"cloth":
 					var weave:=sin(a*95.)*sin(b*95.)
 					v=.91+.065*weave+.035*f;h=.18*weave+.12*f;r=.87+.06*weave
 				"rubber":
-					v=.88+.05*fine+.06*f;h=.15*fine+.18*f;r=.81+.12*fine
+					var pores:=smoothstep(.24,.56,fine)
+					v=.94+.025*coarse-.095*pores;h=.11*fine-.17*pores;r=.81+.12*pores
 				"concrete":
 					var pits:=pow(maxf(0.,fine),3.)
 					var aggregate:=smoothstep(.41,.72,absf(fine))
@@ -37,7 +48,7 @@ static func maps(kind:String)->Array:
 					r=.74+.13*f+.09*aggregate
 				"paint":
 					var speck:=pow(maxf(0.,fine),5.)
-					var flecks:=smoothstep(.55,.69,fine)*smoothstep(.14,.41,f)
+					var flecks:=smoothstep(.24,.43,coarse)*smoothstep(.08,.27,f)*smoothstep(-.2,.34,fine)
 					v=.95+.05*f-.11*speck-.18*flecks
 					h=.09*f-.15*speck-.12*flecks
 					r=.48+.12*f+.13*speck+.21*flecks
@@ -57,6 +68,7 @@ static func apply_to(m:StandardMaterial3D,kind:String,scale_v:float=1.,world:boo
 	var t:=maps(kind);m.albedo_texture=t[0];m.normal_enabled=true;m.normal_texture=t[1];m.normal_scale=.30 if kind=="steel" else .48
 	m.roughness_texture=t[2];m.roughness_texture_channel=BaseMaterial3D.TEXTURE_CHANNEL_RED
 	# Texture encodes absolute roughness. Keep the assigned material's roughness as a multiplier.
-	m.roughness=clampf(m.roughness/.70,0.,1.)
+	m.roughness=clampf(m.roughness/.82,.45,1.)
+	m.set_meta("ww_finish",kind);m.set_meta("ww_scale",scale_v)
 	m.uv1_triplanar=true;m.uv1_world_triplanar=world;m.uv1_scale=Vector3.ONE*scale_v
 	m.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS

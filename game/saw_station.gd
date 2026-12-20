@@ -93,7 +93,7 @@ func tick(dt: float) -> void:
 	hint.visible=not id.is_empty();hint.text=game.settings.key_name("interact")+"  ·  "+ACTIONS.get(id,"")
 func sync() -> void:
 	var progress:=clampf(state.time/State.DURATION,0.,1.)
-	var travel:=sin(progress*PI) if state.running else 0.
+	var travel:=smoothstep(0.,.32,progress)*(1.-smoothstep(.73,1.,progress)) if state.running else 0.
 	head.position.y=1.48-.46*travel
 	for i in teeth.size():teeth[i].position.x=-.5+fposmod(i*.032+angle,1.024)
 	for i in clamps.size():clamps[i].position.x=-1.65+(-1 if i==0 else 1)*(.13 if state.running else .28)

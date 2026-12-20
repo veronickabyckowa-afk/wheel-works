@@ -547,6 +547,8 @@ func restart():
 	camera.rotation=Vector3.ZERO
 	end_screen.get_child(0).text="СМЕНА ПРЕРВАНА\n\nНесчастный случай на производстве.\n\nR — начать заново · F9 — загрузить запись"
 	end_screen.hide()
+	if is_instance_valid(art):art.motion.sync(0.);art.mute()
+	production.sync()
 
 var notice=Label.new()
 var until_ms=0
@@ -587,8 +589,8 @@ func apply_display_settings()->void:
 func update_daylight() -> void:
 	if not is_instance_valid(daylight_sun):return
 	var factor:=session.daylight()
-	daylight_sun.light_energy=lerpf(.04,.75,factor)
-	world_env.ambient_light_energy=lerpf(.26,.51,factor)
+	daylight_sun.light_energy=lerpf(.025,.80,factor)
+	world_env.ambient_light_energy=lerpf(.21,.46,factor)
 	world_env.ambient_light_color=Color("8da5cb").lerp(Color("dbe4f3"),factor)
 	daylight_sun.light_color=Color("f2d3bb").lerp(Color("fff3db"),factor)
 	if is_instance_valid(art):art.design.daytime(factor)
@@ -658,7 +660,7 @@ func apply_snapshot(d: Array) -> bool:
 	else:logistics.reset();upgrades.reset()
 	if d[0]>=15:campaign.restore(d[28])
 	else:campaign.reset()
-	logistics.sync();forms.sync();career.sync()
+	logistics.sync();forms.sync();career.sync();production.sync();art.motion.sync(0.);art.mute()
 	inspected=false
 	end_screen.get_child(0).text="СМЕНА ПРЕРВАНА\n\nНесчастный случай на производстве.\n\nR — начать заново · F9 — загрузить запись"
 	end_screen.hide()

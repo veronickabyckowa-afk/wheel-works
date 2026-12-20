@@ -11,6 +11,7 @@ var fx:Dictionary={}
 var task_lights:Array=[]
 var probes:Array=[]
 var clock:=0.
+var motion:=preload("res://machine_motion.gd").new()
 var sounds:Dictionary={}
 func setup(owner:Node,hall:Node3D)->void:
 	game=owner;add_child(geo);geo.setup()
@@ -22,6 +23,7 @@ func setup(owner:Node,hall:Node3D)->void:
 	# Lathe machines were reparented before the hall material pass.
 	for group in game.lathe_detail.groups:retexture(group)
 	for maker in [game.lathe_detail.model,game.saw.model,game.prep.model,game.production.model,game.metal.geo,game.facility.geo,game.logistics.geo,game.handling.model,game.forms.model,geo]:finish_materials(maker)
+	add_child(motion);motion.setup(game,hall)
 	build_reflections()
 	# Physical models retain existing colliders. Art details never narrow the lanes.
 	build_facade();build_floor();build_office();build_lighting();build_effects();build_audio()
@@ -29,21 +31,26 @@ func finish_materials(maker:Node)->void:
 	for id in maker.colors:
 		var mat:StandardMaterial3D=maker.colors[id]
 		if mat.transparency!=BaseMaterial3D.TRANSPARENCY_DISABLED or mat.emission_enabled or mat.albedo_texture!=null:continue
-		if id in ["steel","zip","brass"] or mat.metallic>.65:Materials.apply_to(mat,"steel",4.)
-		elif id in ["rubber","tyre","glove"]:Materials.apply_to(mat,"rubber",6.)
-		elif id in ["wood"]:Materials.apply_to(mat,"wood",2.)
-		elif id in ["fabric","seam"]:Materials.apply_to(mat,"cloth",6.)
+		if id in ["steel","zip","brass"] or mat.metallic>.65:Materials.apply_to(mat,"steel",4.,false)
+		elif id in ["rubber","tyre","glove"]:Materials.apply_to(mat,"rubber",6.,false)
+		elif id in ["wood"]:Materials.apply_to(mat,"wood",2.,false)
+		elif id in ["fabric","seam"]:Materials.apply_to(mat,"cloth",6.,false)
 		elif id in ["concrete"]:Materials.apply_to(mat,"concrete",1.3)
-		elif id in ["paint","blue","red","dark","navy","burgundy","cream"]:Materials.apply_to(mat,"paint",2.5)
+		elif id in ["paint","blue","red","dark","navy","burgundy","cream"]:Materials.apply_to(mat,"paint",2.5,false)
+		elif id=="poly":Materials.apply_to(mat,"polymer",4.,false)
+		elif id=="cardboard":Materials.apply_to(mat,"cardboard",3.,false)
 func build_reflections()->void:
 	# Baked-once reflection volumes: no dynamic mirror-like redraw each frame.
 	for spec in [[Vector3(-3.8,2.1,-11),Vector3(14.,6.,22.)],[Vector3(-2.,2.4,-27),Vector3(16.,6.,14.)],[Vector3(6.,2.4,-9),Vector3(8.,6.,19.)],[Vector3(19.,2.4,-14),Vector3(14.,6.,27.)]]:
-		var p:=ReflectionProbe.new();add_child(p);p.position=spec[0];p.size=spec[1];p.box_projection=true;p.interior=true;p.intensity=.72;p.cull_mask=1;p.update_mode=ReflectionProbe.UPDATE_ONCE;probes.append(p)
+		var p:=ReflectionProbe.new();add_child(p);p.position=spec[0];p.size=spec[1];p.box_projection=true;p.interior=true;p.intensity=.58;p.cull_mask=1;p.update_mode=ReflectionProbe.UPDATE_ONCE;probes.append(p)
 func classify(name:String)->String:
 	var n:=name.to_lower()
 	if "concrete" in n or "slab" in n:return "concrete"
 	if "beech" in n or "wood" in n:return "wood"
 	if "rubber" in n or "cable" in n:return "rubber"
+	if "cast iron" in n or "abrasive" in n:return "cast"
+	if "cardboard" in n:return "cardboard"
+	if "polyurethane" in n or "plastic" in n:return "polymer"
 	if "steel" in n or "nickel" in n or "stainless" in n or "bronze" in n:return "steel"
 	if "glass" in n or "window" in n or "smoked" in n or "light diffuser" in n:return ""
 	return "paint"
@@ -56,6 +63,7 @@ func retexture(root:Node)->void:
 				var name:String=m.resource_name
 				if name.is_empty():continue
 				var kind:=classify(name)
+				if str(child.name).begins_with("Grinding abrasive wheel"):kind="cast"
 				if kind.is_empty():continue
 				var key:=name+kind
 				if not cache.has(key):
@@ -68,7 +76,7 @@ func retexture(root:Node)->void:
 					if "Ink" in name:copy.albedo_color=Color("27364a")
 					if "Garnet" in name:copy.albedo_color=Color("803750")
 					if "Ultramarine" in name:copy.albedo_color=Color("305574")
-					Materials.apply_to(copy,kind,1.4 if kind=="concrete" else 3.8)
+					Materials.apply_to(copy,kind,{"concrete":1.4,"wood":2.1,"steel":4.8,"rubber":5.5,"cast":5.2}.get(kind,3.8))
 					cache[key]=copy
 				child.set_surface_override_material(i,cache[key])
 		retexture(child)
@@ -80,10 +88,11 @@ func build_floor()->void:
 		geo.box(self,Vector3(x,.002,-14),Vector3(.013,.002,27.5),"concrete")
 	var im:=Image.create(64,64,false,Image.FORMAT_RGBA8)
 	var rng:=RandomNumberGenerator.new();rng.seed=722
+	var wear_noise:=FastNoiseLite.new();wear_noise.seed=722;wear_noise.frequency=.10
 	for y in 64:
 		for x in 64:
 			var d:=Vector2((x-31.5)/32.,(y-31.5)/32.).length()
-			var opacity:=maxf(0.,1.-d)*(.05+rng.randf()*.16)
+			var opacity:=pow(maxf(0.,1.-d),1.8)*(.08+.17*smoothstep(-.4,.45,wear_noise.get_noise_2d(x,y))+.02*rng.randf())
 			im.set_pixel(x,y,Color(.25,.20,.16,opacity))
 	var stain:=StandardMaterial3D.new();stain.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA;stain.albedo_texture=ImageTexture.create_from_image(im);stain.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
 	for p in [Vector3(-6.25,.004,-7.2),Vector3(-6.25,.004,-11.2),Vector3(-6.25,.004,-15.2),Vector3(-5.3,.004,-19.2),Vector3(-5.4,.004,-23.5),Vector3(-5.3,.004,-31.0),Vector3(4.5,.004,-2.8),Vector3(5.1,.004,-28.3),Vector3(20,.004,-9.6)]:
@@ -153,17 +162,20 @@ func build_lighting()->void:
 		var top:=3.6 if p.z< -28. else 6.57
 		for side in [-1,1]:
 			geo.cylinder(self,Vector3(p.x+side*.21,(p.y+top)*.5,p.z),.008,top-p.y,"dark",Vector3.ZERO,8)
-		var l:=SpotLight3D.new();add_child(l);l.position=p+Vector3(0,-.08,0);l.rotation.x=-PI/2;l.spot_range=4.;l.spot_angle=55.;l.light_energy=2.1;l.light_color=Color("fff1df") if p.x<0 else Color("dde9ff");task_lights.append(l)
+		var l:=SpotLight3D.new();add_child(l);l.position=p+Vector3(0,-.08,0);l.rotation.x=-PI/2;l.spot_range=4.;l.spot_angle=55.;l.light_energy=1.8 if p.x<0 else 2.15;l.light_color=Color("fff3e5") if p.x<0 else Color("e1ebff");l.shadow_bias=.045;l.shadow_normal_bias=.55;l.light_specular=.7;l.set_meta("nominal_energy",l.light_energy);task_lights.append(l)
 	game.daylight_sun.shadow_enabled=true
+	game.daylight_sun.shadow_bias=.06;game.daylight_sun.shadow_normal_bias=.65;game.daylight_sun.directional_shadow_max_distance=45.
 func build_effects()->void:
-	for id in ["weld","grind","laser"]:
-		var p:Vector3=game.metal.POSTS[id]+Vector3(0,-.24,-.20) if id!="laser" else game.facility.POSTS.laser+Vector3(0,-.3,.35)
-		var parent:=geo.node(self,p);fx[id]=parent
-		var m:=geo.material("spark","f4c27e");m.emission_enabled=true;m.emission=Color("f4c27e");m.emission_energy_multiplier=2.
-		for i in 12:
-			var b:=geo.box(parent,Vector3.ZERO,Vector3(.008,.04,.008),"spark");b.rotation.z=i*.6
-		var l:=OmniLight3D.new();parent.add_child(l);l.omni_range=1.7;l.light_color=Color("f3c293");l.light_energy=.9
-		parent.hide()
+	var specs:Dictionary={
+		"weld":[Vector3(-5.235,1.055,-32.0),"spark",Vector3(.3,.55,.7)],
+		"grind":[Vector3(-5.83,1.33,-24.03),"spark",Vector3(.15,-.15,1)],
+		"laser":[game.facility.POSTS.laser+Vector3(0,-.3,.35),"spark",Vector3(.4,.1,.4)],
+		"lathe":[Vector3(-6.48,1.16,-8),"chip",Vector3(.3,.2,.6)],
+		"mill":[Vector3(-5.3,1.50,-19.72),"chip",Vector3(.6,.15,.4)],
+		"drill":[Vector3(7.4,1.11,-31.45),"chip",Vector3(.6,.22,.1)],
+		"saw":[Vector3(-1.65,1.04,-10.3),"chip",Vector3(.5,.2,.1)]}
+	for id in specs:
+		var spec:Array=specs[id];var effect:=preload("res://machine_fx.gd").new();add_child(effect);effect.position=spec[0];effect.setup(spec[1],spec[2]);fx[id]=effect
 func sample_sound(kind:String)->AudioStreamWAV:
 	if sounds.has(kind):return sounds[kind]
 	var rng:=RandomNumberGenerator.new();rng.seed=kind.hash()
@@ -183,6 +195,7 @@ func build_audio()->void:
 	for i in 4:audio("oven%d"%i,[Vector3(7.84,1.,-1.6),Vector3(7.84,1.,-3.4),Vector3(7.84,1.,-5.4),Vector3(6.7,1.,-10.5)][i],"heat")
 func tick(dt:float)->void:
 	clock+=dt
+	motion.sync(dt)
 	var active:Dictionary={}
 	for id in game.metal.state.machines:active[id]=game.metal.state.machines[id].running or (id=="lathe" and game.busy>0.)
 	for id in game.facility.business.machines:active[id]=game.facility.business.machines[id].running
@@ -190,21 +203,23 @@ func tick(dt:float)->void:
 	for i in 4:active["oven%d"%i]=game.production.state.ovens[i].running
 	for id in emitters:
 		var a:AudioStreamPlayer3D=emitters[id]
-		if active.get(id,false) and not a.playing:a.play()
-		elif not active.get(id,false) and a.playing:a.stop()
+		if active.get(id,false) and game.facility.state.power and not a.playing:a.play()
+		elif (not active.get(id,false) or not game.facility.state.power) and a.playing:a.stop()
 	for id in fx:
-		var n:Node3D=fx[id];n.visible=active.get(id,false) and game.settings.quality>0 and not game.settings.reduced_motion
+		var n:Node3D=fx[id]
+		n.visible=active.get(id,false) and game.facility.state.power and game.settings.quality>0 and not game.settings.reduced_motion
 		if n.visible:
-			for i in 12:
-				var age:=fposmod(clock*2.+i*.093,1.);var angle:=i*2.399
-				n.get_child(i).position=Vector3(cos(angle)*age*.36,.08+age*.48-age*age*.54,sin(angle)*age*.30)
+			if id=="weld":n.position.z=-32.065+.144*motion.progress("weld")
+			if id=="lathe":n.position.x=-6.48+motion.joints.carriage.position.x*game.lathe_detail.SCALE.x
+			n.animate(clock,game.settings.quality)
 	var on:bool=game.facility.state.power
 	if design.powered!=on:
 		design.switch_lights(on)
 		geo.colors.diffuser.emission_energy_multiplier=1.5 if on else 0.
-		for lamp in task_lights:lamp.light_energy=2.1 if on else 0.
+		for lamp in task_lights:lamp.light_energy=lamp.get_meta("nominal_energy") if on else 0.
 		for lamp in game.ceiling_lamps:lamp.visible=on
 		for lamp in game.lathe_detail.get_children():
 			if lamp is SpotLight3D:lamp.visible=on
 func mute()->void:
 	for a in emitters.values():a.stop()
+	for n in fx.values():n.hide()

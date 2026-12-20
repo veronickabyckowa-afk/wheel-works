@@ -1,9 +1,27 @@
 """Offline look development. Godot +Z maps to Blender -Y."""
-import bpy,sys
+import bpy,sys,json,os
 from mathutils import Vector
 src,dst,w,samples,*views=sys.argv[sys.argv.index('--')+1:]
 bpy.ops.object.select_all(action='SELECT');bpy.ops.object.delete(use_global=False)
 bpy.ops.import_scene.gltf(filepath=src)
+# Preview uses the game's own exported albedo/roughness maps. Bump is an offline approximation.
+map_dir=os.path.splitext(src)[0]+"-maps"
+manifest=os.path.join(map_dir,"materials.json")
+if os.path.exists(manifest):
+ finishes=json.load(open(manifest))
+ for mat in bpy.data.materials:
+  spec=finishes.get(mat.name)
+  if not spec or not mat.use_nodes:continue
+  nt=mat.node_tree;p=next((x for x in nt.nodes if x.type=='BSDF_PRINCIPLED'),None)
+  if p is None:continue
+  coords=nt.nodes.new('ShaderNodeTexCoord');mapping=nt.nodes.new('ShaderNodeVectorMath');mapping.operation='SCALE';mapping.inputs[3].default_value=spec['scale'];nt.links.new(coords.outputs['Object'],mapping.inputs[0])
+  maps={}
+  for name in ('albedo','rough'):
+   tex=nt.nodes.new('ShaderNodeTexImage');tex.image=bpy.data.images.load(os.path.join(map_dir,spec['kind']+'-'+name+'.png'),check_existing=True);tex.projection='BOX';tex.projection_blend=.18;nt.links.new(mapping.outputs[0],tex.inputs['Vector']);maps[name]=tex
+   if name=='rough':tex.image.colorspace_settings.name='Non-Color'
+  mix=nt.nodes.new('ShaderNodeMixRGB');mix.blend_type='MULTIPLY';mix.inputs[0].default_value=1.;mix.inputs[1].default_value=p.inputs['Base Color'].default_value;nt.links.new(maps['albedo'].outputs['Color'],mix.inputs[2]);nt.links.new(mix.outputs[0],p.inputs['Base Color'])
+  rough=nt.nodes.new('ShaderNodeMath');rough.operation='MULTIPLY';rough.inputs[1].default_value=spec['roughness'];nt.links.new(maps['rough'].outputs['Color'],rough.inputs[0]);nt.links.new(rough.outputs[0],p.inputs['Roughness'])
+  bump=nt.nodes.new('ShaderNodeBump');bump.inputs['Strength'].default_value=spec['strength']*.55;bump.inputs['Distance'].default_value=.013;nt.links.new(maps['albedo'].outputs['Color'],bump.inputs['Height']);nt.links.new(bump.outputs[0],p.inputs['Normal'])
 s=bpy.context.scene
 s.world.color=(.46,.57,.73)
 def lamp(p,energy,size,color,target=None):
@@ -29,6 +47,10 @@ s.view_settings.look='AgX - Medium High Contrast';s.view_settings.exposure=-.24
 s.render.image_settings.file_format='JPEG';s.render.image_settings.quality=95
 shots={'hall':((-2.84,5.16,1.71),(-5.04,12.8,2.36),18),'lathe':((-3.05,5.58,1.68),(-6.4,8.35,1.64),25),'cast':((3.3,1.15,1.62),(6.3,4,1.75),20),'store':((19.98,3.8,1.68),(21.2,15,2.45),22),'gate':((2.3,-9.6,1.84),(.4,0,3.2),17),'line':((-2.99,17.9,1.7),(-6,11.4,1.8),25)}
 shots.update({
+ 'mill':((-3.83,18.75,1.66),(-5.3,19.77,1.43),44),
+ 'drill':((5.95,30.95,1.66),(7.4,31.45,1.43),44),
+ 'lathe_close':((-5.1,6.6,1.65),(-6.48,8,1.13),36),
+ 'cast_close':((6.65,2.05,1.66),(5.38,3.45,1.25),38),
  'assembly':((4.3,26.8,1.65),(5.15,29.3,.98),24),
  'repair':((22.2,21.8,1.64),(23.3,24.0,1.06),24),
  'break':((11.45,14.2,1.57),(11.5,12.3,.88),24),

@@ -37,7 +37,7 @@ func setup(owner:Control)->void:
 	var top:=HBoxContainer.new();column.add_child(top)
 	top.add_child(copy("W W   /   ПРОИЗВОДСТВО",18,MUTED,true))
 	var fill:=Control.new();fill.size_flags_horizontal=Control.SIZE_EXPAND_FILL;top.add_child(fill)
-	top.add_child(copy("АЛЬФА  0.20.0",15,TEXT,true))
+	top.add_child(copy("АЛЬФА  0.21.0",15,TEXT,true))
 	var middle:=HBoxContainer.new();middle.size_flags_vertical=Control.SIZE_EXPAND_FILL;column.add_child(middle)
 	var left:=VBoxContainer.new();left.custom_minimum_size.x=442;left.alignment=BoxContainer.ALIGNMENT_CENTER;middle.add_child(left)
 	left.add_theme_constant_override("separation",10)

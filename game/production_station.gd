@@ -17,6 +17,9 @@ var oven_piece:Array[Node3D]=[]
 var oven_light:Array[OmniLight3D]=[]
 var fill_mesh:MeshInstance3D
 var auto_piece:Node3D
+var auto_ram:Node3D
+var pour_stream:MeshInstance3D
+var pour_ripple:MeshInstance3D
 var ram:Node3D
 var press_piece:Node3D
 var press_bearings:Array[MeshInstance3D]=[]
@@ -86,13 +89,16 @@ func build_manual(hall:Node3D)->void:
 	model.box(self,Vector3(5.15,1.4,-3.45),Vector3(.06,.48,.06),"steel")
 	model.cylinder(self,Vector3(5.42,1.33,-3.45),.024,.33,"steel",Vector3(0,0,PI/2))
 	model.cylinder(self,Vector3(5.53,1.26,-3.45),.025,.18,"steel")
-	fill_mesh=model.ring(self,Vector3(5.50,1.086,-3.45),.0625,.045,.02,"poly")
+	fill_mesh=model.ring(self,Vector3(5.50,1.082,-3.45),.0625,.045,.02,"poly")
+	pour_stream=model.cylinder(self,Vector3(5.53,1.13,-3.45),.006,.082,"poly")
+	pour_ripple=model.ring(self,Vector3(5.53,1.095,-3.45),.014,.011,.002,"poly")
 	panel("manual",Vector3(4.75,1.64,-2.88),0.,"РУЧНАЯ ЗАЛИВКА",["check","material","prepare","dose","finish"],3)
 func build_auto()->void:
 	panel("auto",Vector3(5.12,1.48,-22.2),-PI/2,"АВТОМАТИЧЕСКАЯ",["check","material","auto"],2)
 	auto_piece=model.node(self,Vector3(5.18,1.08,-22.2))
 	model.ring(auto_piece,Vector3.ZERO,.10,.045,.07,"steel",Vector3(0,0,PI/2))
-	model.cylinder(auto_piece,Vector3(0,.27,0),.035,.25,"steel")
+	auto_ram=model.node(auto_piece,Vector3(0,.27,0));model.cylinder(auto_ram,Vector3.ZERO,.035,.25,"steel")
+	model.cylinder(auto_ram,Vector3(0,-.13,0),.065,.025,"steel")
 func build_oven(hall:Node3D,i:int)->void:
 	var z:float=-1.55-i*1.85
 	# Hollow cabinet with new west-facing door. Existing outer collider remains.
@@ -325,17 +331,27 @@ func sync()->void:
 	var c=game.catalog;var p:Dictionary=c.product()
 	var i:=state.next_index("cast")
 	var ratio:float=0. if i<0 else state.units[i].fill/100.0
-	fill_mesh.visible=ratio>0.;fill_mesh.scale=Vector3(p.diameter/125.,maxf(.12,ratio),p.diameter/125.)
+	var eased_ratio:=clampf(ratio-state.pour_remaining/.55*.25,0.,1.25)
+	fill_mesh.visible=ratio>0.;fill_mesh.scale=Vector3(p.diameter/125.,maxf(.015,minf(1.,eased_ratio)),p.diameter/125.)
+	fill_mesh.position.y=1.077+.01*minf(1.,eased_ratio)
+	pour_stream.visible=state.pour_remaining>0. and state.prepared and (not is_instance_valid(game.facility) or game.facility.state.power)
+	pour_stream.scale.x=.75+.25*smoothstep(0.,.12,state.pour_remaining);pour_stream.scale.z=pour_stream.scale.x
+	pour_ripple.visible=pour_stream.visible and not game.settings.reduced_motion
+	pour_ripple.scale=Vector3.ONE*(1.+(.55-state.pour_remaining)*1.8)
+	pour_ripple.position.y=fill_mesh.position.y+.012
 	auto_piece.visible=state.auto_time>0.
+	var auto_t:=1.-state.auto_time/3.
+	auto_ram.position.y=.27-.12*smoothstep(0.,.22,auto_t)*(1.-smoothstep(.75,1.,auto_t))
 	screens.manual.text="%s | %d%%  %d/2"%[MATERIAL_SHORT[state.selected_material],roundi(ratio*100),2 if i<0 else i]
 	screens.auto.text="ЗАКРЫТО" if not state.auto_unlocked() else ("%s · %.1f"%[MATERIAL_SHORT[state.selected_material],state.auto_time])
 	for n in State.OVEN_COUNT:
 		var o:Dictionary=state.ovens[n];oven_door[n].rotation.y=-1.45 if o.door else 0.
 		oven_piece[n].visible=o.unit>=0;oven_piece[n].scale=Vector3.ONE*p.diameter/200.
-		oven_light[n].light_energy=1.5 if o.running else 0.
+		oven_light[n].light_energy=(1.0+.45*smoothstep(0.,2.,o.time)) if o.running and (not is_instance_valid(game.facility) or game.facility.state.power) else 0.
 		screens["oven%d"%n].text="%.1f с"%o.time if o.running else ("ГОТОВО" if o.unit>=0 and state.units[o.unit].heated else ("ЗАГРУЖЕНО" if o.unit>=0 else "ПУСТО"))
 	screens.air.text="%d / 100  %s"%[roundi(state.air),"ВКЛ" if state.compressor else "ВЫКЛ"]
-	ram.position.y=1.49-.22*sin(PI*state.press_time/State.PRESS_SECONDS)
+	var press_t:=1.-state.press_time/State.PRESS_SECONDS
+	ram.position.y=1.49-.22*smoothstep(0.,.30,press_t)*(1.-smoothstep(.68,1.,press_t))
 	var idx:=state.press_target()
 	press_piece.visible=game.step==6;press_piece.scale=Vector3.ONE*p.diameter/200.
 	for n in 2:press_bearings[n].visible=idx>=0 and state.units[idx].bearings>n
