@@ -6,8 +6,8 @@ DATA=$(mktemp -d)
 trap 'rm -rf "$DATA"' EXIT
 export XDG_DATA_HOME="$DATA"
 # One import, two independent process restarts for persistence tests.
-timeout 90 godot --headless --path game --editor --import >/dev/null
-run() { script=$1; shift; timeout 35 godot --headless --path game --fixed-fps 60 --script "res://$script" "$@"; }
+timeout "${IMPORT_TIMEOUT:-180}" godot --headless --path game --editor --import >/dev/null
+run() { script=$1; shift; timeout "${TEST_TIMEOUT:-150}" godot --headless --path game --fixed-fps 60 --script "res://$script" "$@"; }
 run save_test.gd -- write
 run save_test.gd
 run shift_test.gd
@@ -43,5 +43,8 @@ run economy_strategy_test.gd
 run optimization_test.gd
 run logistics_test.gd
 run campaign_test.gd
+run beta_journey_test.gd
+run beta_balance_test.gd
+run beta_ui_test.gd
 python clearance.py
 

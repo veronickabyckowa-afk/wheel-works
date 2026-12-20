@@ -57,7 +57,7 @@ func observe(step:int,shipments:int,now:float)->String:
 		if now>urgent_deadline:
 			urgent_deadline=-1.;urgent_base=-1;late+=1;errors+=1;return "Срок поручения истёк. Получи новое у мастера."
 		if shipments>urgent_base:
-			urgent_bonus+=300;wallet+=300;finish();return "Срочное поручение принято, +300 ₽"
+			urgent_bonus+=300;wallet+=300;urgent_deadline=-1.;urgent_base=-1;finish();return "Срочное поручение принято, +300 ₽"
 	return ""
 func settle(day:int,minute:float,fines:int)->int:
 	if day<=last_pay_day or posmod(day,7)>=5 or minute<960.:return -1

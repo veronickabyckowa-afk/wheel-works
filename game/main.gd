@@ -665,7 +665,7 @@ func apply_snapshot(d: Array) -> bool:
 	else:logistics.reset();upgrades.reset()
 	if d[0]>=15:campaign.restore(d[28])
 	else:campaign.reset()
-	logistics.sync();forms.sync();career.sync();production.sync();art.motion.sync(0.);art.mute();practice.rig.cancel()
+	facility.sync();logistics.sync();forms.sync();career.sync();production.sync();art.motion.sync(0.);art.mute();practice.rig.cancel()
 	inspected=false
 	end_screen.get_child(0).text="СМЕНА ПРЕРВАНА\n\nНесчастный случай на производстве.\n\nR — начать заново · F9 — загрузить запись"
 	end_screen.hide()

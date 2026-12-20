@@ -67,7 +67,8 @@ func reconcile_stock(id:String)->void:
 	# Imports and older integrations can adjust stock directly; value the difference at nominal cost.
 	var old:int=inventory_qty.get(id,0)
 	if old!=stock[id]:
-		inventory_value[id]=maxi(0,inventory_value.get(id,0)+(stock[id]-old)*SUPPLIES[id])
+		if stock[id]<old and old>0:inventory_value[id]=roundi(float(inventory_value.get(id,0))*stock[id]/old)
+		else:inventory_value[id]=inventory_value.get(id,0)+(stock[id]-old)*SUPPLIES[id]
 		if stock[id]==0:inventory_value[id]=0
 		inventory_qty[id]=stock[id]
 func unit_cost(id:String)->int:

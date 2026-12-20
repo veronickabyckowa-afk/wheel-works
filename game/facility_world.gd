@@ -163,7 +163,7 @@ func use(id:String)->bool:
 		selected=id;game.menu.open_menu("advanced");return true
 	match id:
 		"electric":
-			if business.machines.values().any(func(m):return m.running) or game.metal.state.machines.values().any(func(m):return m.running) or game.production.state.ovens.any(func(m):return m.running) or game.saw.state.running or game.prep.state.running or game.production.state.auto_time>0. or game.production.state.press_time>0. or game.busy>0.:return false
+			if business.machines.values().any(func(m):return m.running) or game.metal.state.machines.values().any(func(m):return m.running) or game.production.state.ovens.any(func(m):return m.running) or game.saw.state.running or game.prep.state.running or game.production.state.auto_time>0. or game.production.state.press_time>0. or game.production.state.coating_time>0. or game.practice.state.cycle>0. or game.busy>0.:return false
 			state.power=not state.power
 		"vent":state.ventilation=not state.ventilation
 		"cabinet":state.cabinet=not state.cabinet
@@ -183,8 +183,8 @@ func input_action(action:String)->bool:
 	return true
 func operate(id:String,verb:String)->bool:
 	if management.assigned!=-1 and verb!="stop":return false
-	if verb=="stop" and management.assigned!=-1:management.stop_assignment()
 	var ok:=business.action(id,verb,unlocked() and state.power,game.helmet and game.production.state.glasses)
+	if ok and verb=="stop" and management.assigned!=-1:management.stop_assignment()
 	if ok:game.practice.rig.gesture("button",targets[id].global_position)
 	if ok and verb=="start":game.menu.close_menu()
 	if ok:game.session.emit_event("enterprise",Economy.NAMES[id]+" / "+verb)

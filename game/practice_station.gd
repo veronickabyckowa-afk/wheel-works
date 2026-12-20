@@ -337,7 +337,7 @@ func operate(id: String,action: String="interact") -> bool:
 				else:message="Обе руки заняты"
 			"guard":ok=state.toggle_guard();message="Защита изменена" if ok else "Сначала останови цикл и освободи руки"
 			"clamp":ok=state.toggle_clamp();message="Заготовка закреплена" if ok and state.clamped else ("Зажим снят" if ok else "Зажим недоступен");button_flash.clamp=.18
-			"start":ok=state.start(game.helmet);message="Учебный цикл начат" if ok else "Пуск заблокирован: проверь зажим, оснастку, защиту и каску";button_flash.start=.18
+			"start":ok=state.start(game.helmet and (not is_instance_valid(game.facility) or game.facility.state.power));message="Учебный цикл начат" if ok else "Пуск заблокирован: проверь питание, зажим, оснастку, защиту и каску";button_flash.start=.18
 			"stop":ok=state.stop();message="Учебный цикл остановлен" if ok else "Цикл уже остановлен";button_flash.stop=.18
 			"wheel":message="Используй клавиши маховика"
 	if not message.is_empty():game.notify_player(message)

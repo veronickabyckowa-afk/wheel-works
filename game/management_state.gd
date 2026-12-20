@@ -112,7 +112,7 @@ func demand(recipe:String,day:int)->int:
 func market_quote(recipe:String,index:int,day:int)->int:
 	return roundi(competing_price(recipe,index,day)*demand(recipe,day)/100.)
 func rival_quote(j:Dictionary)->int:
-	var index:int=posmod(j.id-1,3)
+	var index:int=posmod(E.RECIPE.keys().find(j.recipe)-market_day,3)
 	return market_quote(j.recipe,index,market_day)
 func bid(id:int,now:float,percent:int)->bool:
 	if percent not in [-5,8] or queue.size()>=6:return false
@@ -299,11 +299,13 @@ func tick(b,dt:float,day:int,minute:float,now:float,working:bool,power:bool,at_s
 	if not active:return
 	if not current.is_empty() and b.contract.is_empty():b.accept(current.recipe)
 	payroll(b,day,minute);train_tick(now)
+	var interest_blocked:=false
 	if debt>0 and day>loan_day:
 		var fee:int=mini(1000,50*(day-loan_day))
 		if b.debit("interest","Проценты по кредиту",fee):interest+=fee;loan_day=day
-		else:insolvency=true
-	if arrears==0 and b.budget>=500:insolvency=false
+		else:interest_blocked=true
+	# Do not clear distress merely because cash is >500 while an interest payment is still blocked.
+	insolvency=arrears>0 or interest_blocked or (insolvency and b.budget<500)
 	for i in STAFF:
 		if i!=assigned or not working:staff[i].fatigue=maxf(0.,staff[i].fatigue-dt*.3)
 	supply_timer-=dt
@@ -348,7 +350,9 @@ static func valid(d:Variant)->bool:
 		for k in ["wins","losses","expired"]:
 			if not st[k] is int or st[k]<0:return false
 	var ids:Array=[]
-	if not d.current.is_empty():ids.append(d.current.id)
+	if not d.current.is_empty():
+		if d.current.id>=d.next_id:return false
+		ids.append(d.current.id)
 	for k in ["offers","queue","history"]:
 		if not d[k] is Array or d[k].size()>{ "offers":3,"queue":6,"history":20}[k]:return false
 		for j in d[k]:
