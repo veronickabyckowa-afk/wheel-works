@@ -58,8 +58,8 @@ func _ready():
 	add_child(cam);cam.environment=env;cam.fov=47;cam.far=9;cam.current=true
 	get_viewport().msaa_3d=[0,0,2][settings.quality]
 	get_viewport().scaling_3d_scale=[.75,.9,1.][settings.quality]
-	var light=DirectionalLight3D.new();add_child(light);light.rotation_degrees=Vector3(-36,-21,0);light.light_color=Color("fff1dc");light.light_energy=.74;light.shadow_enabled=settings.quality>0;light.directional_shadow_max_distance=35.
-	add_child(shop);shop.setup(cam,d.look,Order.POSTS);shop.details();shop.architecture();shop.finish_parts();shop.daylight(settings.quality);shop.studio(settings.quality);fingers.setup(cam);fingers.equipment(false)
+	var light=DirectionalLight3D.new();add_child(light);light.rotation_degrees=Vector3(-36,-21,0);light.light_color=Color("fff1dc");light.light_energy=.58;light.shadow_enabled=settings.quality>0;light.directional_shadow_max_distance=35.
+	add_child(shop);shop.setup(cam,d.look,Order.POSTS);shop.details();shop.architecture();shop.finish_parts();shop.daylight(settings.quality);shop.studio(settings.quality);shop.precision();fingers.setup(cam);fingers.equipment(false)
 	add_child(sound)
 	var layer=CanvasLayer.new();add_child(layer);layer.add_child(side);add_child(walker);walker.setup(self,layer);layer.add_child(stats)
 	side.set_anchors_and_offsets_preset(Control.PRESET_RIGHT_WIDE);side.offset_left=-444
@@ -238,10 +238,14 @@ func refresh():
 	shop.bin_fill.visible=d.scrap>0;shop.bin_fill.scale.y=maxf(.01,d.scrap/6.)
 	sound.stream_paused=screen=="pause"
 	save_game()
-	label("WHEEL WORKS     /     СЕМЕЙНОЕ ДЕЛО",15,"bdcbdc")
+	if screen=="phone":
+		label("WHEEL WORKS",36)
+		label("ГЛАВА  01     /     СЕМЕЙНОЕ ДЕЛО",15,"e3acb0")
+		var space=Control.new();space.custom_minimum_size.y=74;list.add_child(space)
+	else:label("WHEEL WORKS     /     СЕМЕЙНОЕ ДЕЛО",15,"bdcbdc")
 	if not saved:label("Не удалось записать сохранение",16,"ff98ac")
 	if screen=="phone":
-		label("Входящий звонок",32);label("Павел   /   Мастерская отца\n\nДо экзамена два дня. На телефоне уже три пропущенных из дома.")
+		label("Три пропущенных",28);label("До экзамена два дня. Снова звонит Павел из отцовской мастерской.")
 		btn("Ответить",func():screen="call",true)
 	elif screen=="call":
 		label("Павел",34);label("Ты можешь сейчас говорить? Твои попали в аварию. Я встречу тебя у вокзала. Бери билет, с учёбой разберёмся потом.\n\nПроходит несколько месяцев. Семейное дело переходит к тебе.")
@@ -373,7 +377,7 @@ func update_scene(dt):
 	cam.position=focus+offset;cam.look_at(focus);cam.h_offset=444./get_viewport().get_visible_rect().size.y*offset.length()*tan(deg_to_rad(cam.fov*.5))
 	if walking:walker.view()
 	if screen in ["phone","call","intro"]:opening_camera()
-	shop.hand.position=Vector3(cam.h_offset-(.15 if walking else .17),-.29 if walking else -.19,-.79)
+	shop.hand.position=Vector3(cam.h_offset-(.13 if walking else .17),-.335 if walking else -.19,-.79)
 	if walking and not settings.reduced_motion:shop.hand.position.y+=sin(walker.stride)*.009
 	shop.avatar.visible=inv
 	if inv:
@@ -383,6 +387,7 @@ func update_scene(dt):
 	if shop.worker.visible:shop.worker.animate(dt,0.,"talk" if wide else "clipboard")
 	shop.doors[1].rotation.y=move_toward(shop.doors[1].rotation.y,-1.69 if locker else 0.,dt*4)
 	shop.arm.rotation.z=lerpf(-.42,.03,smoothstep(.12,.88,t)) if job=="cut" else -.42
+	shop.toolslide.position.x=.42-.075*sin(PI*t) if job=="turn" else .42
 	if job=="turn":shop.spindle.rotation.x+=dt*d.rpm*.02
 	if job=="heat":shop.face.text="%d °C"%lerpf(21,d.temp,t)
 	shop.stream.visible=job=="pour" and t>=.12 and t<=.88

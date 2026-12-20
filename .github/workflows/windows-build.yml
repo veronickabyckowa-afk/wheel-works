@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['game/**', '.github/workflows/windows-build.yml']
+    paths: ['game/**', 'packaging/**', '.github/workflows/windows-build.yml']
 permissions:
   contents: read
 jobs:

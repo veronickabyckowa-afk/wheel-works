@@ -10,9 +10,9 @@ func setup(game,layer):
 	var col=CollisionShape3D.new();col.shape=CapsuleShape3D.new();col.shape.radius=.29;col.shape.height=1.75;col.position.y=.875;add_child(col)
 	collision_layer=2;collision_mask=1
 	layer.add_child(hint);hint.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	hint.offset_left=-355;hint.offset_right=355;hint.offset_top=28;hint.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	hint.offset_left=-274;hint.offset_right=274;hint.offset_top=23;hint.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	hint.add_theme_font_override("font",g.Title.BOLD);hint.add_theme_font_size_override("font_size",19)
-	var bg=StyleBoxFlat.new();bg.bg_color=Color("111c2cf5");bg.set_content_margin_all(14);hint.add_theme_stylebox_override("normal",bg);hint.hide()
+	var bg=StyleBoxFlat.new();bg.bg_color=Color("101a28df");bg.set_content_margin_all(11);bg.border_width_bottom=2;bg.border_color=Color("b65669");hint.add_theme_stylebox_override("normal",bg);hint.hide()
 func enter():
 	if active:return
 	position=Vector3(g.post*3.,0,2.4)

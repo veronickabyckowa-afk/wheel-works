@@ -85,16 +85,17 @@ func setup(cam,look,posts):
 		for x in [-.97,.97]:cyl(p,x,.866,.45,.019,.012,Dark)
 	for j in 3:
 		var p=group(stations[0],Vector3((j-1)*.7,0,0))
-		box(p,0,1,-.28,.68,2,.48,Dark)
+		box(p,0,1,-.44,.68,2,.1,Dark)
+		for edge in [-.33,.33]:box(p,edge,1,-.19,.016,2,.42,Ink)
 		var door=group(p,Vector3(-.34,0,.01));doors.append(door)
 		box(door,.34,1,0,.66,1.98,.04,Ink if j!=1 else Red)
 		var l=sign3(door,.34,1.48,.027,["Павел","Анна","Сергей"][j],.003)
 		if j==1:plate=l
 		box(door,.57,1,.05,.034,.22,.07,Steel)
 		for k in 4:box(door,.34,1.8-k*.047,.018,.36,.017,.024,Dark)
-		box(p,0,1.24,.0,.61,.04,.37,Steel)
-		cyl(p,0,1.34,.0,.14,.15,Ivory)
-		box(p,0,.83,.0,.38,.55,.09,Red)
+		box(p,0,1.24,-.186,.61,.04,.29,Steel)
+		cyl(p,0,1.34,-.19,.14,.15,Ivory)
+		box(p,0,.83,-.17,.38,.55,.09,Red)
 	# Rack
 	for j in 3:
 		for k in 3-j:cyl(stations[1],0,.96+.19*j,-.34+k*.23+j*.11,.105,1.7-j*.25,Steel,1)
@@ -327,7 +328,7 @@ func daylight(quality):
 		art.apply_to(mats[Steel],"steel",1.24)
 		art.apply_to(mats[Red],"cast",1.6)
 		art.apply_to(mats[Ink],"cast",1.4)
-		mats["615d60"].albedo_color=Color("958a82")
+		mats["615d60"].albedo_color=Color("7c746e")
 		for x in [2,8,14,20,25]:
 			var light=OmniLight3D.new();add_child(light);light.position=Vector3(x,2.8,3.98)
 			light.omni_range=5.1;light.light_energy=.45;light.light_color=Color("ffe2b7");light.omni_attenuation=1.25
@@ -352,8 +353,8 @@ var fade
 func sleeve(cam,grip_node,index):
 	var node=left_sleeve if index==0 else right_sleeve
 	var side=-1 if index==0 else 1
-	var a=grip_node.global_position+grip_node.global_basis*Vector3(.055*side,-.08,.105)
-	var b=cam.to_global(Vector3(cam.h_offset+.48*side,-.49,-.16))
+	var a=grip_node.global_position+grip_node.global_basis*Vector3(.028*side,-.046,.058)
+	var b=cam.to_global(Vector3(grip_node.position.x+.24*side,-.64,-.21))
 	var axis=b-a
 	if axis.length()<.05:return
 	node.visible=true;node.global_position=(a+b)*.5
@@ -362,7 +363,7 @@ func follow_light(cam,walking,screen,post):
 	key_light.visible=not walking and screen!="phone"
 	if not key_light.visible:return
 	key_light.position=cam.position+Vector3(-.94,.5,-.51)
-	key_light.light_energy=1.45 if post in [3,5] else .92
+	key_light.light_energy=1.05 if post in [3,5] else .82
 func contact(parent,x,y,z,w,h):
 	var m=PlaneMesh.new();m.size=Vector2(w,h)
 	var shadow=mesh(parent,Vector3(x,y,z),m,Ink)
@@ -377,7 +378,7 @@ func studio(quality):
 	mats[Steel].metallic=.42;mats[Steel].roughness=.34
 	mats["c2bcb3"].albedo_color=Color("98989e")
 	key_light=OmniLight3D.new();add_child(key_light)
-	key_light.omni_range=3.9;key_light.light_color=Color("fff1db")
+	key_light.omni_range=3.9;key_light.light_color=Color("ffe5cc")
 	key_light.shadow_enabled=quality==2
 	left_sleeve=cyl(self,0,0,0,.057,1,Ink);right_sleeve=cyl(self,0,0,0,.057,1,Ink)
 	var gradient=GradientTexture2D.new();gradient.fill=GradientTexture2D.FILL_RADIAL
@@ -420,3 +421,64 @@ func studio(quality):
 	sign3(stations[3],-.71,1.322,.339,"16К20    /    01",.0012)
 	for j in 9:box(stations[3],-.89+j*.043,.985,.32,.022,.1,.011,Dark)
 	for j in 14:cyl(stations[3],.29+j*.037,.96,.29,.052,.013,Dark,1)
+var toolslide
+func precision():
+	# Tailstock, slide, depth scale and handwheel.
+	var lathe=stations[3]
+	box(lathe,.14,.884,0,1.53,.042,.76,Dark)
+	for z in [-.27,.27]:
+		box(lathe,.856,.963,z,.12,.19,.12,Ink)
+		box(lathe,-.385,.957,z,.125,.18,.12,Ink)
+	box(lathe,.764,1.036,-.02,.244,.08,.38,Steel)
+	box(lathe,.764,1.144,-.02,.18,.213,.21,Red)
+	cyl(lathe,.759,1.21,-.02,.104,.265,Red,1)
+	cyl(lathe,.546,1.21,-.02,.06,.22,Steel,1)
+	cyl(lathe,.458,1.21,-.02,.07,.041,Dark,1)
+	var wheel=TorusMesh.new();wheel.inner_radius=.097;wheel.outer_radius=.119
+	mesh(lathe,Vector3(.951,1.21,-.02),wheel,Steel).rotation.z=PI/2
+	for a in 3:
+		var frame=group(lathe,Vector3(.951,1.21,-.02));frame.rotation.x=a*TAU/3
+		box(frame,0,.053,0,.019,.106,.017,Steel)
+	cyl(lathe,.986,1.31,-.02,.016,.105,Ink,1)
+	box(lathe,.075,.919,.4,1.09,.075,.034,Steel)
+	for i in 41:box(lathe,-.407+i*.024,.934,.419,.003,.038 if i%5==0 else .019,.003,Dark)
+	toolslide=group(lathe,Vector3(.42,1.16,.19))
+	box(toolslide,0,.043,0,.227,.048,.19,Steel)
+	box(toolslide,0,.081,0,.198,.033,.178,Dark)
+	box(toolslide,-.235,.035,-.028,.33,.041,.067,Dark)
+	box(toolslide,-.404,.034,-.03,.026,.046,.069,"d7b68a")
+	for x in [-.072,.072]:
+		for z in [-.051,.051]:cyl(toolslide,x,.113,z,.021,.036,Steel)
+	cyl(toolslide,0,.123,0,.042,.067,Steel)
+	cyl(toolslide,.091,.149,0,.013,.21,Dark,1)
+	cyl(toolslide,.192,.15,0,.023,.079,Red,1)
+	# Work lights cast across the carriage and the pouring mould.
+	for p in [lathe,stations[5]]:
+		cyl(p,.6,1.338,-.45,.026,.955,Ink)
+		cyl(p,.6,1.822,-.45,.058,.081,Steel,2)
+		cyl(p,.327,1.822,-.45,.024,.57,Dark,1)
+		cyl(p,.056,1.805,-.45,.073,.098,Red)
+		cyl(p,.056,1.741,-.45,.145,.05,Ink)
+		cyl(p,.056,1.712,-.45,.122,.01,"fff6df")
+	# Ceramic mug, steel pencil, annotated sketch on the study desk.
+	var loop=TorusMesh.new();loop.inner_radius=.062;loop.outer_radius=.082
+	mesh(desk,Vector3(.688,.921,-.22),loop,Ivory).rotation.x=PI/2
+	var lip=TorusMesh.new();lip.inner_radius=.103;lip.outer_radius=.116
+	mesh(desk,Vector3(.57,1.045,-.22),lip,Ivory)
+	var pen=group(desk,Vector3(-.25,.809,.41));pen.rotation.y=.35
+	cyl(pen,0,0,0,.011,.34,Ink,2);cyl(pen,0,0,.138,.012,.023,Steel,2)
+	cyl(pen,0,0,.176,.005,.041,Steel,2);box(pen,0,.011,-.103,.006,.007,.123,Steel)
+	for r in [.033,.062,.105,.11]:
+		var line=TorusMesh.new();line.inner_radius=r;line.outer_radius=r+.0018
+		mesh(desk,Vector3(-.012,.794,.437),line,Ink)
+	for a in 6:
+		cyl(desk,-.012+.087*cos(a*PI/3),.794,.437+.087*sin(a*PI/3),.007,.002,Ink)
+	var text=sign3(desk,.001,.795,.599,"WW    /    125   —   01",.00044);text.modulate=Color(Ink);text.rotation.x=-PI/2
+	box(phone,0,.024,-.191,.062,.006,.011,Dark)
+	cyl(phone,.054,.024,-.191,.007,.006,Dark)
+	var caption=sign3(phone,0,.025,-.031,"МАСТЕРСКАЯ",.00023);caption.rotation.x=-PI/2
+	box(phone,0,.024,.19,.074,.002,.003,Ivory)
+	for x in [-.117,.117]:box(phone,x,.001,-.07,.008,.01,.063,Steel)
+	var call=sign3(phone,0,.028,.102,"•••",.00055);call.rotation.x=-PI/2
+	for i in 4:
+		sign3(desk,-.52,.807+i*.067,.098,["МАТЕРИАЛЫ","СОПРОМАТ","ДЕТАЛИ МАШИН","МЕХАНИКА"][i],.00056).modulate=Color(Ink)
