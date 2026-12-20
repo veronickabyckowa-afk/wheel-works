@@ -136,6 +136,7 @@ func build_advanced()->void:
 		geo.box(pivot,Vector3.ZERO,Vector3(.60,.42,.09),"blue");geo.box(pivot,Vector3(0,.09,.055),Vector3(.54,.13,.012),"dark")
 		displays[id]=geo.text_plate(pivot,Vector3(0,.09,.065),"ПУЛЬТ",24,.0014);geo.text_plate(pivot,Vector3(0,-.06,.065),Economy.NAMES[id],20,.0012)
 		targets[id]=geo.target(pivot,"facility:"+id,Vector3(0,0,.075),Vector3(.61,.44,.055))
+		for x in [-.20,.20]:geo.cylinder(pivot,Vector3(x,-.133,.06),.022,.025,"red" if x<0 else "steel",Vector3(PI/2,0,0))
 		var part:=geo.node(pivot,Vector3(0,-.25,-.28));geo.ring(part,Vector3.ZERO,.14,.065,.09,"steel");workpieces[id]=part
 func ray()->String:
 	var p:Vector3=game.camera.global_position;var q:=PhysicsRayQueryParameters3D.create(p,p-game.camera.global_transform.basis.z*2.35,15,[game.player.get_rid()]);q.collide_with_areas=true
@@ -180,6 +181,7 @@ func operate(id:String,verb:String)->bool:
 	if management.assigned!=-1 and verb!="stop":return false
 	if verb=="stop" and management.assigned!=-1:management.stop_assignment()
 	var ok:=business.action(id,verb,unlocked() and state.power,game.helmet and game.production.state.glasses)
+	if ok:game.practice.rig.gesture("button",targets[id].global_position)
 	if ok and verb=="start":game.menu.close_menu()
 	if ok:game.session.emit_event("enterprise",Economy.NAMES[id]+" / "+verb)
 	sync();return ok
@@ -188,7 +190,8 @@ func tick(dt:float,speed:float)->void:
 	business.tick(dt,game.session.minutes);business.sync_shipments(game.production.state.shipments)
 	if not management.owned:business.rent_tick(game.session.day())
 	var additional:bool=is_instance_valid(game.upgrades) and management.rank>=2 and game.upgrades.state.extra_shift(business,game.session.day(),game.session.minute_of_day())
-	management.tick(business,dt,game.session.day(),game.session.minute_of_day(),game.session.minutes,game.session.period()=="Рабочая смена" or additional,state.power)
+	var at_station:bool=management.assigned<0 or business.contract.is_empty() or business.phase==2 or game.career.assignment_ready(management.assigned,business.next_station())
+	management.tick(business,dt,game.session.day(),game.session.minute_of_day(),game.session.minutes,game.session.period()=="Рабочая смена" or additional,state.power,at_station)
 	if not business.rented and game.player.position.x<25.5:state.doors.annex=false
 	state.tick(dt*(1.35 if is_instance_valid(game.upgrades) and game.upgrades.state.hard else 1.),speed,game.practice.state.heavy() or game.handling.owns_hands(),game.career.state.active and management.rank<3)
 	if state.health<=0. and game.career.state.active and management.rank<3:game.show_exhaustion()

@@ -59,6 +59,7 @@ func operate(id:String,verb:String)->bool:
 	if state.penalty>old:
 		game.fines+=state.penalty-old;game.session.emit_event("safety",state.incidents[-1].reason)
 	if ok:
+		game.practice.rig.gesture("button",targets[id].global_position)
 		if verb=="service" and is_instance_valid(game.facility):
 			game.facility.business.debit("repair",State.NAMES[id],160);game.facility.business.repairs+=160
 		game.session.emit_event("metal",State.NAMES[id]+" / "+VERBS[verb])

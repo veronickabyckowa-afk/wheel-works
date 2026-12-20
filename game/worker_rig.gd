@@ -28,6 +28,15 @@ var tool:Node3D
 var bare_hands:Array=[]
 var body_variant:=0
 var uniform_id:=""
+var contact_weight:=0.
+var last_contact:=Vector3.INF
+var last_normal:=Vector3.ZERO
+var contact_error:=INF
+var work_tools:Dictionary={}
+var pose_mode:="idle"
+var stride_weight:=0.
+const ARM_LENGTH=.28
+const FORE_LENGTH=.245
 func bone(id:String,parent:String,origin:Vector3)->Node3D:
 	var idx:=skeleton.get_bone_count()
 	skeleton.add_bone(id);bones[id]=idx
@@ -305,6 +314,7 @@ func setup(job:String,variant:int=0,person:int=-1)->void:
 		geo.box(foot,Vector3(0,-.043,.152),Vector3(.077,.013,.005),"sole")
 		for j in 5:geo.box(foot,Vector3(0,-.085,-.048+j*.042),Vector3(.109,.006,.019),"rubber")
 	build_clothing()
+	build_work_tools()
 	var stature:float=[1.035,1.045,1.01,.985,1.04,1.055,1.02,1.045,.99,1.02,.975,1.065][identity]
 	var width:float=[1.02,1.03,.96,.89,1.08,1.09,.98,1.01,.94,.99,.935,1.065][identity]
 	scale=Vector3(width,stature,width)
@@ -323,35 +333,126 @@ func equipment(h:bool,g:bool,s:bool,gloves:bool)->void:
 	if is_instance_valid(welding_mask):welding_mask.visible=role=="weld" and h
 func pose(id:String,x:float,y:float=0.,z:float=0.)->void:
 	skeleton.set_bone_pose_rotation(bones[id],Quaternion.from_euler(Vector3(x,y,z)))
-func animate(dt:float,speed:float,mode:String="idle")->void:
-	phase+=dt*(8.0 if speed>2.0 else 5.8 if speed>.05 else 2.0)
-	var stride:=clampf(speed/2.8,0.,1.)
+func build_work_tools()->void:
+	# Hand-mounted, original inspection props. They are visual, not inventory items.
+	var h:Node3D=parts.handL
+	var board:=geo.node(h,Vector3(-.025,-.09,.035));work_tools.clipboard=board
+	geo.box(board,Vector3(0,-.045,.005),Vector3(.17,.23,.012),"leather")
+	geo.box(board,Vector3(0,-.045,.013),Vector3(.15,.205,.003),"white")
+	geo.box(board,Vector3(0,.045,.02),Vector3(.067,.023,.009),"steel")
+	for row in 6:geo.box(board,Vector3(-.01,.018-row*.025,.016),Vector3(.092 if row%3 else .07,.0017,.001),"dark")
+	var cal:=geo.node(h,Vector3(0,-.105,.018));work_tools.inspect=cal
+	geo.box(cal,Vector3(.01,-.047,0),Vector3(.017,.19,.008),"steel")
+	geo.box(cal,Vector3(.035,-.12,0),Vector3(.055,.014,.009),"steel")
+	geo.box(cal,Vector3(.036,-.02,0),Vector3(.055,.017,.013),"steel")
+	for row in 10:geo.box(cal,Vector3(.015,-.09+row*.012,.005),Vector3(.008,.001,.001),"dark")
+	geo.box(cal,Vector3(.018,-.015,.009),Vector3(.030,.033,.009),"dark")
+	for key in work_tools:work_tools[key].hide()
+func solve_contact(world_target:Vector3,world_normal:Vector3,weight:float)->float:
+	# Two-bone analytic IK. All calculations are in skeleton space, including nonuniform avatar scale.
+	skeleton.force_update_all_bone_transforms()
+	var shoulder:=skeleton.get_bone_global_pose(bones.armR).origin
+	var tangent:=skeleton.to_local(world_target+world_normal*.095)-skeleton.to_local(world_target)
+	var wrist:=skeleton.to_local(world_target)+tangent
+	var delta:=wrist-shoulder;var distance:=delta.length()
+	if distance<.03:return INF
+	var axis:=delta.normalized()
+	var reach:=clampf(distance,.095,ARM_LENGTH+FORE_LENGTH-.004)
+	var pole:=Vector3(.45,-1.,-.12)
+	var bend:Vector3=(pole-axis*pole.dot(axis)).normalized()
+	if bend.length_squared()<.01:bend=axis.cross(Vector3.FORWARD).normalized()
+	var along:float=(ARM_LENGTH*ARM_LENGTH-FORE_LENGTH*FORE_LENGTH+reach*reach)/(2.*reach)
+	var height:=sqrt(maxf(0.,ARM_LENGTH*ARM_LENGTH-along*along))
+	var elbow:=shoulder+axis*along+bend*height
+	var end:=shoulder+axis*reach
+	var upper_global:=Quaternion(Vector3.DOWN,(elbow-shoulder).normalized())
+	var lower_global:=Quaternion(Vector3.DOWN,(end-elbow).normalized())
+	var chest_q:=skeleton.get_bone_global_pose(bones.chest).basis.get_rotation_quaternion()
+	var upper_local:=chest_q.inverse()*upper_global
+	var lower_local:=upper_global.inverse()*lower_global
+	var arm_idx:int=bones.armR;var fore_idx:int=bones.foreR;var hand_idx:int=bones.handR
+	skeleton.set_bone_pose_rotation(arm_idx,skeleton.get_bone_pose_rotation(arm_idx).slerp(upper_local,weight))
+	skeleton.set_bone_pose_rotation(fore_idx,skeleton.get_bone_pose_rotation(fore_idx).slerp(lower_local,weight))
+	# Project the fingers toward the panel, not through its face.
+	var palm_dir:Vector3=-tangent.normalized()
+	var hand_global:=Quaternion(Vector3.DOWN,palm_dir)
+	skeleton.set_bone_pose_rotation(hand_idx,Quaternion.IDENTITY.slerp(lower_global.inverse()*hand_global,weight))
+	skeleton.force_update_all_bone_transforms()
+	var actual:=skeleton.get_bone_global_pose(hand_idx).origin
+	return skeleton.to_global(actual).distance_to(skeleton.to_global(wrist))
+func ground_step(side:int,hip_y:float,stride:float)->void:
+	var suf:="L" if side<0 else "R"
+	var cycle:=fposmod(phase/TAU+(0.5 if side<0 else 0.),1.)
+	var half:=.32*stride
+	var z:=lerpf(half,-half,cycle/.62) if cycle<.62 else lerpf(-half,half,smoothstep(.62,1.,cycle))
+	var lift:=0. if cycle<.62 else sin(PI*(cycle-.62)/.38)*.09*stride
+	var hip:=Vector3(side*.099,hip_y-.06,0.)
+	var ankle:=Vector3(side*.099,.086+lift,z)
+	var delta:=ankle-hip;var axis:=delta.normalized()
+	var length:=clampf(delta.length(),.12,.758)
+	var pole:Vector3=(Vector3.BACK-axis*Vector3.BACK.dot(axis)).normalized()
+	var along:float=(.40*.40-.36*.36+length*length)/(2.*length)
+	var knee:=hip+axis*along+pole*sqrt(maxf(0.,.40*.40-along*along))
+	var end:=hip+axis*length
+	var upper:=Quaternion(Vector3.DOWN,(knee-hip).normalized())
+	var lower:=Quaternion(Vector3.DOWN,(end-knee).normalized())
+	skeleton.set_bone_pose_rotation(bones["thigh"+suf],upper)
+	skeleton.set_bone_pose_rotation(bones["shin"+suf],upper.inverse()*lower)
+	# Flat sole in the stance phase, slight toe pitch only on the swinging leg.
+	skeleton.set_bone_pose_rotation(bones["foot"+suf],lower.inverse()*Quaternion.from_euler(Vector3(-lift*.8,0,0)))
+func reset_motion()->void:
+	contact_weight=0.;last_contact=Vector3.INF;last_normal=Vector3.ZERO;stride_weight=0.;contact_error=INF
+	animate(0.,0.,"idle")
+func animate(dt:float,speed:float,mode:String="idle",target:Vector3=Vector3.INF,normal:Vector3=Vector3.ZERO)->void:
+	pose_mode=mode
+	var gait:float=[.91,.86,1.08,.97,.94,.88,.84,1.05,1.12,1.,1.03,.96][identity]
+	var wanted_stride:=clampf(speed/2.5,0.,1.)
+	stride_weight=lerpf(stride_weight,wanted_stride,1.-exp(-dt*12.))
+	var stride:=stride_weight
+	phase+=dt*lerpf(2.,(4.5+speed*1.65)*gait,smoothstep(.02,.24,speed))
+	var walking:=speed>.05
 	for side in [-1,1]:
 		var suf:="L" if side<0 else "R"
 		var swing:float=sin(phase)*side*stride
-		pose("thigh"+suf,swing*.78)
-		pose("shin"+suf,maxf(0.,-swing)*.8)
-		pose("arm"+suf,-swing*.55,0.,side*.12)
-		pose("fore"+suf,-.12-absf(swing)*.22)
-		if mode in ["work","lathe","assembly","casting","warehouse","weld","driver","director"]:
+		pose("thigh"+suf,swing*.70)
+		pose("shin"+suf,maxf(0.,-swing)*.86)
+		pose("foot"+suf,-maxf(0.,-swing)*.36+swing*.12)
+		pose("arm"+suf,-swing*.52,0.,side*.09)
+		pose("fore"+suf,-.14-absf(swing)*.26)
+		pose("hand"+suf,0.,0.,side*.045)
+		if not walking and mode in ["work","lathe","assembly","casting","warehouse","weld","driver","director"]:
 			var reach:float={"lathe":-.55,"assembly":-.88,"casting":-.65,"warehouse":-.32,"weld":-.78,"driver":-.36,"director":-.24}.get(mode,-.72)
 			var amp:float={"lathe":.08,"assembly":.24,"casting":.12,"warehouse":.29,"weld":.06,"driver":.11,"director":.08}.get(mode,.13)
 			pose("arm"+suf,reach+amp*sin(phase*2.+side),0.,side*.18);pose("fore"+suf,-.80+amp*cos(phase*2.+side))
-		if mode=="talk" and side==1:
-			pose("arm"+suf,-.6,0.,.30);pose("fore"+suf,-1.0+.22*sin(phase*2.))
+		if not walking and mode in ["inspect","clipboard"]:
+			pose("arm"+suf,-.38 if side<0 else -.28,0.,side*.12)
+			pose("fore"+suf,-1.15 if side<0 else -.40-.15*sin(phase))
+			pose("hand"+suf,-.12,0.,side*.04)
+		if mode=="talk" and not walking and side==(1 if identity%3!=2 else -1):
+			pose("arm"+suf,-.29-.22*sin(phase*.75)*sin(phase*.75),0.,side*.23);pose("fore"+suf,-.75-.25*sin(phase*1.4))
+	for key in work_tools:work_tools[key].visible=key==mode and not walking
+	if mode=="panel" and not walking and target.is_finite():last_contact=target;last_normal=normal
+	contact_weight=lerpf(contact_weight,1. if mode=="panel" and not walking and target.is_finite() else 0.,1.-exp(-dt*12.))
+	contact_error=INF
 	var rhythm:=phase*(.81+.045*(identity%7))+identity*1.41
 	var nod:=.052*sin(rhythm*1.85) if mode=="talk" else .019*sin(rhythm)
 	var tilt:float=[.018,-.031,.057,-.04,.012,-.024,.0,.064,-.037,.028,-.05,.023][identity]
 	pose("head",nod+(.15 if mode=="weld" else 0.),.08*sin(rhythm*.6),tilt+.012*sin(rhythm*.38))
-	pose("chest",.035*sin(phase),.045*sin(phase*.5)*stride)
-	skeleton.set_bone_pose_position(bones.hips,Vector3(0,.91+absf(sin(phase))*stride*.028,0))
+	pose("chest",.022*sin(phase)+(.065 if mode in ["inspect","panel"] else 0.),.060*sin(phase*.5)*stride)
+	var hip_y:=.91-.061*stride+absf(sin(phase))*stride*.006
+	skeleton.set_bone_pose_position(bones.hips,Vector3(0,hip_y,0))
+	if stride>.025:
+		for side in [-1,1]:ground_step(side,hip_y,stride)
+	if last_contact.is_finite() and contact_weight>.008:
+		var error:=solve_contact(last_contact,last_normal,contact_weight)
+		if mode=="panel":contact_error=error
 	# Facial timing is independent of running speed.
 	face_time+=dt
 	var beat:=face_time+identity*1.713
 	var cycle:=fposmod(beat,3.35+.19*(identity%5))
 	var blink:=smoothstep(0.,.068,cycle)*(1.-smoothstep(.078,.178,cycle))
 	var glance:=smoothstep(.8,.96,cycle)*(1.-smoothstep(1.48,1.67,cycle))
-	var watching:=mode in ["lathe","assembly","casting","weld","work"]
+	var watching:=mode in ["lathe","assembly","casting","weld","work","inspect","clipboard","panel"]
 	var gaze_y:=-.14 if watching else .012*sin(beat*.92)
 	var gaze_x:=.018*sin(beat*.84)+glance*(.025 if watching else .052)*cos(floor(beat/3.35)+identity)
 	var softness:=1.-exp(-dt*8.)

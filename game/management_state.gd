@@ -15,6 +15,9 @@ var instructor:=-1
 var training_until:=-1.
 var trained:=0
 var assigned:=-1
+var visual_action:=""
+var visual_station:=""
+var visual_remaining:=0.
 var cooldown:=0.
 var team_done:=0
 var wages:=0
@@ -49,7 +52,7 @@ func _init()->void:reset()
 func reset()->void:
 	active=false;rank=0;staff={}
 	for i in STAFF:staff[i]={"employed":true,"skill":4 if i in [2,4] else 5,"xp":0,"salary":220,"motivation":80,"fatigue":0.}
-	learner=-1;instructor=-1;training_until=-1.;trained=0;assigned=-1;cooldown=0.;team_done=0;wages=0;arrears=0;pay_day=-1;rating=50;brand=0;debt=0;borrowed=0;principal_paid=0;interest=0;loan_day=-1;owned=false;recovered=false;insolvency=false;auto_buy=false;market_day=-1;next_id=1;offers=[];queue=[];history=[];current={};completed=0;late=0;bonuses=0;penalties=0;returns=0;refund_due=0;refunds=0;notice=""
+	learner=-1;instructor=-1;training_until=-1.;trained=0;assigned=-1;cooldown=0.;visual_action="";visual_station="";visual_remaining=0.;team_done=0;wages=0;arrears=0;pay_day=-1;rating=50;brand=0;debt=0;borrowed=0;principal_paid=0;interest=0;loan_day=-1;owned=false;recovered=false;insolvency=false;auto_buy=false;market_day=-1;next_id=1;offers=[];queue=[];history=[];current={};completed=0;late=0;bonuses=0;penalties=0;returns=0;refund_due=0;refunds=0;notice=""
 func start(day:int)->bool:
 	if active:return false
 	active=true;pay_day=day-1;notice="Начало управленческой карьеры";return true
@@ -87,7 +90,7 @@ func assign(i:int)->bool:
 	if not active or rank<1 or current.is_empty() or not staff.has(i) or not staff[i].employed or ((learner==i or instructor==i) and training_until>=0.):return false
 	if assigned!=-1:return false
 	assigned=i;cooldown=0.;return true
-func stop_assignment()->void:assigned=-1;cooldown=0.
+func stop_assignment()->void:assigned=-1;cooldown=0.;visual_remaining=0.;visual_station="";visual_action=""
 func competing_price(recipe:String,index:int,day:int)->int:
 	return E.REVENUE[recipe]+((day+index*3)%5-2)*100
 func search(day:int,now:float)->bool:
@@ -145,19 +148,22 @@ func work(b,dt:float,working:bool,power:bool)->void:
 	cooldown=maxf(0.,cooldown-dt)
 	if cooldown>0.:return
 	var acted:=false
+	var verb:=""
 	if m.ready:
+		verb="unload"
 		acted=b.action(id,"unload",true,true)
 		if acted:
 			w.xp+=1;w.fatigue=minf(100.,w.fatigue+15.)
 			current.quality=mini(current.quality,clampi(73+w.skill*5+int(w.motivation/20.)-int(w.fatigue/9.),0,100))
 	else:
 		if m.wear>=90:
-			acted=b.action(id,"service",true,true)
-		elif not m.checked:acted=b.action(id,"check",true,true)
-		elif not m.loaded:acted=b.action(id,"load",true,true)
-		elif m.program!=E.RECIPE.keys().find(b.contract):acted=b.action(id,"program",true,true)
-		elif not m.secured:acted=b.action(id,"secure",true,true)
-		else:acted=b.action(id,"start",true,true)
+			verb="service";acted=b.action(id,verb,true,true)
+		elif not m.checked:verb="check";acted=b.action(id,verb,true,true)
+		elif not m.loaded:verb="load";acted=b.action(id,verb,true,true)
+		elif m.program!=E.RECIPE.keys().find(b.contract):verb="program";acted=b.action(id,verb,true,true)
+		elif not m.secured:verb="secure";acted=b.action(id,verb,true,true)
+		else:verb="start";acted=b.action(id,verb,true,true)
+	if acted:visual_action=verb;visual_station=id;visual_remaining=.60
 	cooldown=clampf(2.4-w.skill*.3+(100-w.motivation)*.018+w.fatigue*.02,.6,6.) if acted else 2.
 func finish_batch(b,now:float)->bool:
 	if current.is_empty() or b.contract!=current.recipe or b.phase!=2:return false
@@ -221,7 +227,8 @@ func supply(b,now:float)->void:
 	for id in E.SUPPLIES:
 		if b.stock[id]<2 and not b.deliveries.any(func(d):return d.id==id):
 			b.order(id,5,now,false)
-func tick(b,dt:float,day:int,minute:float,now:float,working:bool,power:bool)->void:
+func tick(b,dt:float,day:int,minute:float,now:float,working:bool,power:bool,at_station:bool=true)->void:
+	visual_remaining=maxf(0.,visual_remaining-dt)
 	if not active:return
 	if not current.is_empty() and b.contract.is_empty():b.accept(current.recipe)
 	payroll(b,day,minute);train_tick(now)
@@ -232,7 +239,7 @@ func tick(b,dt:float,day:int,minute:float,now:float,working:bool,power:bool)->vo
 	if arrears==0 and b.budget>=500:insolvency=false
 	for i in STAFF:
 		if i!=assigned or not working:staff[i].fatigue=maxf(0.,staff[i].fatigue-dt*.3)
-	supply(b,now);work(b,dt,working,power)
+	supply(b,now);work(b,dt,working and at_station,power)
 func snapshot()->Dictionary:
 	var d={}
 	for k in ["active","rank","staff","learner","instructor","training_until","trained","assigned","cooldown","team_done","wages","arrears","pay_day","rating","brand","debt","borrowed","principal_paid","interest","loan_day","owned","recovered","insolvency","auto_buy","market_day","next_id","offers","queue","history","current","completed","late","bonuses","penalties","returns","refund_due","refunds"]:
@@ -274,4 +281,5 @@ static func valid(d:Variant)->bool:
 			ids.append(j.id)
 	return true
 func restore(d:Dictionary)->void:
+	visual_action="";visual_station="";visual_remaining=0.
 	for k in snapshot():set(k,d[k].duplicate(true) if d[k] is Array or d[k] is Dictionary else d[k])

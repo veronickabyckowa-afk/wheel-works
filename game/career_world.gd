@@ -3,6 +3,7 @@ const State=preload("res://career_state.gd")
 const Rig=preload("res://worker_rig.gd")
 const Model=preload("res://practice_model.gd")
 const Routing=preload("res://staff_routes.gd")
+const Behavior=preload("res://staff_behavior.gd")
 const JOBS=["mentor","lathe","assembly","casting","warehouse","weld","director","driver","driver"]
 const PERSON_NAMES=["Сергей · мастер","Виктор · токарь","Илья · слесарь","Лена · заливщик","Павел · кладовщик","Роман · сварщик","Олег · директор","Артём · водитель","Никита · поставщик"]
 const TRAITS=["спокойный","педантичный","общительный","внимательная","практичный","сдержанный","деловой","шутник","торопливый"]
@@ -38,6 +39,8 @@ var focus_hud:Label
 var clock:=0.
 var talking:=0.
 var ambient_wait:=8.
+var conversation:Dictionary={}
+var conversation_count:=0
 var mentor:CharacterBody3D
 var locker_open:=false
 func setup(owner:Node,hud:CanvasLayer)->void:
@@ -50,7 +53,7 @@ func setup(owner:Node,hud:CanvasLayer)->void:
 		var body:=CharacterBody3D.new();body.collision_layer=1;body.collision_mask=1|4|8;body.position=HOME[i];add_child(body)
 		var c:=CollisionShape3D.new();var sh:=CapsuleShape3D.new();sh.radius=.24;sh.height=1.72;c.shape=sh;c.position.y=.86;body.add_child(c)
 		var rig:=Rig.new();body.add_child(rig);rig.setup(JOBS[i],[0,2,1,1,2,0,0,2,1][i],i)
-		workers.append({"body":body,"rig":rig,"home":HOME[i],"leg":0,"wait":float(i)*.45+2.,"period":"","path":[],"stuck":0.,"talk":0.,"dialog":-1.,"skill":SKILLS[i]})
+		workers.append({"body":body,"rig":rig,"home":HOME[i],"leg":0,"wait":float(i)*.45+2.,"period":"","path":[],"stuck":0.,"talk":0.,"dialog":-1.,"skill":SKILLS[i],"intent":"","goal":HOME[i],"retry":float(i)*.08,"blocked":false,"avoid_dynamic":false,"station":"","activity":"idle","peer":-1,"line_seq":0})
 		game.people.append(body)
 		if i==0:
 			mentor=body
@@ -138,9 +141,9 @@ func start(n:String,a:int)->bool:
 	game.player.position=Vector3(0,.04,8.2);game.player.velocity=Vector3.ZERO;game.yaw=0.;game.pitch=0.;game.player.rotation=Vector3.ZERO;game.camera.rotation=Vector3.ZERO
 	state.fine_base=game.fines;game.session.emit_event("mission","Первый день: "+n);sync();return true
 func reset()->void:
-	state.reset();clock=0.;talking=0.;locker_open=false
+	state.reset();clock=0.;talking=0.;locker_open=false;conversation={};conversation_count=0;ambient_wait=8.
 	for w in workers:
-		w.body.position=w.home;w.leg=0;w.wait=2.;w.period="";w.path=[];w.stuck=0.;w.talk=0.
+		w.body.position=w.home;w.leg=0;w.wait=2.;w.period="";w.path=[];w.stuck=0.;w.talk=0.;w.intent="";w.goal=w.home;w.retry=0.;w.blocked=false;w.avoid_dynamic=false;w.station="";w.activity="idle";w.peer=-1;w.line_seq=0;w.rig.reset_motion()
 	sync()
 func ray()->String:
 	var p:Vector3=game.camera.global_position
@@ -176,7 +179,7 @@ func operate(id:String)->bool:
 		else:game.notify_player("КПП: пропуск действителен")
 		if m==8 and game.probation.last_pay_day==game.session.day():game.menu.open_menu("gate_shift")
 	elif id=="mentor":
-		talking=3.
+		cancel_conversation();talking=3.
 		if m==1:advance_story();game.speak("Сергей: Добро пожаловать! Сначала в раздевалку, потом ко мне.")
 		elif m==3:game.menu.open_menu("briefing")
 		elif m==6:
@@ -196,9 +199,10 @@ func operate(id:String)->bool:
 				game.probation.finish();game.notify_player("Поставка принята: 4 подшипника.");game.session.emit_event("mission","Принята поставка подшипников")
 			else:game.session.items=saved_items;game.notify_player("Освободи место в инвентаре.")
 		else:
-			workers[i].talk=3.
+			cancel_conversation();workers[i].talk=3.;workers[i].peer=-1
 			var period:String=game.session.period()
-			var line:String=BREAK_LINES[i] if period in ["Перерыв","Обед"] else COMMENTS[i][posmod(int(game.session.day())+int(clock/10.),2)]
+			var line:String=personal_line(i,period)
+			workers[i].line_seq+=1
 			game.speak(PERSON_NAMES[i]+": "+line)
 			game.session.emit_event("dialogue",PERSON_NAMES[i]+": "+line)
 	elif id=="locker":
@@ -228,53 +232,151 @@ func staff_path(i:int,dest:Vector3)->Array[Vector3]:
 	var excluded:Array[RID]=[game.player.get_rid()]
 	for w in workers:excluded.append(w.body.get_rid())
 	return Routing.plan(get_world_3d(),workers[i].body.position,dest,excluded)
+func panel_contact(id:String)->Dictionary:
+	if not is_instance_valid(game.facility) or not game.facility.targets.has(id):return {}
+	var t:Node3D=game.facility.targets[id]
+	var normal:Vector3=t.global_transform.basis.z.normalized()
+	var center:Vector3=t.global_position
+	var right:Vector3=t.global_transform.basis.x.normalized()
+	return {"target":center+right*.20+Vector3(0,-.133,0),"normal":normal}
+func assignment_id(i:int)->String:
+	if not is_instance_valid(game.facility):return ""
+	var m=game.facility.management;var b=game.facility.business
+	if not m.active or m.assigned!=i or m.current.is_empty() or b.contract.is_empty() or b.phase==2:return ""
+	return b.next_station()
+func intended(i:int)->Dictionary:
+	var w:Dictionary=workers[i];var period:String=game.session.period()
+	if i==6:return {"key":"office","dest":w.home,"station":""}
+	if Behavior.is_rest(period):return {"key":period,"dest":BREAK_DEST[i],"station":""}
+	var extra:bool=is_instance_valid(game.upgrades) and game.facility.management.rank>=2 and game.upgrades.state.second_shift and game.upgrades.state.shift_day==game.session.day() and game.session.minute_of_day()>=1020. and game.session.minute_of_day()<1380.
+	if Behavior.absent_period(period) and not extra:return {"key":period,"dest":Behavior.OFF_DUTY[i],"station":""}
+	var id:=assignment_id(i)
+	if not id.is_empty() and (period=="Рабочая смена" or extra):
+		var panel:=panel_contact(id)
+		if not panel.is_empty():
+			var center:Vector3=panel.target;var n:Vector3=panel.normal
+			return {"key":"assignment:"+id,"dest":Vector3(center.x,0,center.z)+n*.40+n.cross(Vector3.UP).normalized()*-.15,"station":id}
+	return {"key":"home","dest":w.home,"station":""}
+func plan_intent(i:int,intent:Dictionary,avoid_dynamic:bool=false)->Array[Vector3]:
+	var excluded:Array[RID]=[workers[i].body.get_rid()]
+	if not avoid_dynamic:
+		excluded.append(game.player.get_rid())
+		for j in workers.size():
+			if j!=i:excluded.append(workers[j].body.get_rid())
+	var w:Dictionary=workers[i]
+	var dest:Vector3=intent.dest
+	if intent.station.is_empty():return Routing.plan(get_world_3d(),w.body.position,dest,excluded)
+	var panel:=panel_contact(intent.station);var center:Vector3=panel.target;var n:Vector3=panel.normal
+	var tangent:=n.cross(Vector3.UP).normalized()
+	var candidates:Array=[dest]
+	for lateral in [-.26,-.12,0.]:
+		candidates.append(Vector3(center.x,0,center.z)+n*.40+tangent*lateral)
+	for lateral in [-.26,-.12,0.]:
+		candidates.append(Vector3(center.x,0,center.z)+n*.50+tangent*lateral)
+	return Routing.plan_any(get_world_3d(),w.body.position,candidates,excluded,true)
 func scheduled_motion(i:int,dt:float)->float:
 	var w:Dictionary=workers[i];var body:CharacterBody3D=w.body
-	var p:String=game.session.period();var is_break:bool=p in ["Перерыв","Обед"]
-	# Manager stays on his floor. Shift routes are not allowed to interrupt onboarding.
-	if i==6:return 0.
-	if p!=w.period:
-		w.period=p;w.path=staff_path(i,BREAK_DEST[i] if is_break else w.home);w.stuck=0.
+	var intent:=intended(i)
+	w.period=game.session.period()
+	w.retry=maxf(0.,w.retry-dt)
+	if w.intent!=intent.key:
+		w.intent=intent.key;w.station=intent.station;w.path=[];w.blocked=true;w.retry=float(i)*.055;w.stuck=0.;w.avoid_dynamic=false
+	if i==6:w.blocked=false;return 0.
+	if w.blocked and w.retry<=0.:
+		w.path=plan_intent(i,intent,w.avoid_dynamic)
+		w.blocked=w.path.is_empty();w.avoid_dynamic=false;w.retry=2.2+i*.11
+		if not w.blocked:w.goal=w.path[-1]
 	if w.path.is_empty():return 0.
+	# Speaking interrupts walking briefly; next frame resumes the same route.
+	if w.talk>0.:return 0.
 	var dest:Vector3=w.path[0];var dir:Vector3=dest-body.position
 	if dir.length()<.045:w.path.pop_front();return 0.
-	var move:Vector3=dir.limit_length(dt*1.6);var prior:=body.position
+	var fatigue:=0.
+	if is_instance_valid(game.facility) and game.facility.management.staff.has(i):fatigue=game.facility.management.staff[i].fatigue
+	var move:Vector3=dir.limit_length(dt*Behavior.pace(i,fatigue));var prior:=body.position
 	body.move_and_collide(move);var speed:float=prior.distance_to(body.position)/maxf(dt,.001)
 	if speed>.05:
-		w.stuck=0.;body.rotation.y=lerp_angle(body.rotation.y,atan2(move.x,move.z),minf(1.,dt*6.))
+		w.stuck=0.;body.rotation.y=lerp_angle(body.rotation.y,atan2(move.x,move.z),1.-exp(-dt*7.))
 	else:
 		w.stuck+=dt
-		if w.stuck>4.:w.path=staff_path(i,BREAK_DEST[i] if is_break else w.home);w.stuck=0.
+		if w.stuck>1.8:
+			w.path=[];w.blocked=true;w.avoid_dynamic=true;w.retry=.6+i*.095;w.stuck=0.
 	return speed
+func assignment_ready(i:int,id:String)->bool:
+	if i<0 or i>=workers.size() or not employed(i):return false
+	var w:Dictionary=workers[i];var panel:=panel_contact(id)
+	if panel.is_empty() or w.station!=id or w.blocked or not w.path.is_empty() or w.talk>0.:return false
+	var body:CharacterBody3D=w.body
+	var horizontal:Vector3=panel.target-body.position;horizontal.y=0.
+	var front:float=(-horizontal).dot(panel.normal)
+	# Physical proximity and correct side of the control panel.
+	return horizontal.length()<=.72 and front>.18
+func personal_line(i:int,period:String)->String:
+	var w:Dictionary=workers[i]
+	if Behavior.is_rest(period):return Behavior.line(i,game.session.day(),w.line_seq)
+	if Behavior.absent_period(period):return "Смена закончилась. До следующего рабочего дня."
+	if w.blocked and not w.station.is_empty():return "Не могу пройти к назначенному посту. Проверь проход и ворота."
+	if not w.station.is_empty():return "На заказе. "+COMMENTS[i][w.line_seq%2]
+	return COMMENTS[i][posmod(game.session.day()+w.line_seq,COMMENTS[i].size())]
 func employed(i:int)->bool:
 	return not is_instance_valid(game.facility) or not game.facility.management.active or not game.facility.management.staff.has(i) or game.facility.management.staff[i].employed
 func staff_status(i:int)->String:
 	if not employed(i):return "Уволен"
 	if is_instance_valid(game.facility) and game.facility.management.active:
 		var m=game.facility.management
-		if m.assigned==i:return "Назначен на заказ"
+		if m.assigned==i:
+			var w:Dictionary=workers[i]
+			if w.blocked:return "Ожидает свободный проход"
+			if not w.path.is_empty():return "Идёт к посту"
+			if not w.station.is_empty():return "На назначенном посту"
+			return "Назначен на заказ"
 		if m.learner==i and m.training_until>=0.:return "Обучение"
 	var w:Dictionary=workers[i]
 	if not w.path.is_empty():return "В пути"
 	if game.session.period() in ["Перерыв","Обед"]:return "Перерыв"
 	if game.session.period() in ["Вне смены","Выходной"]:return "Вне смены"
 	return "На посту"
+func cancel_conversation()->void:
+	if conversation.is_empty():return
+	for i in [conversation.a,conversation.b]:
+		workers[i].peer=-1;workers[i].talk=0.
+	conversation={}
+func say_ambient(i:int,line:String)->void:
+	game.speak(PERSON_NAMES[i]+": "+line,false)
+	game.session.emit_event("dialogue",PERSON_NAMES[i]+": "+line)
 func ambient_dialogue(dt:float)->void:
+	if not conversation.is_empty():
+		var a:int=conversation.a;var b:int=conversation.b
+		if not Behavior.is_rest(game.session.period()) or not employed(a) or not employed(b) or workers[a].body.position.distance_to(workers[b].body.position)>3.2:
+			cancel_conversation();return
+		conversation.left-=dt
+		if conversation.left<=0.:
+			if conversation.turn==0:
+				conversation.turn=1;conversation.left=3.4
+				workers[a].talk=0.;workers[b].talk=3.4
+				say_ambient(b,Behavior.reply(b))
+			else:cancel_conversation()
+		return
 	ambient_wait-=dt
 	if ambient_wait>0. or not state.active:return
-	ambient_wait=14.
-	if game.session.period() not in ["Перерыв","Обед"]:return
-	for i in workers.size():
-		var a:Dictionary=workers[i]
-		if not employed(i):continue
-		if a.body.position.distance_to(game.player.position)>4. or not a.path.is_empty():continue
-		for j in range(i+1,workers.size()):
+	ambient_wait=12.+float(conversation_count%4)*2.
+	if not Behavior.is_rest(game.session.period()):return
+	# Rotate the first candidate to avoid one pair dominating every break.
+	for k in workers.size():
+		var i:=posmod(k+conversation_count,workers.size());var a:Dictionary=workers[i]
+		if not employed(i) or a.blocked or a.talk>0. or a.body.position.distance_to(game.player.position)>4. or not a.path.is_empty():continue
+		for j in workers.size():
+			if i==j or not employed(j):continue
 			var b:Dictionary=workers[j]
-			if not employed(j):continue
-			if b.body.position.distance_to(a.body.position)>2.7 or not b.path.is_empty():continue
-			a.talk=2.5;b.talk=2.5
-			game.speak(PERSON_NAMES[i]+": "+BREAK_LINES[i]+" / "+PERSON_NAMES[j]+": "+BREAK_LINES[j],false)
-			game.session.emit_event("dialogue",PERSON_NAMES[i]+": "+BREAK_LINES[i]+" / "+PERSON_NAMES[j]+": "+BREAK_LINES[j])
+			if b.blocked or b.talk>0. or b.body.position.distance_to(a.body.position)>2.7 or not b.path.is_empty():continue
+			# A conversation must not pass through a wall or a large opaque obstacle.
+			var exclude:Array[RID]=[a.body.get_rid(),b.body.get_rid(),game.player.get_rid()]
+			var q:=PhysicsRayQueryParameters3D.create(a.body.position+Vector3.UP*1.35,b.body.position+Vector3.UP*1.35,1|4|8,exclude)
+			if not get_world_3d().direct_space_state.intersect_ray(q).is_empty():continue
+			a.peer=j;b.peer=i;a.talk=3.4;b.talk=0.
+			conversation={"a":i,"b":j,"turn":0,"left":3.4}
+			say_ambient(i,Behavior.line(i,game.session.day(),conversation_count))
+			conversation_count+=1
 			return
 func tick(dt:float)->void:
 	clock+=dt;talking=maxf(0.,talking-dt);ambient_dialogue(dt)
@@ -283,7 +385,7 @@ func tick(dt:float)->void:
 		if not employed(i):continue
 		var speed:=0.
 		w.talk=maxf(0.,w.talk-dt)
-		var scheduled:bool=state.active and state.mission==8 and game.probation.qualified()
+		var scheduled:bool=(state.active and state.mission==8 and game.probation.qualified()) or (is_instance_valid(game.facility) and game.facility.management.active)
 		# Collision-checked local patrols and dwell at posts, outside major traffic lanes.
 		if scheduled:speed=scheduled_motion(i,dt)
 		elif state.active and i>=2 and i!=6:
@@ -296,15 +398,30 @@ func tick(dt:float)->void:
 				elif motion.length()>.001:
 					var prior:=body.position;body.move_and_collide(motion);speed=prior.distance_to(body.position)/maxf(dt,.001)
 					if speed>.05:body.rotation.y=lerp_angle(body.rotation.y,atan2(motion.x,motion.z),minf(1.,dt*5.))
-		if i==0:
+		if i==0 and speed<.05:
 			var diff:Vector3=game.player.position-body.position
 			if diff.length()<4.:body.rotation.y=lerp_angle(body.rotation.y,atan2(diff.x,diff.z),minf(1.,dt*4.))
-		var pause:bool=scheduled and game.session.period() in ["Перерыв","Обед","Вне смены","Выходной"]
-		var mode:String="talk" if (i==0 and talking>0) or w.talk>0. else (JOBS[i] if i>0 and speed<.05 and not pause else "idle")
-		if w.talk>0. and speed<.05:
-			var diff:Vector3=game.player.position-body.position
-			if diff.length()<4.:body.rotation.y=lerp_angle(body.rotation.y,atan2(diff.x,diff.z),minf(1.,dt*4.))
-		w.rig.animate(dt*(1.0 if speed>.05 or mode=="talk" else .85+float(w.skill)*.03),speed,mode)
+		var pause:bool=scheduled and (Behavior.is_rest(game.session.period()) or Behavior.absent_period(game.session.period()))
+		var mode:="idle"
+		var target:=Vector3.INF;var normal:=Vector3.ZERO
+		if speed<.05 and not pause and not w.blocked:mode=Behavior.WORK_STYLE[i]
+		if not w.station.is_empty() and assignment_ready(i,w.station) and speed<.05:
+			var p:=panel_contact(w.station);var direction:Vector3=-p.normal
+			body.rotation.y=lerp_angle(body.rotation.y,atan2(direction.x,direction.z),1.-exp(-dt*8.))
+			var machine:Dictionary=game.facility.business.machines[w.station]
+			# Hands reach controls only during setup. During running, observe without reaching into mechanisms.
+			var mgr=game.facility.management
+			if mgr.visual_station==w.station and mgr.visual_remaining>0.:
+				mode="panel";target=p.target;normal=p.normal
+			else:mode="idle" if machine.running else "inspect"
+		if (i==0 and talking>0.) or w.talk>0. or w.peer>=0:
+			mode="talk" if w.talk>0. or (i==0 and talking>0.) else "idle"
+			var other:Vector3=workers[w.peer].body.position if w.peer>=0 else game.player.position
+			var diff:=other-body.position
+			if speed<.05 and diff.length()<4.:body.rotation.y=lerp_angle(body.rotation.y,atan2(diff.x,diff.z),1.-exp(-dt*7.))
+		w.activity=mode
+		w.rig.animate(dt,speed,mode,target,normal)
+
 	sync()
 	var id:=ray()
 	focus_hud.visible=state.active and not id.is_empty()
@@ -334,5 +451,7 @@ func sync()->void:
 		if is_instance_valid(game.facility) and game.facility.management.active and game.facility.management.staff.has(i):workers[i].skill=game.facility.management.staff[i].skill
 func restore(d:Dictionary)->void:
 	state.restore(d);locker_open=state.mission>=3
-	for w in workers:w.period="";w.path=[];w.stuck=0.
+	cancel_conversation()
+	for w in workers:
+		w.body.position=w.home;w.period="";w.path=[];w.stuck=0.;w.intent="";w.retry=0.;w.blocked=false;w.avoid_dynamic=false;w.station="";w.talk=0.;w.peer=-1;w.activity="idle";w.line_seq=0;w.rig.reset_motion()
 	sync()

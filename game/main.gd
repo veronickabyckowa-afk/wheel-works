@@ -355,6 +355,8 @@ func _physics_process(delta:float) -> void:
 	if logistics.active!="":logistics.drive(delta,v.normalized())
 	elif handling.carrying_cart:handling.drive(delta,v.normalized())
 	else:player.move_and_slide()
+	practice.rig.profile(career.state.appearance)
+	practice.rig.equipment(production.state.gloves)
 	practice.rig.tick(delta,0. if settings.reduced_motion else Vector2(player.velocity.x,player.velocity.z).length())
 	facility.tick(delta,Vector2(player.velocity.x,player.velocity.z).length())
 	logistics.tick(delta);upgrades.tick(delta);campaign.tick(self)
@@ -548,6 +550,7 @@ func restart():
 	end_screen.get_child(0).text="СМЕНА ПРЕРВАНА\n\nНесчастный случай на производстве.\n\nR — начать заново · F9 — загрузить запись"
 	end_screen.hide()
 	if is_instance_valid(art):art.motion.sync(0.);art.mute()
+	practice.rig.cancel()
 	production.sync()
 
 var notice=Label.new()
@@ -660,7 +663,7 @@ func apply_snapshot(d: Array) -> bool:
 	else:logistics.reset();upgrades.reset()
 	if d[0]>=15:campaign.restore(d[28])
 	else:campaign.reset()
-	logistics.sync();forms.sync();career.sync();production.sync();art.motion.sync(0.);art.mute()
+	logistics.sync();forms.sync();career.sync();production.sync();art.motion.sync(0.);art.mute();practice.rig.cancel()
 	inspected=false
 	end_screen.get_child(0).text="СМЕНА ПРЕРВАНА\n\nНесчастный случай на производстве.\n\nR — начать заново · F9 — загрузить запись"
 	end_screen.hide()
