@@ -32,6 +32,18 @@ var has_voice=false
 var sounds={}
 func _ready():
 	settings.read();settings.apply()
+	Engine.max_fps=settings.frame_limit
+	AudioServer.set_bus_mute(0,settings.volume==0)
+	AudioServer.set_bus_volume_db(0,linear_to_db(maxf(.001,settings.volume/100.)))
+	if DisplayServer.get_name()!="headless":
+		DisplayServer.window_set_title("Wheel Works")
+		if get_tree().current_scene==self:
+			DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if settings.vsync else DisplayServer.VSYNC_DISABLED)
+			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if settings.window_mode else DisplayServer.WINDOW_MODE_WINDOWED)
+			if not settings.window_mode:
+				var available=DisplayServer.screen_get_usable_rect().size
+				var requested=settings.WINDOW_SIZES[settings.window_preset]
+				DisplayServer.window_set_size(Vector2i(Vector2(requested)*minf(1.,minf(float(available.x)/requested.x,float(available.y-45)/requested.y))))
 	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
 	if FileAccess.file_exists(SAVE):
 		var f=FileAccess.open(SAVE,FileAccess.READ)
@@ -40,14 +52,14 @@ func _ready():
 			d.merge(data,true);screen="";post=order.post()
 	walker.third=d.get("third",true)
 	var env=Environment.new();env.background_mode=Environment.BG_COLOR;env.background_color=Color("1a2333")
-	env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR;env.ambient_light_color=Color("f7e9de");env.ambient_light_energy=.59
-	env.tonemap_mode=Environment.TONE_MAPPER_FILMIC;env.tonemap_exposure=1.15
-	env.fog_enabled=settings.quality>0;env.fog_light_color=Color("dfd0c3");env.fog_density=.009;env.fog_sky_affect=0.
+	env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR;env.ambient_light_color=Color("c4d2ec");env.ambient_light_energy=.29
+	env.tonemap_mode=Environment.TONE_MAPPER_FILMIC;env.tonemap_exposure=.92
+	env.fog_enabled=settings.quality>0;env.fog_light_color=Color("8394aa");env.fog_density=.003;env.fog_sky_affect=0.
 	add_child(cam);cam.environment=env;cam.fov=47;cam.far=9;cam.current=true
 	get_viewport().msaa_3d=[0,0,2][settings.quality]
 	get_viewport().scaling_3d_scale=[.75,.9,1.][settings.quality]
-	var light=DirectionalLight3D.new();add_child(light);light.rotation_degrees=Vector3(-49,-29,0);light.light_color=Color("fff1dc");light.light_energy=1.46;light.shadow_enabled=settings.quality>0;light.directional_shadow_max_distance=7.
-	add_child(shop);shop.setup(cam,d.look,Order.POSTS);shop.details();shop.architecture();shop.finish_parts();shop.daylight(settings.quality);fingers.setup(cam);fingers.equipment(false)
+	var light=DirectionalLight3D.new();add_child(light);light.rotation_degrees=Vector3(-36,-21,0);light.light_color=Color("fff1dc");light.light_energy=.74;light.shadow_enabled=settings.quality>0;light.directional_shadow_max_distance=35.
+	add_child(shop);shop.setup(cam,d.look,Order.POSTS);shop.details();shop.architecture();shop.finish_parts();shop.daylight(settings.quality);shop.studio(settings.quality);fingers.setup(cam);fingers.equipment(false)
 	add_child(sound)
 	var layer=CanvasLayer.new();add_child(layer);layer.add_child(side);add_child(walker);walker.setup(self,layer);layer.add_child(stats)
 	side.set_anchors_and_offsets_preset(Control.PRESET_RIGHT_WIDE);side.offset_left=-444
@@ -255,7 +267,7 @@ func refresh():
 		if d.kit==7:btn("Вернуться к работе",func():screen="";locker=false;if_kit(),true)
 		else:label("Для работы наденьте все три предмета.")
 	elif screen=="pause":
-		label("Пауза",32);btn("Продолжить",func():screen="",true);btn("Главное меню",home)
+		label("Пауза",32);btn("Продолжить",func():screen="",true);btn("Меню и настройки",home);btn("Выйти из игры",func():get_tree().quit())
 		btn(("Вид от третьего лица" if walker.third else "Вид от первого лица")+"   /   Сменить",switch_view)
 		btn("Завершить замер" if stats.enabled else "Замерить FPS и фризы",stats.toggle)
 		if stats.output!="":
@@ -285,7 +297,7 @@ func refresh():
 	if screen in ["phone","call","intro"]:
 		if screen=="intro":btn(("Камера   •   От третьего лица" if walker.third else "Камера   •   От первого лица"),switch_view)
 		if screen!="intro":btn("Пропустить вступление",func():screen="intro")
-		btn("Главное меню",home)
+		btn("Меню и настройки",home);btn("Выйти из игры",func():get_tree().quit())
 	update_scene(0.)
 func home():get_tree().change_scene_to_file("res://Main.tscn")
 func begin(look,n):
@@ -352,7 +364,8 @@ func update_scene(dt):
 	var focus=Vector3(x,1.14,0)
 	var offset=Vector3(.32,1.1,2.1)
 	if wide:offset=Vector3(.12,.26,3.05)
-	if post==5 and not motion:focus+=Vector3(.1,0,.1);offset=Vector3(.28,.99,1.32)
+	if post==5 and not motion:focus+=Vector3(.13,.095,.1);offset=Vector3(.46,1.07,1.39)
+	if post==3 and not motion:offset=Vector3(1.25,.84,1.67)
 	if inv:focus=Vector3(-3,1,0);offset=Vector3(.14,.28,2.55)
 	elif screen in ["call","intro"]:focus=Vector3(1.15,1.46,.54);offset=Vector3(.12,.08,1.32)
 	elif dropped:focus=shop.body.position;offset=Vector3(.16,.72,1.3)
@@ -373,6 +386,10 @@ func update_scene(dt):
 	if job=="turn":shop.spindle.rotation.x+=dt*d.rpm*.02
 	if job=="heat":shop.face.text="%d °C"%lerpf(21,d.temp,t)
 	shop.stream.visible=job=="pour" and t>=.12 and t<=.88
+	var depth=.4125-.135*smoothstep(.12,.88,t)
+	shop.stream.position.y=-.205-depth*.5;shop.stream.scale.y=depth/.4
+	shop.follow_light(cam,walking,screen,post)
+	shop.left_sleeve.visible=false;shop.right_sleeve.visible=false
 	var fall=dropped or job=="eject" or d.step in ["dead","lost"]
 	shop.hand.visible=order.carrying() and not fall and not inv
 	fingers.visible=not inv and screen=="" and not fall and not (walking and walker.external)
@@ -388,7 +405,10 @@ func update_scene(dt):
 			palm.rotation=Vector3(-.3,0,-.17)
 			for joint in fingers.knuckles[1]:
 				for phalanx in joint:phalanx.rotation.x=-reach*.86
-	else:fingers.cancel()
+		for index in 2:
+			var grip_node=fingers.hands[index]
+			if grip_node.visible:shop.sleeve(cam,grip_node,index)
+	if not fingers.visible:fingers.cancel()
 	var it=shop.item
 	it.visible=not inv and d.step not in ["locker","kit","bar","report"]
 	if not it.visible:return

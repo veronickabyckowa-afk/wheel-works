@@ -55,3 +55,35 @@ jobs:
           path: build/WheelWorks.exe
           if-no-files-found: error
           retention-days: 30
+      - name: Build and verify per-user installer
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $png = [IO.File]::ReadAllBytes((Resolve-Path game/assets/ui/bearing.png))
+          $icon = [IO.BinaryWriter]::new([IO.File]::Create("$PWD/build/WheelWorks.ico"))
+          $icon.Write([byte[]](0,0,1,0,1,0,128,128,0,0,1,0,32,0))
+          $icon.Write([int]$png.Length)
+          $icon.Write([int]22)
+          $icon.Write($png)
+          $icon.Close()
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $iscc)) { choco install innosetup -y --no-progress }
+          & $iscc "packaging\WheelWorks.iss"
+          if ($LASTEXITCODE -ne 0) { throw 'Installer build failed' }
+          $dir = "$env:RUNNER_TEMP\Wheel Works"
+          $setup = Start-Process -FilePath build/WheelWorks-Setup.exe -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',('/DIR="'+$dir+'"')) -Wait -PassThru
+          if ($setup.ExitCode -ne 0 -or !(Test-Path "$dir\WheelWorks.exe")) { throw 'Setup failed' }
+          $shortcut = Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) 'Wheel Works.lnk'
+          if (!(Test-Path $shortcut)) { throw 'Missing shortcut' }
+          $target = (New-Object -ComObject WScript.Shell).CreateShortcut($shortcut).TargetPath
+          if ($target -ne "$dir\WheelWorks.exe") { throw 'Unexpected target' }
+          $p = Start-Process -FilePath $target -ArgumentList @('--headless','--quit-after','60') -PassThru
+          if (!$p.WaitForExit(60000) -or $p.ExitCode -ne 0) { throw 'Installed startup failed' }
+          $u = Start-Process -FilePath "$dir\unins000.exe" -ArgumentList @('/VERYSILENT','/NORESTART') -Wait -PassThru
+          if ($u.ExitCode -ne 0 -or (Test-Path $target)) { throw 'Uninstall failed' }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: WheelWorks-Setup-x64
+          path: build/WheelWorks-Setup.exe
+          if-no-files-found: error
+          retention-days: 30

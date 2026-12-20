@@ -7,8 +7,8 @@ boot_splash/image="res://assets/ui/boot.png"
 config/icon="res://assets/ui/bearing.png"
 boot_splash/bg_color=Color(0.048, 0.065, 0.093, 1)
 config/name="Wheel Works — Workshop Prototype"
-config/version="0.34.0"
-run/main_scene="res://Main.tscn"
+config/version="0.35.0"
+run/main_scene="res://family.tscn"
 [display]
 window/stretch/aspect="expand"
 window/size/mode=3

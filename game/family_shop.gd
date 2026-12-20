@@ -63,7 +63,7 @@ func setup(cam,look,posts):
 	box(self,12,2,-.92,36,5,.15,"c2bcb3")
 	box(self,12,.73,-.82,36,1.46,.1,"455063")
 	box(self,12,1.5,-.82,36,.045,.1,Red)
-	box(self,12,3.8,1,36,.1,8,Ink)
+	box(self,12,3.8,1,36,.1,8,Ink).cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for i in posts.size():
 		var p=group(self,Vector3(i*3,0,0));stations.append(p)
 		box(p,-1.47,1.9,-.66,.14,3.8,.22,Ink)
@@ -75,7 +75,7 @@ func setup(cam,look,posts):
 		box(p,0,.006,1.1,2.85,.009,.05,Ivory)
 		if i==0:continue
 		solid(floorbody,p.position+Vector3(0,.43,0),Vector3(2.2,.86,1.1))
-		box(p,0,.8,0,2.2,.12,1.1,Steel)
+		box(p,0,.8,0,2.2,.12,1.1,"44516a")
 		box(p,0,.71,0,2.17,.06,1.04,Dark)
 		for x in [-.76,.76]:
 			box(p,x,.35,0,.59,.7,.92,Ink)
@@ -136,10 +136,10 @@ func setup(cam,look,posts):
 		sign3(pour,x,1.16,-.18,["А","Б","К"][i],.0024)
 	cyl(pour,.15,.91,.12,.375,.1,Dark)
 	cyl(pour,.15,.97,.12,.33,.06,Steel)
-	nozzle=group(pour,Vector3(.15,1.63,.12))
-	cyl(nozzle,0,0,0,.164,.25,Ivory);cyl(nozzle,0,-.165,0,.042,.08,Dark)
-	box(nozzle,.21,.03,0,.2,.05,.055,Ink)
-	stream=cyl(nozzle,0,-.39,0,.018,.4,Red);stream.material_override=chroma
+	nozzle=group(pour,Vector3(.325,1.63,.12))
+	cyl(nozzle,0,0,0,.117,.25,Steel);cyl(nozzle,0,-.165,0,.042,.08,Dark)
+	box(nozzle,.185,.03,0,.19,.05,.055,Ink)
+	stream=cyl(nozzle,0,-.39,0,.012,.4,Red);stream.material_override=chroma
 	var press=stations[6]
 	for x in [-.47,.47]:cyl(press,x,1.34,0,.055,.95,Steel)
 	box(press,0,1.82,0,1.15,.18,.42,Red)
@@ -158,9 +158,6 @@ func setup(cam,look,posts):
 	worker=Rig.new();add_child(worker);worker.setup("mentor",0,0);worker.position=Vector3(1.15,0,.54)
 	avatar=Rig.new();add_child(avatar);avatar.setup("trainee",look);avatar.position=Vector3(-3,0,0)
 	vest=group(avatar,Vector3(0,1.22,.0))
-	for x in [-.112,.112]:
-		box(vest,x,0,.115,.196,.48,.052,Red)
-		for y in [-.105,-.035]:box(vest,x,y,.144,.196,.028,.01,Ivory)
 	hand=group(cam,Vector3(-.13,-.31,-.74))
 	body=RigidBody3D.new();add_child(body);body.freeze=true;solid(body,Vector3.ZERO,Vector3(.35,.19,.19))
 	item=group(self,Vector3.ZERO)
@@ -208,7 +205,7 @@ var tooling
 var desk
 func architecture():
 	# Closed workshop, clerestory, conduits and storage racks.
-	box(self,11,1.9,5.25,31,.15+3.7,.18,"a49c97")
+	box(self,11,1.9,5.25,31,.15+3.7,.18,"a49c97").cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for x in [-4.54,25.94]:box(self,x,1.9,2.1,.16,3.8,6.35,"6e7685")
 	for i in 9:
 		var x=i*3.
@@ -216,7 +213,7 @@ func architecture():
 		box(self,x,1.94,5.04,3,.07,.07,Red)
 		box(self,x,3.55,2,.11,.21,6,Ink)
 		for j in 3:
-			box(self,x-.83+.83*j,2.71,5.12,.78,1.16,.09,"fff6df")
+			box(self,x-.83+.83*j,2.71,5.12,.78,1.16,.09,"adc4d6").cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		box(self,x,.008,3.7,2.85,.012,.05,Ivory)
 		for z in [1.1,3.8]:box(self,x,3.4,z,1.6,.035,.15,"fff6df")
 		if i<2 or i==8:continue
@@ -282,11 +279,13 @@ var back
 var endwheel
 var sun_patches=[]
 func dress():
-	back=group(avatar,Vector3(0,1.22,-.137))
-	for x in [-.102,.102]:
-		box(back,x,0,0,.202,.442,.057,Red)
-		for y in [-.107,-.035]:box(back,x,y,-.031,.201,.026,.008,Ivory)
-	badge=sign3(back,0,.071,-.034,"WW",.00165);badge.rotation.y=PI
+	back=group(avatar,Vector3(0,1.22,0))
+	var tailor=preload("res://worker_anatomy.gd")
+	mesh(vest,Vector3.ZERO,tailor.loft([[-.234,.163,.133,0],[-.206,.174,.14,0],[-.10,.161,.135,0],[.056,.193,.151,0],[.14,.20,.14,0],[.181,.175,.119,0],[.205,.108,.088,0]]),Red)
+	for y in [-.13,-.083]:
+		mesh(vest,Vector3.ZERO,tailor.loft([[y,.175,.144,0],[y+.021,.176,.146,0]]),Ivory)
+	box(vest,0,-.01,.15,.008,.38,.01,Dark)
+	badge=sign3(back,0,.04,-.156,"WW",.0011);badge.rotation.y=PI
 func daylight(quality):
 	dress()
 	# Ribbed enamel station bays and continuous aisle inlay.
@@ -331,11 +330,11 @@ func daylight(quality):
 		mats["615d60"].albedo_color=Color("958a82")
 		for x in [2,8,14,20,25]:
 			var light=OmniLight3D.new();add_child(light);light.position=Vector3(x,2.8,3.98)
-			light.omni_range=5.1;light.light_energy=1.16;light.light_color=Color("ffe2b7");light.omni_attenuation=1.25
+			light.omni_range=5.1;light.light_energy=.45;light.light_color=Color("ffe2b7");light.omni_attenuation=1.25
 	# Soft bands of daylight broken by the mullions. A single shared material.
 	var pool=StandardMaterial3D.new();pool.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
 	pool.blend_mode=BaseMaterial3D.BLEND_MODE_ADD;pool.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
-	pool.albedo_color=Color(1.,.79,.52,.16)
+	pool.albedo_color=Color(1.,.79,.52,.055)
 	var lightmask=GradientTexture2D.new();lightmask.width=128;lightmask.height=128
 	var ramp=Gradient.new();ramp.offsets=PackedFloat32Array([0.,.08,.88,1.]);ramp.colors=PackedColorArray([Color.TRANSPARENT,Color.WHITE,Color.WHITE,Color.TRANSPARENT])
 	lightmask.gradient=ramp;pool.albedo_texture=lightmask
@@ -346,3 +345,78 @@ func daylight(quality):
 				var window=PlaneMesh.new();window.size=Vector2(.74,1.36)
 				var patch=mesh(frame,Vector3(j*.82,0,k*.73),window,Ivory);patch.material_override=pool
 				patch.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+var key_light
+var left_sleeve
+var right_sleeve
+var fade
+func sleeve(cam,grip_node,index):
+	var node=left_sleeve if index==0 else right_sleeve
+	var side=-1 if index==0 else 1
+	var a=grip_node.global_position+grip_node.global_basis*Vector3(.055*side,-.08,.105)
+	var b=cam.to_global(Vector3(cam.h_offset+.48*side,-.49,-.16))
+	var axis=b-a
+	if axis.length()<.05:return
+	node.visible=true;node.global_position=(a+b)*.5
+	node.global_basis=Basis(Quaternion(Vector3.UP,axis.normalized())).scaled_local(Vector3(1,axis.length(),1))
+func follow_light(cam,walking,screen,post):
+	key_light.visible=not walking and screen!="phone"
+	if not key_light.visible:return
+	key_light.position=cam.position+Vector3(-.94,.5,-.51)
+	key_light.light_energy=1.45 if post in [3,5] else .92
+func contact(parent,x,y,z,w,h):
+	var m=PlaneMesh.new();m.size=Vector2(w,h)
+	var shadow=mesh(parent,Vector3(x,y,z),m,Ink)
+	shadow.material_override=fade;shadow.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+func studio(quality):
+	var material=preload("res://art_material.gd")
+	if quality:
+		material.apply_to(mats["44516a"],"steel",.74)
+		material.apply_to(mats["644842"],"wood",.98)
+	mats["adc4d6"].emission_enabled=true;mats["adc4d6"].emission=Color("91a6ba");mats["adc4d6"].emission_energy_multiplier=.58
+	mats["fff6df"].emission_energy_multiplier=.8
+	mats[Steel].metallic=.42;mats[Steel].roughness=.34
+	mats["c2bcb3"].albedo_color=Color("98989e")
+	key_light=OmniLight3D.new();add_child(key_light)
+	key_light.omni_range=3.9;key_light.light_color=Color("fff1db")
+	key_light.shadow_enabled=quality==2
+	left_sleeve=cyl(self,0,0,0,.057,1,Ink);right_sleeve=cyl(self,0,0,0,.057,1,Ink)
+	var gradient=GradientTexture2D.new();gradient.fill=GradientTexture2D.FILL_RADIAL
+	gradient.fill_from=Vector2(.5,.5);gradient.fill_to=Vector2(1.,.5)
+	var mask=Gradient.new();mask.colors=PackedColorArray([Color.WHITE,Color(1,1,1,0)]);gradient.gradient=mask
+	fade=StandardMaterial3D.new();fade.albedo_texture=gradient;fade.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+	fade.albedo_color=Color(0,0,0,.76);fade.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+	for p in stations:contact(p,0,.018,0,3.4,2.3)
+	for j in 3:contact(stations[5],-.77+j*.3,.862,-.32,.52,.48)
+	contact(stations[5],.15,.864,.12,1.15,1.04)
+	contact(desk,.57,.782,-.22,.54,.49)
+	contact(desk,.22,.79,.24,.49,.79)
+	contact(avatar,0,.031,0,.85,.66)
+	contact(worker,0,.031,0,.82,.6)
+	for i in 3:
+		var x=-.77+i*.3
+		for h in [.89,1.427,1.483]:cyl(stations[5],x,h,-.32,.135 if h<1.46 else .084,.015,Steel)
+		sign3(stations[5],x,1.001,-.184,["BASE","CURE","TINT"][i],.00093)
+	for h in [-.124,.07,.128]:cyl(nozzle,0,h,0,.121,.016,Dark)
+	cyl(nozzle,0,.118,0,.108,.023,Red)
+	cyl(nozzle,0,.14,0,.036,.035,Steel)
+	for j in 4:
+		cyl(nozzle,0,-.15-.012*j,0,.044,.005,Steel)
+	cyl(nozzle,0,-.017,0,.121,.099,Ink)
+	sign3(nozzle,0,-.016,.123,"WW  /  06",.00081)
+	for i in 6:
+		var ang=i*TAU/6
+		cyl(item,.108*cos(ang),.075,.108*sin(ang),.012,.008,Dark)
+		cyl(item,.108*cos(ang),.08,.108*sin(ang),.007,.003,Steel)
+	for r in [.275,.32]:
+		var circ=TorusMesh.new();circ.inner_radius=r;circ.outer_radius=r+.006
+		mesh(stations[5],Vector3(.15,1.001,.12),circ,Dark)
+	for j in 8:
+		cyl(stations[5],.15+.292*cos(j*PI/4),1.003,.12+.292*sin(j*PI/4),.011,.008,Ink)
+	for x in [-.84,-.63]:
+		cyl(stations[3],x,1.18,.34,.075,.069,Dark,2)
+		cyl(stations[3],x,1.18,.383,.059,.03,Steel,2)
+		box(stations[3],x,1.206,.401,.009,.052,.009,Dark)
+	box(stations[3],-.71,1.322,.326,.385,.088,.021,Ink)
+	sign3(stations[3],-.71,1.322,.339,"16К20    /    01",.0012)
+	for j in 9:box(stations[3],-.89+j*.043,.985,.32,.022,.1,.011,Dark)
+	for j in 14:cyl(stations[3],.29+j*.037,.96,.29,.052,.013,Dark,1)
