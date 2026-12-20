@@ -1,5 +1,14 @@
 extends Control
 var game: Node
+const TitleScreen=preload("res://title_screen.gd")
+var title_screen:Control
+var shade:ColorRect
+var center:CenterContainer
+var nav:HBoxContainer
+var back_button:Button
+var front:=false
+var leave_after_save:=false
+var body_scroll:ScrollContainer
 const Worker=preload("res://worker_rig.gd")
 var draft_name:="Алексей"
 var draft_appearance:=0
@@ -22,15 +31,15 @@ const ACCENT := Color("9c3e55")
 func setup(owner_game: Node) -> void:
 	game=owner_game
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var shade:=ColorRect.new()
+	shade=ColorRect.new()
 	shade.color=Color("111e30b8")
 	add_child(shade)
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var center:=CenterContainer.new()
+	center=CenterContainer.new()
 	add_child(center)
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var panel:=PanelContainer.new()
-	panel.custom_minimum_size=Vector2(790,480)
+	panel.custom_minimum_size=Vector2(1020,640)
 	var style:=StyleBoxFlat.new()
 	style.bg_color=PAPER
 	style.border_width_top=5
@@ -55,25 +64,33 @@ func setup(owner_game: Node) -> void:
 	title_label=label("",28)
 	title_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	top.add_child(title_label)
-	top.add_child(button("Закрыть  ·  Esc",close_menu))
+	back_button=button("Закрыть  ·  Esc",back)
+	top.add_child(back_button)
 	var rule:=HSeparator.new()
 	card.add_child(rule)
-	var nav:=HBoxContainer.new()
+	nav=HBoxContainer.new()
 	card.add_child(nav)
 	for pair in [["Смена","pause"],["Сохранить","save"],["Загрузить","load"],["Инвентарь","inventory"],["Журнал","journal"],["Задания","missions"],["Каталог","catalog"],["Заказ","orders"],["Настройки","settings"]]:
 		var key: String=pair[1]
 		nav.add_child(button(pair[0],func():show_tab(key)))
+	body_scroll=ScrollContainer.new()
+	body_scroll.custom_minimum_size.y=480
+	body_scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+	body_scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL
+	card.add_child(body_scroll)
 	body=VBoxContainer.new()
-	body.size_flags_vertical=Control.SIZE_EXPAND_FILL
+	body.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	body.add_theme_constant_override("separation",7)
-	card.add_child(body)
+	body_scroll.add_child(body)
 	footer=label("",14)
 	card.add_child(footer)
+	title_screen=TitleScreen.new();add_child(title_screen);move_child(title_screen,0);title_screen.setup(self)
 	hide()
 func label(value: String, size: int=17) -> Label:
 	var l:=Label.new()
 	l.text=value
 	l.add_theme_color_override("font_color",INK)
+	l.add_theme_font_override("font",TitleScreen.REGULAR if size<22 else TitleScreen.BOLD)
 	l.add_theme_font_size_override("font_size",size)
 	return l
 func button(value: String, callback: Callable) -> Button:
@@ -81,6 +98,7 @@ func button(value: String, callback: Callable) -> Button:
 	b.text=value
 	b.custom_minimum_size=Vector2(0,34)
 	b.add_theme_font_size_override("font_size",15)
+	b.add_theme_font_override("font",TitleScreen.BOLD)
 	for state in ["normal","hover","pressed","focus","disabled"]:
 		var box:=StyleBoxFlat.new()
 		box.bg_color=Color("e6ded2") if state=="normal" else Color("cdd7de")
@@ -111,26 +129,56 @@ func close_menu() -> void:
 	awaiting_key=""
 	pending_action=""
 	selected_item=-1
+	leave_after_save=false
+	front=false
+	title_screen.hide()
 	hide()
 	Input.mouse_mode=mouse_before
+func back()->void:
+	if awaiting_key!="":
+		awaiting_key="";refresh();return
+	if front:
+		if tab=="home":return
+		if tab=="intro":close_menu();return
+		show_tab("home");return
+	if leave_after_save and tab=="save":show_tab("leave");return
+	if tab=="leave":show_tab("pause");return
+	close_menu()
+
 func clear_body() -> void:
 	for child in body.get_children():
 		body.remove_child(child)
 		child.queue_free()
 func show_tab(which: String) -> void:
 	tab=which
+	if which!="save":leave_after_save=false
+	body_scroll.scroll_vertical=0
+	if which=="home":front=true
 	awaiting_key=""
 	pending_action=""
 	selected_item=-1
 	refresh()
 func refresh() -> void:
+	var scroll_position:=body_scroll.scroll_vertical
 	clear_body()
-	footer.text="Активный слот %s  ·  %s  %s МСК" % [str(game.settings.active_slot+1),game.session.date_text(),game.session.time_text()]
+	title_screen.hide()
+	if front and tab!="home":title_screen.backdrop()
+	center.visible=tab!="home"
+	shade.visible=tab!="home"
+	nav.visible=not front
+	back_button.text="Назад  ·  Esc" if front or tab=="leave" else "Закрыть  ·  Esc"
+	body_scroll.set_deferred("scroll_vertical",scroll_position)
+	footer.text=("%s  ·  %s МСК"%[game.session.date_text(),game.session.time_text()]) if front else ("%s  ·  %s  %s МСК" % ["Слот "+str(game.settings.active_slot+1) if game.slot_armed else "Без активной записи",game.session.date_text(),game.session.time_text()])
 	match tab:
 		"save","load":slots()
 		"inventory":inventory()
 		"journal":journal_view()
 		"settings":settings_view()
+		"general":general_view()
+		"audio":audio_view()
+		"access":access_view()
+		"leave":leave_view()
+		"quit":quit_view()
 		"display":display_view()
 		"catalog":catalog_view()
 		"orders":orders_view()
@@ -199,6 +247,7 @@ func pause_view() -> void:
 	body.add_child(label(game.session.date_text()+"  /  "+game.session.period(),23))
 	body.add_child(label("Заказ: %d из 9 операций завершено" % game.step))
 	body.add_child(button("Продолжить работу",close_menu))
+	body.add_child(button("Главное меню",func():show_tab("leave")))
 	body.add_child(button("Безопасность / журнал происшествий",func():show_tab("incidents")))
 	body.add_child(label("Время, производство и движение приостановлены."))
 	if game.career.state.active:
@@ -236,7 +285,8 @@ func slots() -> void:
 		if not list.is_empty():
 			var entry=list[0]
 			var stamp:=Time.get_datetime_string_from_unix_time(int(entry.time/1000.0)+10800,true)
-			info="%s МСК  ·  этап %d/9%s" % [stamp,entry.data[5],"  /  авто" if entry.auto else ""]
+			var person:String=entry.data[20].name if entry.data[0]>=10 and entry.data[20].active else "Свободный цех"
+			info="%s  ·  %s МСК  ·  этап %d/9%s" % [person,stamp,entry.data[5],"  /  авто" if entry.auto else ""]
 			if entry.backup:info+="  /  резерв"
 		var l:=label("Слот %d   |   %s" % [slot+1,info],16)
 		l.size_flags_horizontal=Control.SIZE_EXPAND_FILL
@@ -277,6 +327,8 @@ func confirm_slot() -> void:
 	var action:=pending_action
 	pending_action=""
 	if success and action!="delete":
+		if action=="save" and leave_after_save:
+			game.restart();show_tab("home");return
 		close_menu()
 		game.notify_player("Смена сохранена" if action=="save" else "Смена восстановлена")
 	else:
@@ -314,32 +366,66 @@ func journal_view() -> void:
 	for i in range(game.session.journal.size()-1,-1,-1):
 		var e=game.session.journal[i]
 		list.add_child(label(e.time+"   /   "+e.message,16))
-func settings_view() -> void:
-	title_label.text="Настройки игры"
-	var auto_line:=HBoxContainer.new()
-	body.add_child(auto_line)
-	auto_line.add_child(label("Автосохранение (реальное время)  "))
+func option_style(btn:Button,active:bool,fill:=true)->Button:
+	if fill:btn.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	btn.custom_minimum_size.y=40
+	if active:
+		var style:=StyleBoxFlat.new();style.bg_color=ACCENT
+		style.content_margin_left=12;style.content_margin_right=12;style.content_margin_top=6;style.content_margin_bottom=6
+		for state in ["normal","disabled","hover","pressed"]:btn.add_theme_stylebox_override(state,style)
+		for state in ["font_color","font_disabled_color","font_hover_color","font_pressed_color","font_focus_color"]:btn.add_theme_color_override(state,PAPER)
+	return btn
+
+func settings_nav()->void:
+	var line:=HBoxContainer.new();body.add_child(line)
+	for pair in [["Графика","display"],["Звук","audio"],["Управление","settings"],["Игра","general"],["Доступность","access"]]:
+		var key:String=pair[1];var btn:=button(pair[0],func():show_tab(key))
+		btn.disabled=tab==key;line.add_child(option_style(btn,tab==key))
+
+func general_view()->void:
+	title_label.text="Настройки / игра";settings_nav()
+	body.add_child(label("Автосохранение",20))
+	var auto_line:=HBoxContainer.new();body.add_child(auto_line)
 	for interval in [0,5,10,15]:
-		var b:=button(("Выкл." if interval==0 else "%d мин" % interval)+( " ✓" if game.settings.autosave_minutes==interval else ""),func():
-			game.settings.autosave_minutes=interval
-			game.settings.save()
-			game.reset_autosave_timer()
-			refresh())
-		auto_line.add_child(b)
-	var grid:=GridContainer.new()
-	grid.columns=2
-	grid.add_theme_constant_override("h_separation",12)
-	grid.add_theme_constant_override("v_separation",3)
-	var scroll:=ScrollContainer.new();scroll.custom_minimum_size.y=300;body.add_child(scroll)
-	grid.size_flags_horizontal=Control.SIZE_EXPAND_FILL;scroll.add_child(grid)
+		var b:=button(("Выкл." if interval==0 else "%d мин"%interval)+(" ✓" if game.settings.autosave_minutes==interval else ""),func():
+			game.settings.autosave_minutes=interval;game.settings.save();game.reset_autosave_timer();refresh())
+		auto_line.add_child(option_style(b,game.settings.autosave_minutes==interval))
+	body.add_child(wrap_label("Интервал считается в реальном времени. Автозапись выполняется только во время игры в выбранном слоте.",16))
+
+func slider_setting(key:String,title:String,low:int,high:int,step:int)->void:
+	var st=game.settings
+	var line:=HBoxContainer.new();body.add_child(line)
+	var cap:=label("%s: %d%%"%[title,st.get(key)],17);cap.custom_minimum_size.x=300;line.add_child(cap)
+	var slider:=HSlider.new();slider.min_value=low;slider.max_value=high;slider.step=step;slider.value=st.get(key)
+	slider.size_flags_horizontal=Control.SIZE_EXPAND_FILL;slider.custom_minimum_size.y=32;line.add_child(slider)
+	slider.value_changed.connect(func(v):st.set(key,int(v));cap.text="%s: %d%%"%[title,int(v)];display_apply())
+
+func audio_view()->void:
+	title_label.text="Настройки / звук";settings_nav()
+	slider_setting("volume","Общая громкость",0,100,5)
+	body.add_child(wrap_label("Регулирует все звуки игры, включая оборудование и эффекты. Значение 0 отключает звук.",16))
+
+func access_view()->void:
+	title_label.text="Настройки / доступность";settings_nav()
+	var st=game.settings
+	for pair in [["subtitles","Субтитры"],["large_subtitles","Крупные субтитры"],["reduced_motion","Уменьшение движения"]]:
+		var key:String=pair[0];body.add_child(button(pair[1]+(" ✓" if st.get(key) else " —"),func():st.set(key,not st.get(key));display_apply();refresh()))
+	body.add_child(wrap_label("Уменьшение движения отключает искры и покачивание рук. Важные подсказки остаются видимыми при отключённых субтитрах.",16))
+	body.add_child(button("Восстановить настройки звука и доступности",func():st.reset_access();display_apply();refresh()))
+
+func settings_view()->void:
+	title_label.text="Настройки / управление";settings_nav()
+	slider_setting("sensitivity","Чувствительность мыши",50,200,10)
+	body.add_child(wrap_label("Выбери действие и нажми новую клавишу. Esc отменяет назначение.",15))
+	var grid:=GridContainer.new();grid.columns=2
+	grid.add_theme_constant_override("h_separation",12);grid.add_theme_constant_override("v_separation",4);body.add_child(grid)
 	for action in game.settings.DEFAULTS:
-		var desc: String=game.settings.LABELS[action]+"  /  "+game.settings.key_name(action)
+		var desc:String=game.settings.LABELS[action]+"  /  "+game.settings.key_name(action)
 		if action==awaiting_key:desc="Нажми новую клавишу…"
 		var b:=button(desc,func():awaiting_key=action;refresh())
-		b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		grid.add_child(b)
-	body.add_child(button("Графика, звук и доступность",func():show_tab("display")))
-	body.add_child(button("Вернуть стандартное управление",func():game.settings.reset_keys();game.settings.save();game.refresh_help();awaiting_key="";refresh()))
+		b.size_flags_horizontal=Control.SIZE_EXPAND_FILL;grid.add_child(b)
+	body.add_child(button("Вернуть стандартное управление",func():game.settings.reset_keys();game.settings.sensitivity=100;display_apply();game.refresh_help();awaiting_key="";refresh()))
+
 func receive_key(code: int) -> bool:
 	if awaiting_key=="":return false
 	if code==KEY_ESCAPE:awaiting_key="";refresh();return true
@@ -354,13 +440,35 @@ func receive_key(code: int) -> bool:
 
 func home_view()->void:
 	title_label.text="WHEEL WORKS"
-	body.add_child(label("ПЕРВАЯ СМЕНА",30))
-	body.add_child(label("От стажёра до владельца производства.",20))
-	body.add_child(label("Промышленный симулятор  /  Альфа 0.19.0",15))
-	body.add_child(button("Новая карьера",func():show_tab("profile")))
-	body.add_child(button("Загрузить сохранение",func():show_tab("load")))
-	body.add_child(button("Свободный цех",close_menu))
-	body.add_child(button("Выход",func():get_tree().quit()))
+	title_screen.refresh()
+
+func continue_latest()->void:
+	var slot:int=title_screen.resume_slot
+	if slot>=0 and game.load_slot(slot):
+		close_menu();game.notify_player("Смена восстановлена")
+	else:show_tab("load")
+
+func start_free()->void:
+	game.restart()
+	close_menu()
+
+func leave_view()->void:
+	title_label.text="Вернуться в главное меню?"
+	body.add_child(wrap_label("Несохранённые изменения будут потеряны. Существующие сохранения останутся на месте.",19))
+	body.add_child(button("Сохранить и выйти",func():leave_after_save=true;show_tab("save")))
+	body.add_child(button("Выйти без сохранения",func():game.restart();show_tab("home")))
+	body.add_child(button("Вернуться в смену",func():show_tab("pause")))
+
+func quit_view()->void:
+	title_label.text="Выйти из Wheel Works?"
+	body.add_child(button("Выйти из игры",func():get_tree().quit()))
+	body.add_child(button("Главное меню",func():show_tab("home")))
+
+func free_slot()->int:
+	for slot in 3:
+		if not game.store.has_files(slot):return slot
+	return -1
+
 func profile_view()->void:
 	title_label.text="Личное дело / новый сотрудник"
 	var line:=HBoxContainer.new();body.add_child(line)
@@ -375,11 +483,16 @@ func profile_view()->void:
 	for text in ["Стойка","Ходьба","Бег"]:gait.add_item(text)
 	gait.select(0 if preview_speed==0. else (1 if preview_speed<2. else 2));gait.item_selected.connect(func(i):preview_speed=[0.,1.4,2.7][i]);body.add_child(gait)
 	body.add_child(label("07:45 · Первый рабочий день. Начало на проходной.",17))
-	body.add_child(label("Новая карьера сбросит несохранённую текущую смену.",14))
+	body.add_child(wrap_label("Карьера начнётся в свободном слоте %d."%(free_slot()+1) if free_slot()>=0 else "Все слоты заняты. Новая карьера останется без автосохранения до ручной записи в выбранный слот.",15))
+	if not front:body.add_child(wrap_label("Новая карьера сбросит несохранённую текущую смену.",14))
 	body.add_child(button("Начать первый день",func():
 		if draft_name.strip_edges().is_empty():footer.text="Введи имя.";return
 		game.restart()
-		if game.career.start(draft_name,draft_appearance):show_tab("intro")
+		if game.career.start(draft_name,draft_appearance):
+			var slot:=free_slot()
+			var saved:bool=slot>=0 and game.save_to_slot(slot)
+			show_tab("intro")
+			if not saved:footer.text="Карьера пока не сохранена. Выбери слот через меню сохранения."
 		else:footer.text="Проверь имя персонажа."))
 func mission_view()->void:
 	title_label.text="Журнал заданий"
@@ -874,21 +987,27 @@ func tender_view()->void:
 func display_apply()->void:
 	game.apply_display_settings();game.settings.save()
 func display_view()->void:
-	title_label.text="Графика, звук и доступность"
+	title_label.text="Настройки / графика";settings_nav()
 	var st=game.settings
 	body.add_child(label("Качество 3D",19))
 	var r:=HBoxContainer.new();body.add_child(r)
 	for i in 3:
-		r.add_child(button(["Низкое","Среднее","Высокое"][i]+(" ✓" if st.quality==i else ""),func():st.quality=i;display_apply();refresh()))
+		r.add_child(option_style(button(["Низкое","Среднее","Высокое"][i]+(" ✓" if st.quality==i else ""),func():st.quality=i;display_apply();refresh()),st.quality==i))
 	body.add_child(wrap_label("Низкое: без теней и искр. Среднее: тени солнца, 2× MSAA. Высокое: тени рабочих светильников, 4× MSAA.",14))
+	body.add_child(label("Режим экрана",19))
 	var r2:=HBoxContainer.new();body.add_child(r2)
-	for pair in [["subtitles","Субтитры"],["large_subtitles","Крупный текст"],["reduced_motion","Меньше движения"]]:
-		var key:String=pair[0]
-		r2.add_child(button(pair[1]+(" ✓" if st.get(key) else " —"),func():st.set(key,not st.get(key));display_apply();refresh()))
-	for pair in [["sensitivity","Чувствительность мыши",50,200,10],["volume","Громкость",0,100,5]]:
-		var key:String=pair[0];var line:=HBoxContainer.new();body.add_child(line)
-		var cap:=label("%s: %d%%"%[pair[1],st.get(key)],16);cap.custom_minimum_size.x=270;line.add_child(cap)
-		var slider:=HSlider.new();slider.min_value=pair[2];slider.max_value=pair[3];slider.step=pair[4];slider.value=st.get(key);slider.size_flags_horizontal=Control.SIZE_EXPAND_FILL;slider.custom_minimum_size.y=28;line.add_child(slider)
-		slider.value_changed.connect(func(v):st.set(key,int(v));cap.text="%s: %d%%"%[pair[1],int(v)];display_apply())
-	body.add_child(wrap_label("Важные подсказки остаются видимыми даже при отключённых субтитрах. При уменьшении движения убираются искры и покачивание рук.",14))
-	body.add_child(button("К управлению",func():show_tab("settings")))
+	for i in 2:
+		r2.add_child(option_style(button(["Оконный","Полноэкранный"][i]+(" ✓" if st.window_mode==i else ""),func():st.window_mode=i;display_apply();refresh()),st.window_mode==i))
+	body.add_child(label("Размер окна",19))
+	var res:=HBoxContainer.new();body.add_child(res)
+	for i in st.WINDOW_SIZES.size():
+		var dims:Vector2i=st.WINDOW_SIZES[i]
+		var btn:=button("%d × %d"%[dims.x,dims.y]+(" ✓" if st.window_preset==i else ""),func():st.window_preset=i;display_apply();refresh())
+		btn.disabled=st.window_mode==1
+		res.add_child(option_style(btn,st.window_preset==i))
+	body.add_child(label("Ограничение частоты кадров",19))
+	var r3:=HBoxContainer.new();body.add_child(r3)
+	for rate in [30,60,120,0]:
+		r3.add_child(option_style(button(("Без ограничения" if rate==0 else "%d FPS"%rate)+(" ✓" if st.frame_limit==rate else ""),func():st.frame_limit=rate;display_apply();refresh()),st.frame_limit==rate))
+	body.add_child(button("Вертикальная синхронизация"+(" ✓" if st.vsync else " —"),func():st.vsync=not st.vsync;display_apply();refresh()))
+	body.add_child(button("Восстановить графические настройки",func():st.reset_display();display_apply();refresh()))

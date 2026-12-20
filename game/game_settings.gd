@@ -4,6 +4,11 @@ const LABELS := {"move_forward":"Вперёд","move_back":"Назад","move_le
 var bindings := DEFAULTS.duplicate()
 var autosave_minutes := 5
 var active_slot := 0
+const WINDOW_SIZES=[Vector2i(1280,720),Vector2i(1440,900),Vector2i(1920,1080)]
+var window_preset:=1
+var window_mode:=0 # window / fullscreen
+var frame_limit:=60 # 0 = unlimited
+var vsync:=true
 var quality:=1 # 0 low / 1 medium / 2 high
 var subtitles:=true
 var large_subtitles:=false
@@ -36,6 +41,11 @@ func read() -> void:
 		if interval in [0,5,10,15]:autosave_minutes=interval
 		active_slot=clampi(int(cfg.get_value("general","slot",0)),0,2)
 		quality=clampi(int(cfg.get_value("display","quality",1)),0,2)
+		window_mode=clampi(int(cfg.get_value("display","window_mode",0)),0,1)
+		window_preset=clampi(int(cfg.get_value("display","window_preset",1)),0,WINDOW_SIZES.size()-1)
+		frame_limit=int(cfg.get_value("display","frame_limit",60))
+		if frame_limit not in [0,30,60,120]:frame_limit=60
+		vsync=bool(cfg.get_value("display","vsync",true))
 		subtitles=bool(cfg.get_value("access","subtitles",true))
 		large_subtitles=bool(cfg.get_value("access","large_subtitles",false))
 		reduced_motion=bool(cfg.get_value("access","reduced_motion",false))
@@ -66,7 +76,13 @@ func save() -> bool:
 	cfg.set_value("general","autosave",autosave_minutes)
 	cfg.set_value("general","slot",active_slot)
 	cfg.set_value("display","quality",quality)
+	for k in ["window_mode","window_preset","frame_limit","vsync"]:cfg.set_value("display",k,get(k))
 	for k in ["subtitles","large_subtitles","reduced_motion","sensitivity","volume"]:cfg.set_value("access",k,get(k))
 	for action in bindings:cfg.set_value("keys",action,bindings[action])
 	return cfg.save(path)==OK
 func key_name(action: String) -> String:return OS.get_keycode_string(bindings[action])
+
+func reset_display()->void:
+	quality=1;window_mode=0;window_preset=1;frame_limit=60;vsync=true
+func reset_access()->void:
+	subtitles=true;large_subtitles=false;reduced_motion=false;sensitivity=100;volume=80

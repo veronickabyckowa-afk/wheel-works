@@ -44,6 +44,7 @@ var session := Session.new()
 var store := Store.new()
 var settings := Settings.new()
 var menu: Control
+var last_window_preset:=-1
 var help: Label
 var time_label: Label
 var subtitles_label:Label
@@ -262,7 +263,7 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		if menu.receive_key(event.physical_keycode):get_viewport().set_input_as_handled()
 		elif event.physical_keycode==KEY_ESCAPE:
-			menu.close_menu()
+			menu.back()
 			get_viewport().set_input_as_handled()
 
 func pressed(event: InputEvent, action: String) -> bool:
@@ -532,7 +533,7 @@ func restart():
 	if is_instance_valid(subtitles_label):subtitles_label.hide()
 	reset_autosave_timer()
 	step=0
-	busy=0
+	busy=0.0
 	spindle.rotation=Vector3.ZERO
 	fines=0
 	helmet=true
@@ -562,6 +563,18 @@ func speak(message:String,essential:bool=true)->void:
 	elif essential:notify_player(message)
 
 func apply_display_settings()->void:
+	Engine.max_fps=settings.frame_limit
+	if DisplayServer.get_name()!="headless":
+		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if settings.vsync else DisplayServer.VSYNC_DISABLED)
+		var mode:=DisplayServer.WINDOW_MODE_FULLSCREEN if settings.window_mode==1 else DisplayServer.WINDOW_MODE_WINDOWED
+		var changed:bool=DisplayServer.window_get_mode()!=mode
+		if changed:DisplayServer.window_set_mode(mode)
+		if mode==DisplayServer.WINDOW_MODE_WINDOWED and (changed or last_window_preset!=settings.window_preset):
+			var available:=DisplayServer.screen_get_usable_rect(DisplayServer.window_get_current_screen()).size
+			var requested:Vector2i=settings.WINDOW_SIZES[settings.window_preset]
+			var factor:=minf(1.,minf(float(available.x)/requested.x,float(available.y-45)/requested.y))
+			DisplayServer.window_set_size(Vector2i(Vector2(requested)*maxf(.3,factor)))
+			last_window_preset=settings.window_preset
 	get_viewport().msaa_3d=[Viewport.MSAA_DISABLED,Viewport.MSAA_2X,Viewport.MSAA_4X][settings.quality]
 	daylight_sun.shadow_enabled=settings.quality>0
 	for lamp in art.task_lights:lamp.shadow_enabled=settings.quality==2

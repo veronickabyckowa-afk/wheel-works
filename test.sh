@@ -33,6 +33,7 @@ run probation_test.gd
 run facility_test.gd
 run art_test.gd
 run shop_design_test.gd
+run front_end_test.gd
 run worker_realism_test.gd
 run management_test.gd
 run logistics_test.gd

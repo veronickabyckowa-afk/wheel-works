@@ -8,6 +8,7 @@ var windows:StandardMaterial3D
 var powered:=true
 var last_sky:=-1.
 var boards:=0
+var prop_groups:Array[String]=[]
 
 func finish(id:String,hex:String,metal:=.12,rough:=.61)->StandardMaterial3D:
 	var m:=StandardMaterial3D.new()
@@ -17,7 +18,7 @@ func finish(id:String,hex:String,metal:=.12,rough:=.61)->StandardMaterial3D:
 	finishes[id]=m
 	return m
 
-func piece(p:Vector3,size:Vector3,id:String,angle:=0.,tube:=false)->void:
+func piece(p:Vector3,size:Vector3,id:String,angle:=0.,tube:=false,upright:=false)->void:
 	if not batches.has(id):
 		var tool:=SurfaceTool.new()
 		tool.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -27,7 +28,7 @@ func piece(p:Vector3,size:Vector3,id:String,angle:=0.,tube:=false)->void:
 	var mesh:Mesh=unit
 	if tube:
 		mesh=round_bar
-		basis=basis*Basis(Vector3.RIGHT,PI*.5)
+		if not upright:basis=basis*Basis(Vector3.RIGHT,PI*.5)
 	var xf:=Transform3D(basis*Basis.from_scale(size),p)
 	batches[id].append_from(mesh,0,xf)
 
@@ -167,6 +168,9 @@ func setup(hall:Node3D)->void:
 	lettering(Vector3(6.7,5.48,.35),0.,"ЦЕХ   01",.58)
 	for x in [-1.79,1.79]:
 		piece(Vector3(x,2.11,.255),Vector3(.036,4.12,.029),"strip")
+	var props=preload("res://shop_props.gd").new()
+	props.setup(self)
+	prop_groups=props.groups.duplicate()
 	for id in batches:
 		var part:=MeshInstance3D.new()
 		part.name="Finish_"+id
