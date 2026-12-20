@@ -68,7 +68,8 @@ func mark(id:String,text:String,p:Vector3,rot:float=0.)->void:
 	geo.box(n,Vector3.ZERO,Vector3(.95,.33,.045),"navy")
 	geo.box(n,Vector3(0,-p.y*.5,0),Vector3(.065,p.y,.055),"navy")
 	geo.box(n,Vector3(0,-p.y+.023,0),Vector3(.24,.046,.16),"dark")
-	geo.text_plate(n,Vector3(0,0,.027),text,27,.0014)
+	geo.box(n,Vector3(-.44,0,.024),Vector3(.065,.33,.007),"red")
+	geo.text_plate(n,Vector3(.028,0,.032),text,48,.00175)
 	targets[id]=geo.target(n,"career:"+id,Vector3(0,0,.045),Vector3(.95,.36,.15))
 func build_yard()->void:
 	block(Vector3(0,-.13,5.3),Vector3(18,.26,10.6),"asphalt")

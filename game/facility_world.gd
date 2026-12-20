@@ -30,7 +30,17 @@ func setup(owner:Node,hall:Node3D,hud:CanvasLayer)->void:
 func block(p:Vector3,s:Vector3,mat:String="plaster")->void:geo.box(self,p,s,mat);geo.body(self,p,s)
 func interact_target(id:String,p:Vector3,rot:float=0.)->void:
 	var n:=geo.node(self,p);n.rotation.y=rot;geo.box(n,Vector3.ZERO,Vector3(.32,.23,.055),"blue")
-	geo.text_plate(n,Vector3(0,0,.033),LABELS.get(id,Economy.NAMES.get(id,id)),19,.0012)
+	var key:="computer" if id=="computer_floor" else id.trim_suffix("_back")
+	var caption:String=LABELS.get(key,Economy.NAMES.get(key,key))
+	if id=="computer_floor":
+		geo.box(n,Vector3(0,-.685,-.042),Vector3(.072,1.37,.071),"dark")
+		geo.box(n,Vector3(0,-1.34,-.042),Vector3(.26,.06,.23),"steel")
+		geo.box(n,Vector3(0,0,.03),Vector3(.29,.194,.006),"dark")
+		geo.box(n,Vector3(0,.068,.035),Vector3(.26,.009,.004),"red")
+		geo.text_plate(n,Vector3(0,.012,.04),"МАСТЕР",32,.0012)
+		geo.text_plate(n,Vector3(0,-.046,.04),"УПРАВЛЕНИЕ ЦЕХОМ",15,.001)
+	else:
+		geo.text_plate(n,Vector3(0,0,.034),caption,19,minf(.0012,.021/caption.length()))
 	targets[id]=geo.target(n,"facility:"+id,Vector3(0,0,.055),Vector3(.36,.26,.055))
 func sliding(id:String,p:Vector3,size:Vector3)->void:
 	var n:=geo.node(self,p);door_mesh[id]=geo.box(n,Vector3.ZERO,size,"blue");doors[id]=geo.body(n,Vector3.ZERO,size)

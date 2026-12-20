@@ -1,6 +1,7 @@
 extends Node3D
 const Model=preload("res://practice_model.gd")
 const Materials=preload("res://art_material.gd")
+var design:=preload("res://shop_design.gd").new()
 var geo:=Model.new()
 var game:Node
 var cache:Dictionary={}
@@ -15,6 +16,8 @@ func setup(owner:Node,hall:Node3D)->void:
 	game=owner;add_child(geo);geo.setup()
 	for pair in [["cream","d4c7b3"],["navy","283a50"],["burgundy","713646"],["concrete","a59a89"],["paper","eee6d4"],["brass","b69c74"],["tyre","2a2a2b"],["window","536574"]]:
 		geo.material(pair[0],pair[1],.12,.62)
+	add_child(design)
+	design.setup(hall)
 	retexture(hall)
 	# Lathe machines were reparented before the hall material pass.
 	for group in game.lathe_detail.groups:retexture(group)
@@ -57,10 +60,14 @@ func retexture(root:Node)->void:
 				var key:=name+kind
 				if not cache.has(key):
 					var copy:StandardMaterial3D=m.duplicate()
-					if kind=="concrete":copy.albedo_color=Color("aaa092")
-					if "Lower walls" in name:copy.albedo_color=Color("a98b82")
-					if "Garnet" in name:copy.albedo_color=Color("714653")
-					if "Ultramarine" in name:copy.albedo_color=Color("405b79")
+					if kind=="concrete":copy.albedo_color=Color("938e85")
+					if name in ["Bone","Offwhite industrial enamel"]:copy.albedo_color=Color("e2d7c5")
+					if "Lower walls" in name:copy.albedo_color=Color("3b5069")
+					if "Beech" in name:copy.albedo_color=Color("a98d71")
+					if "Roof /" in name:copy.albedo_color=Color("919ba4")
+					if "Ink" in name:copy.albedo_color=Color("27364a")
+					if "Garnet" in name:copy.albedo_color=Color("803750")
+					if "Ultramarine" in name:copy.albedo_color=Color("305574")
 					Materials.apply_to(copy,kind,1.4 if kind=="concrete" else 3.8)
 					cache[key]=copy
 				child.set_surface_override_material(i,cache[key])
@@ -82,7 +89,7 @@ func build_floor()->void:
 	for p in [Vector3(-6.25,.004,-7.2),Vector3(-6.25,.004,-11.2),Vector3(-6.25,.004,-15.2),Vector3(-5.3,.004,-19.2),Vector3(-5.4,.004,-23.5),Vector3(-5.3,.004,-31.0),Vector3(4.5,.004,-2.8),Vector3(5.1,.004,-28.3),Vector3(20,.004,-9.6)]:
 		var plane:=PlaneMesh.new();plane.size=Vector2(1.8,1.2);var m:=MeshInstance3D.new();m.mesh=plane;m.material_override=stain;add_child(m);m.position=p;wear.append(m)
 func build_facade()->void:
-	# Coherent brick / muted indigo / ivory identity. Orange only for work PPE.
+	# Coherent brick / muted indigo / ivory identity. Shared with interior wayfinding.
 	for x in [-5.4,5.4]:
 		geo.box(self,Vector3(x,4.35,.13),Vector3(7.05,3.8,.08),"cream")
 		geo.box(self,Vector3(x,1.7,.15),Vector3(7.05,1.6,.09),"burgundy")
@@ -136,10 +143,17 @@ func build_office()->void:
 	for i in 4:geo.ring(self,Vector3(5.5+i*.20,4.47,-33.05),.09,.044,.07,"steel")
 func build_lighting()->void:
 	# Task luminaires have separate color temperatures and shadow budget.
+	var diffuser:=geo.material("diffuser","f8ecd5",0.,.42)
+	diffuser.emission_enabled=true
+	diffuser.emission=Color("fff1d2")
+	diffuser.emission_energy_multiplier=1.5
 	for p in [Vector3(-6.2,2.62,-8),Vector3(-6.2,2.62,-12),Vector3(-6.2,2.62,-16),Vector3(-5.3,2.9,-20.2),Vector3(-5.4,2.8,-24.3),Vector3(-5.3,3.1,-32),Vector3(4.75,2.8,-3.45),Vector3(6.55,3.2,-22.3),Vector3(5.1,2.8,-29.3),Vector3(4.2,2.7,-32.1),Vector3(7.4,2.6,-31.7)]:
 		geo.box(self,p,Vector3(.56,.08,.20),"dark")
-		geo.box(self,p+Vector3(0,-.045,0),Vector3(.46,.018,.15),"white")
-		var l:=SpotLight3D.new();add_child(l);l.position=p+Vector3(0,-.08,0);l.rotation.x=-PI/2;l.spot_range=4.;l.spot_angle=55.;l.light_energy=1.5;l.light_color=Color("fff1df") if p.x<0 else Color("dde9ff");task_lights.append(l)
+		geo.box(self,p+Vector3(0,-.045,0),Vector3(.46,.018,.15),"diffuser")
+		var top:=3.6 if p.z< -28. else 6.57
+		for side in [-1,1]:
+			geo.cylinder(self,Vector3(p.x+side*.21,(p.y+top)*.5,p.z),.008,top-p.y,"dark",Vector3.ZERO,8)
+		var l:=SpotLight3D.new();add_child(l);l.position=p+Vector3(0,-.08,0);l.rotation.x=-PI/2;l.spot_range=4.;l.spot_angle=55.;l.light_energy=2.1;l.light_color=Color("fff1df") if p.x<0 else Color("dde9ff");task_lights.append(l)
 	game.daylight_sun.shadow_enabled=true
 func build_effects()->void:
 	for id in ["weld","grind","laser"]:
@@ -184,6 +198,13 @@ func tick(dt:float)->void:
 			for i in 12:
 				var age:=fposmod(clock*2.+i*.093,1.);var angle:=i*2.399
 				n.get_child(i).position=Vector3(cos(angle)*age*.36,.08+age*.48-age*age*.54,sin(angle)*age*.30)
-	for l in task_lights:l.light_energy=1.5 if game.facility.state.power else 0.
+	var on:bool=game.facility.state.power
+	if design.powered!=on:
+		design.switch_lights(on)
+		geo.colors.diffuser.emission_energy_multiplier=1.5 if on else 0.
+		for lamp in task_lights:lamp.light_energy=2.1 if on else 0.
+		for lamp in game.ceiling_lamps:lamp.visible=on
+		for lamp in game.lathe_detail.get_children():
+			if lamp is SpotLight3D:lamp.visible=on
 func mute()->void:
 	for a in emitters.values():a.stop()

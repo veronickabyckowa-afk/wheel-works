@@ -50,6 +50,7 @@ var subtitles_label:Label
 var subtitle_until:=0
 var world_env: Environment
 var daylight_sun: DirectionalLight3D
+var ceiling_lamps:Array[OmniLight3D]=[]
 var autosave_deadline := 0
 var slot_armed := false
 var last_snapshot_ms := 0
@@ -88,7 +89,11 @@ func _ready() -> void:
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("d5dce1")
 	env.ambient_light_energy = 0.55
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	env.tonemap_exposure=1.06
+	env.adjustment_enabled=true
+	env.adjustment_contrast=1.035
+	env.adjustment_saturation=.96
 	env_node.environment = env
 	world_env=env
 	add_child(env_node)
@@ -105,15 +110,15 @@ func _ready() -> void:
 			lamp.position=Vector3(x,6.35 if x<10 else 5.1,-y)
 			lamp.omni_range=10.
 			lamp.omni_attenuation=0.8
-			lamp.light_energy=2.3
-			lamp.light_color=Color("f2f4f7")
-			add_child(lamp)
+			lamp.light_energy=1.87
+			lamp.light_color=Color("fff0d9") if x<10. else Color("deebff")
+			add_child(lamp);ceiling_lamps.append(lamp)
 	for x in [-5.5,0.,5.5]:
 		var lamp := OmniLight3D.new()
 		lamp.position=Vector3(x,6.40,-33.0)
 		lamp.omni_range=7.
 		lamp.light_energy=1.6
-		add_child(lamp)
+		add_child(lamp);ceiling_lamps.append(lamp)
 	player=CharacterBody3D.new()
 	player.collision_mask=1|4|8
 	player.position=Vector3(0,0,-1.0)
@@ -136,11 +141,20 @@ func _ready() -> void:
 	var hud := CanvasLayer.new()
 	add_child(hud)
 	var title := Label.new()
-	title.text="WHEEL WORKS     /     Смена  /  0.18.0"
-	title.position=Vector2(26,22)
+	title.text="WHEEL WORKS     /     ЦЕХ  01"
+	title.position=Vector2(26,14)
 	title.add_theme_font_size_override("font_size",20)
 	title.add_theme_color_override("font_shadow_color",Color.BLACK)
-	title.add_theme_constant_override("shadow_outline_size",3)
+	var badge:=StyleBoxFlat.new()
+	badge.bg_color=Color("172638ef")
+	badge.border_color=Color("b74a66")
+	badge.border_width_left=5
+	badge.content_margin_left=15
+	badge.content_margin_right=15
+	badge.content_margin_top=3
+	badge.content_margin_bottom=3
+	title.add_theme_stylebox_override("normal",badge)
+	title.add_theme_color_override("font_color",Color("fff5df"))
 	hud.add_child(title)
 	help = Label.new()
 	refresh_help()
@@ -165,9 +179,12 @@ func _ready() -> void:
 	order.position=Vector2(26,787)
 	order.add_theme_font_size_override("font_size",22)
 	var panel=StyleBoxFlat.new()
-	panel.bg_color=Color("202638")
+	panel.bg_color=Color("172638ed")
 	panel.border_color=Color("b83e58")
-	panel.border_width_left=7
+	panel.border_width_left=5
+	panel.content_margin_left=10
+	panel.content_margin_right=12
+	order.add_theme_color_override("font_color",Color("fff5df"))
 	panel.content_margin_top=12
 	panel.content_margin_bottom=12
 	order.add_theme_stylebox_override("normal",panel)
@@ -558,7 +575,10 @@ func update_daylight() -> void:
 	if not is_instance_valid(daylight_sun):return
 	var factor:=session.daylight()
 	daylight_sun.light_energy=lerpf(.04,.75,factor)
-	world_env.ambient_light_energy=lerpf(.22,.55,factor)
+	world_env.ambient_light_energy=lerpf(.26,.51,factor)
+	world_env.ambient_light_color=Color("8da5cb").lerp(Color("dbe4f3"),factor)
+	daylight_sun.light_color=Color("f2d3bb").lerp(Color("fff3db"),factor)
+	if is_instance_valid(art):art.design.daytime(factor)
 	world_env.background_color=Color("19283d").lerp(Color("9da6b1"),factor)
 	daylight_sun.rotation_degrees.x=lerpf(-12,-63,sin(clampf((session.minute_of_day()/60.0-6)/12.0,0,1)*PI))
 	time_label.text="%s  ·  %s МСК  ·  %s  ·  Слот %d" % [session.date_text(),session.time_text(),session.period(),settings.active_slot+1]

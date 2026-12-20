@@ -31,10 +31,16 @@ static func maps(kind:String)->Array:
 					v=.88+.05*fine+.06*f;h=.15*fine+.18*f;r=.81+.12*fine
 				"concrete":
 					var pits:=pow(maxf(0.,fine),3.)
-					v=.90+.11*f-.13*pits;h=.28*f-.21*pits;r=.85+.10*f
+					var aggregate:=smoothstep(.41,.72,absf(fine))
+					v=.91+.115*f-.15*pits-.064*aggregate
+					h=.22*f-.18*pits+.052*aggregate
+					r=.74+.13*f+.09*aggregate
 				"paint":
 					var speck:=pow(maxf(0.,fine),5.)
-					v=.94+.055*f-.13*speck;h=.12*f-.16*speck;r=.54+.15*f+.13*speck
+					var flecks:=smoothstep(.55,.69,fine)*smoothstep(.14,.41,f)
+					v=.95+.05*f-.11*speck-.18*flecks
+					h=.09*f-.15*speck-.12*flecks
+					r=.48+.12*f+.13*speck+.21*flecks
 			heights[y*SIZE+x]=h;v=clampf(v,.47,1.);r=clampf(r,.12,.98)
 			image.set_pixel(x,y,Color(v,v,v,1.));rough.set_pixel(x,y,Color(r,r,r,1.))
 	for y in SIZE:

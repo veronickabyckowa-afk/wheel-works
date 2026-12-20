@@ -23,7 +23,7 @@ func setup(owner_game: Node) -> void:
 	game=owner_game
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var shade:=ColorRect.new()
-	shade.color=Color("151c28df")
+	shade.color=Color("111e30b8")
 	add_child(shade)
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var center:=CenterContainer.new()
@@ -33,6 +33,10 @@ func setup(owner_game: Node) -> void:
 	panel.custom_minimum_size=Vector2(790,480)
 	var style:=StyleBoxFlat.new()
 	style.bg_color=PAPER
+	style.border_width_top=5
+	style.border_color=ACCENT
+	style.shadow_size=14
+	style.shadow_color=Color("0c19293a")
 	style.content_margin_left=32
 	style.content_margin_right=32
 	style.content_margin_top=24
@@ -79,7 +83,8 @@ func button(value: String, callback: Callable) -> Button:
 	b.add_theme_font_size_override("font_size",15)
 	for state in ["normal","hover","pressed","focus","disabled"]:
 		var box:=StyleBoxFlat.new()
-		box.bg_color=Color("dfd7ce") if state=="normal" else Color("c4b8ac")
+		box.bg_color=Color("e6ded2") if state=="normal" else Color("cdd7de")
+		if state=="pressed":box.bg_color=Color("b5c4d2")
 		if state=="disabled":box.bg_color=Color("e9e3da")
 		box.content_margin_left=12
 		box.content_margin_right=12
@@ -350,8 +355,8 @@ func receive_key(code: int) -> bool:
 func home_view()->void:
 	title_label.text="WHEEL WORKS"
 	body.add_child(label("ПЕРВАЯ СМЕНА",30))
-	body.add_child(label("Из стажёра в владельца производства.",20))
-	body.add_child(label("Промышленный симулятор  /  Альфа 0.16.0",15))
+	body.add_child(label("От стажёра до владельца производства.",20))
+	body.add_child(label("Промышленный симулятор  /  Альфа 0.19.0",15))
 	body.add_child(button("Новая карьера",func():show_tab("profile")))
 	body.add_child(button("Загрузить сохранение",func():show_tab("load")))
 	body.add_child(button("Свободный цех",close_menu))
