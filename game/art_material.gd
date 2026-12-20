@@ -17,6 +17,14 @@ static func maps(kind:String)->Array:
 			var coarse:float=n.get_noise_3d(cos(a)*48.+cos(b)*39.,sin(a)*48.,sin(b)*39.)
 			var v:=.92+f*.08+fine*.025;var h:=f*.3+fine*.15;var r:=.82
 			match kind:
+				"leather":
+					var pore:=smoothstep(.21,.6,fine)
+					v=.93+.06*coarse-.105*pore;h=.12*coarse-.25*pore;r=.73+.15*pore+.06*f
+				"paper":
+					v=.96+.025*coarse+.012*fine;h=.018*coarse+.025*fine;r=.91+.03*coarse
+				"ceramic":
+					var speck:=smoothstep(.26,.65,fine)
+					v=.97+.028*coarse-.105*speck;h=.04*coarse-.09*speck;r=.54+.17*speck+.05*fine
 				"skin":
 					v=.98+.012*fine;h=.018*fine;r=.65+.06*f
 				"wood":
@@ -25,6 +33,7 @@ static func maps(kind:String)->Array:
 					v=.91-.14*latewood+.039*grain+f*.065;h=.20*grain+.10*coarse;r=.76+.12*latewood+.06*f
 				"steel":
 					var grain:=sin(b*74.+sin(a*2.)*.19+coarse*.16);var scratches:=pow(maxf(0.,sin(b*103.+sin(a*4.)*.23)),18.)*smoothstep(-.17,.20,coarse)
+					scratches+=.21*pow(maxf(0.,sin(a*29.+b*48.+f*.4)),22.)*smoothstep(.0,.32,coarse)
 					v=.96+.025*grain-.12*scratches+.02*fine;h=.045*grain-.15*scratches+.04*fine;r=.38+.21*scratches+.08*coarse
 				"cast":
 					var pores:=smoothstep(.24,.57,fine)
@@ -35,8 +44,9 @@ static func maps(kind:String)->Array:
 					var fibre:=sin(a*83.+coarse*4.)*fine
 					v=.92+.07*coarse+.04*fibre;h=.15*fibre+.08*coarse;r=.88+.07*fine
 				"cloth":
-					var weave:=sin(a*95.)*sin(b*95.)
-					v=.91+.065*weave+.035*f;h=.18*weave+.12*f;r=.87+.06*weave
+					var warp:=sin(a*78.+.23*cos(b*39.));var weft:=sin(b*82.+.18*cos(a*41.))
+					var weave:=.6*warp*weft+.4*sin(a*66.+b*66.)
+					v=.94+.039*weave+.035*f;h=.16*weave+.12*f;r=.87+.06*weave
 				"rubber":
 					var pores:=smoothstep(.24,.56,fine)
 					v=.94+.025*coarse-.095*pores;h=.11*fine-.17*pores;r=.81+.12*pores

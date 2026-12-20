@@ -26,7 +26,8 @@ func run():
 		if child is MeshInstance3D and child.skin!=null:
 			assert(child.skin.get_bind_count()==s.menu.preview_rig.skeleton.get_bone_count())
 			mesh_count+=1
-	assert(mesh_count==5)
+	# Jacket, separate hip/waist bridge, two sleeves, two trousers.
+	assert(mesh_count==6)
 	s.menu.show_tab("intro");assert(s.menu.title_label.text=="21 декабря / 07:45")
 	s.menu.close_menu()
 	assert(not q.begin("",0) and not q.begin("Аня",5))
@@ -97,3 +98,4 @@ func aim(s:Node,target:Node3D,p:Vector3)->void:
 	await physics_frame
 func press(s:Node,key:int)->void:
 	var event:=InputEventKey.new();event.pressed=true;event.physical_keycode=key;s._unhandled_input(event)
+

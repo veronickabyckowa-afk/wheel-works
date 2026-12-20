@@ -397,13 +397,33 @@ func slider_setting(key:String,title:String,low:int,high:int,step:int)->void:
 	var line:=HBoxContainer.new();body.add_child(line)
 	var cap:=label("%s: %d%%"%[title,st.get(key)],17);cap.custom_minimum_size.x=300;line.add_child(cap)
 	var slider:=HSlider.new();slider.min_value=low;slider.max_value=high;slider.step=step;slider.value=st.get(key)
-	slider.size_flags_horizontal=Control.SIZE_EXPAND_FILL;slider.custom_minimum_size.y=32;line.add_child(slider)
+	slider.size_flags_horizontal=Control.SIZE_EXPAND_FILL;slider.custom_minimum_size.y=32
+	for pair in [["slider","d3c9be"],["grabber_area","84334b"],["grabber_area_highlight","a14b62"]]:
+		var bar:=StyleBoxFlat.new();bar.bg_color=Color(pair[1]);bar.content_margin_top=3;bar.content_margin_bottom=3;bar.set_corner_radius_all(3);slider.add_theme_stylebox_override(pair[0],bar)
+	# A high-contrast thumb that remains legible on the cream settings panel.
+	var img:=Image.create(20,20,false,Image.FORMAT_RGBA8)
+	for y in 20:
+		for x in 20:
+			var d:=Vector2(x-9.5,y-9.5).length();var c:=Color("84334b") if d<6.5 else Color("f3eee7")
+			c.a=1.-smoothstep(8.7,9.5,d);img.set_pixel(x,y,c)
+	var knob:=ImageTexture.create_from_image(img)
+	slider.add_theme_icon_override("grabber",knob);slider.add_theme_icon_override("grabber_highlight",knob)
+	line.add_child(slider)
 	slider.value_changed.connect(func(v):st.set(key,int(v));cap.text="%s: %d%%"%[title,int(v)];display_apply())
 
 func audio_view()->void:
 	title_label.text="Настройки / звук";settings_nav()
 	slider_setting("volume","Общая громкость",0,100,5)
-	body.add_child(wrap_label("Регулирует все звуки игры, включая оборудование и эффекты. Значение 0 отключает звук.",16))
+	slider_setting("machine_volume","Оборудование",0,100,5)
+	slider_setting("ambience_volume","Окружение",0,100,5)
+	slider_setting("music_volume","Музыка",0,100,5)
+	slider_setting("effects_volume","Шаги и эффекты",0,100,5)
+	slider_setting("voice_volume","Голоса",0,100,5)
+	var st=game.settings
+	var fallback:=button("Системное чтение диалогов"+(" ✓" if st.system_voice else " —"),func():st.system_voice=not st.system_voice;display_apply();refresh())
+	fallback.disabled=not game.art.mixer.voice.available();body.add_child(fallback)
+	body.add_child(wrap_label("Системное чтение доступно при установленном русском голосе ОС; записи персонажей используются автоматически.",14))
+	body.add_child(button("Восстановить настройки звука",func():game.settings.reset_audio();display_apply();refresh()))
 
 func access_view()->void:
 	title_label.text="Настройки / доступность";settings_nav()

@@ -178,7 +178,8 @@ func setup(job:String,variant:int=0,person:int=-1)->void:
 	geo.colors.skin_tint.vertex_color_use_as_albedo=true
 	geo.colors.skin_tint.roughness=.64
 	geo.colors.skin_tint.albedo_texture=Real.complexion(identity)
-	geo.colors.skin_tint.metallic_specular=.28
+	geo.colors.skin_tint.metallic_specular=.20
+	geo.colors.skin_tint.roughness=.72
 	geo.colors.skin_tint.texture_repeat=false
 	ArtMaterial.apply_to(geo.colors.skin,"skin",7.,false)
 	geo.material("hair_tint","ffffff",0.,.86);geo.colors.hair_tint.vertex_color_use_as_albedo=true;geo.colors.hair_tint.cull_mode=BaseMaterial3D.CULL_DISABLED
@@ -188,8 +189,11 @@ func setup(job:String,variant:int=0,person:int=-1)->void:
 	geo.material("stitch","747579",0.,.96)
 	geo.material("sole","29272a",0.,.83)
 	geo.colors.uniform.roughness=.91
+	geo.colors.uniform.metallic_specular=.22
 	geo.colors.uniform.vertex_color_use_as_albedo=true
-	ArtMaterial.apply_to(geo.colors.uniform,"cloth",11.,false)
+	ArtMaterial.apply_to(geo.colors.uniform,"cloth",18.,false)
+	ArtMaterial.apply_to(geo.colors.collar,"cloth",18.,false)
+	geo.colors.uniform.normal_scale=.36
 	ArtMaterial.apply_to(geo.colors.leather,"rubber",8.,false)
 	ArtMaterial.apply_to(geo.colors.glove,"cloth",10.,false)
 	geo.material("hat","e8e5db" if job in ["mentor","director"] else ("793448" if job in ["casting","weld"] else "244970"),.05,.43)
@@ -208,28 +212,33 @@ func setup(job:String,variant:int=0,person:int=-1)->void:
 	geo.box(chest,Vector3(.002,.281,.126),Vector3(.006,.021,.004),"zip",Vector3(-.22,0,.15))
 	for j in 17:geo.box(chest,Vector3(0,.004+j*.017,.129),Vector3(.009,.004,.002),"zip")
 	for side in [-1,1]:
-		geo.box(chest,Vector3(side*.115,.137,.116),Vector3(.095,.094,.007),"uniform",Vector3(0,side*.22,0))
+		tailored_pocket(chest,side)
 		for j in 7:
-			geo.box(chest,Vector3(side*.115-.038+j*.012,.094,.126),Vector3(.007,.0015,.0018),"stitch",Vector3(0,side*.22,0))
+			geo.box(chest,Vector3(side*.115-.038+j*.012,.103,.119-absf(side*.115-.038+j*.012)*.10),Vector3(.005,.0013,.0015),"stitch",Vector3(0,side*.22,0))
 		for j in 7:
-			geo.box(chest,Vector3(side*.115+.044,.100+j*.012,.119),Vector3(.0015,.007,.0018),"stitch",Vector3(0,side*.22,0))
-		geo.box(chest,Vector3(side*.115,.183,.127),Vector3(.101,.021,.009),"collar",Vector3(0,side*.22,0))
-		geo.cylinder(chest,Vector3(side*.115,.177,.135),.006,.004,"zip",Vector3(PI/2,0,0),12)
-		geo.box(hips,Vector3(side*.135,-.012,.077),Vector3(.045,.15,.006),"collar",Vector3(0,side*.55,0))
+			geo.box(chest,Vector3(side*.150,.105+j*.010,.091),Vector3(.0013,.005,.0015),"stitch",Vector3(0,side*.30,0))
+		geo.box(chest,Vector3(side*.112,.178,.114),Vector3(.087,.014,.006),"collar",Vector3(0,side*.30,0))
+		geo.cylinder(chest,Vector3(side*.112,.172,.122),.004,.003,"zip",Vector3(PI/2,0,0),12)
+		geo.box(hips,Vector3(side*.135,.007,.070),Vector3(.028,.085,.003),"collar",Vector3(0,side*.55,side*.15))
 		for j in 9:geo.box(chest,Vector3(side*.179,.045+j*.027,.060),Vector3(.002,.014,.002),"stitch",Vector3(0,side*.3,0))
-	geo.box(hips,Vector3(0,.015,.109),Vector3(.062,.034,.012),"collar")
+	geo.box(hips,Vector3(0,.016,.111),Vector3(.040,.027,.005),"collar")
+	geo.box(hips,Vector3(0,.016,.115),Vector3(.021,.017,.003),"zip")
 	if job in ["casting","weld"]:
 		geo.material("apron","64463d" if job=="casting" else "443b38",0.,.9)
-		var apron:=Anatomy.loft([[-.43,.144,.012,.104],[-.24,.15,.015,.120],[-.06,.153,.015,.127],[.11,.156,.016,.134],[.28,.116,.009,.118]],36)
-		geo.mesh(chest,apron,Vector3(0,0,.032),"apron")
+		geo.colors.apron.cull_mode=BaseMaterial3D.CULL_DISABLED
+		ArtMaterial.apply_to(geo.colors.apron,"leather",13.,false)
+		geo.mesh(chest,apron_mesh(),Vector3.ZERO,"apron")
 		for side in [-1,1]:
 			var x:float=side*.095
 			geo.colors.leather.cull_mode=BaseMaterial3D.CULL_DISABLED
 			geo.mesh(chest,apron_strap(side),Vector3.ZERO,"leather")
 			geo.cylinder(chest,Vector3(x,.252,.161),.006,.005,"zip",Vector3(PI/2,0,0),16)
 	if job=="warehouse" or identity==7:
-		for side in [-1,1]:geo.box(chest,Vector3(side*.126,.15,.125),Vector3(.032,.27,.012),"reflect",Vector3(0,side*.20,0))
-		geo.box(chest,Vector3(0,.045,.135),Vector3(.32,.021,.012),"reflect")
+		for side in [-1,1]:
+			for j in 9:
+				var y:=.072+j*.024;geo.box(chest,Vector3(side*.124,y,.103+.012*sin(j*.28)),Vector3(.031,.025,.003),"reflect",Vector3(0,side*.36,0))
+		for j in 13:
+			var x:float=(j-6)*.024;geo.box(chest,Vector3(x,.049,.119-.22*x*x/.15),Vector3(.025,.020,.003),"reflect",Vector3(0,x*2.,0))
 	if job in ["mentor","director"]:
 		geo.box(chest,Vector3(-.119,.235,.124),Vector3(.081,.031,.009),"white",Vector3(0,-.17,0))
 		geo.text_plate(chest,Vector3(-.119,.236,.130),"WW",18,.00085,true)
@@ -312,7 +321,9 @@ func setup(job:String,variant:int=0,person:int=-1)->void:
 			geo.box(foot,Vector3(0,.021-j*.005,z),Vector3(.058,.003,.004),"collar",Vector3(0,.20 if j%2==0 else -.20,0))
 		geo.box(foot,Vector3(0,.030,-.049),Vector3(.040,.049,.008),"leather")
 		geo.box(foot,Vector3(0,-.043,.152),Vector3(.077,.013,.005),"sole")
-		for j in 5:geo.box(foot,Vector3(0,-.085,-.048+j*.042),Vector3(.109,.006,.019),"rubber")
+		for j in 5:
+			for x in [-.028,.028]:geo.box(foot,Vector3(x,-.085,-.048+j*.042),Vector3(.047,.006,.019),"rubber")
+		geo.mesh(foot,Anatomy.loft([[-.055,.052,.075,.09],[-.045,.055,.077,.09],[-.027,.051,.070,.084],[-.016,.046,.054,.072]],32),Vector3.ZERO,"sole")
 	build_clothing()
 	build_work_tools()
 	var stature:float=[1.035,1.045,1.01,.985,1.04,1.055,1.02,1.045,.99,1.02,.975,1.065][identity]
@@ -472,7 +483,32 @@ func animate(dt:float,speed:float,mode:String="idle",target:Vector3=Vector3.INF,
 
 # Seamless sleeves/trousers with smoothly blended bone weights. Each row is
 # [x,y,z,half_width,half_depth,primary_bone,secondary_bone,secondary_weight].
-func fabric_surface(rows:Array)->void:
+func apron_mesh()->ArrayMesh:
+	var st:=SurfaceTool.new();st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for row in 30:
+		for col in 24:
+			for ij in [[row,col],[row+1,col],[row+1,col+1],[row,col],[row+1,col+1],[row,col+1]]:
+				var y:=float(ij[0])/30.;var u:=float(ij[1])/24.;var x:=2.*u-1.
+				var width:=lerpf(.147,.12,smoothstep(.63,1.,y))
+				var z:=.163-.026*x*x+.007*sin(x*9.+y*4.)*(1.-y)*.8
+				var hem:=.005*cos(x*PI)*smoothstep(.12,0.,y)
+				st.set_uv(Vector2(u,y));st.add_vertex(Vector3(x*width,-.43+y*.71+hem,z))
+	st.generate_normals();st.index();return st.commit()
+
+func tailored_pocket(parent:Node3D,side:int)->void:
+	var st:=SurfaceTool.new();st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for row in 9:
+		for col in 10:
+			for ij in [[row,col],[row+1,col],[row+1,col+1],[row,col],[row+1,col+1],[row,col+1]]:
+				var y:=float(ij[0])/9.;var u:=float(ij[1])/10.
+				var width:=.043*lerpf(.72,1.,smoothstep(0.,.26,y))
+				var x:=side*.109+(u-.5)*width*2.
+				var depth:=.125*sqrt(maxf(.04,1.-pow(x/.208,2.)))+.005+.004*sin(PI*y)*sin(PI*u)
+				st.set_color(Color(1.,1.,1.));st.add_vertex(Vector3(x,.102+y*.068,depth))
+	st.generate_normals();st.index()
+	geo.mesh(parent,st.commit(),Vector3.ZERO,"uniform")
+
+func fabric_surface(rows:Array,garment:String="jacket")->void:
 	var st:=SurfaceTool.new();st.begin(Mesh.PRIMITIVE_TRIANGLES);st.set_material(geo.colors.uniform)
 	var segments:=40
 	if rows[0][1]<rows[-1][1]:rows.reverse()
@@ -482,25 +518,40 @@ func fabric_surface(rows:Array)->void:
 		for k in 3:
 			var t:=float(k)/3.;var r:Array=a.duplicate()
 			for j in 5:r[j]=lerpf(a[j],b[j],t)
-			# Keep compatible weight pairs; rest geometry is continuous across the joint.
-			if a[5]==b[5] and a[6]==b[6]:r[7]=lerpf(a[7],b[7],t)
-			elif t>.5:r[5]=b[5];r[6]=b[6];r[7]=b[7]
+			var weights:Dictionary={}
+			for source in [[a,1.-t],[b,t]]:
+				var row:Array=source[0];var blend:float=source[1]
+				for part in [[row[5],1.-row[7]],[row[6],row[7]]]:
+					var id:int=bones[part[0]]
+					weights[id]=weights.get(id,0.)+part[1]*blend
+			r.append(weights)
 			refined.append(r)
-	refined.append(rows[-1]);rows=refined
+	var last:Array=rows[-1].duplicate();last.append({bones[last[5]]:1.-last[7],bones[last[6]]:last[7]});refined.append(last);rows=refined
 	for i in rows.size()-1:
 		for j in segments:
 			for ij in [[i,j],[i+1,j],[i+1,j+1],[i,j],[i+1,j+1],[i,j+1]]:
 				var r:Array=rows[ij[0]]
 				var t:float=TAU*float(ij[1]%segments)/segments
-				var w:float=r[7]
-				st.set_bones(PackedInt32Array([bones[r[5]],bones[r[6]],0,0]))
-				st.set_weights(PackedFloat32Array([1.-w,w,0.,0.]))
-				var fold:float=.022*sin(t*5.+r[1]*39.)+.013*cos(t*11.-r[1]*75.)
-				var wrinkle:float=1.+fold
-				var tint:=clampf(.96+.035*sin(t*4.+r[1]*19.)+.025*cos(t*13.-r[1]*77.),.84,1.)
-				st.set_color(Color(tint,tint,tint,1.))
+				var ids:=PackedInt32Array([0,0,0,0]);var weights:=PackedFloat32Array([0.,0.,0.,0.]);var k:=0
+				for id in r[8]:
+					ids[k]=id;weights[k]=r[8][id];k+=1
+				st.set_bones(ids);st.set_weights(weights)
+				var limb:bool=str(r[5]).begins_with("arm") or str(r[5]).begins_with("fore") or str(r[5]).begins_with("thigh") or str(r[5]).begins_with("shin")
+				var leg:bool=str(r[5]).begins_with("thigh") or str(r[5]).begins_with("shin")
+				var fold_y:float=.48 if leg else 1.055 if limb else .99
+				var crease:=exp(-pow((r[1]-fold_y)/(.13 if limb else .19),2.))
+				var diagonal:=sin((r[1]-fold_y)*91.+3.5*sin(t*2.+identity*.4))
+				var fold:=.012*sin(t*5.+r[1]*39.+identity*.3)+.008*cos(t*11.-r[1]*75.)+crease*diagonal*.057
+				var seam:=pow(maxf(0.,cos(t)),54.)+pow(maxf(0.,-cos(t)),54.)
+				var wrinkle:=1.+fold+seam*.013
+				var body_fit:float=[1.0,1.0,.95,.94,1.07,1.05,.97,1.02,.97,.99,.94,1.03][identity]
+				var radius_x:float=r[3]*(lerpf(1.,body_fit,smoothstep(.8,1.07,r[1])) if not limb else body_fit)
+				var tint:=clampf(.96+.045*fold*10.-.055*seam-.028*cos(t*3.+r[1]*13.),.78,1.)
+				var tone:=Color(tint,tint,tint,1.)
+				if leg or garment=="waist":tone*=Color(.81,.85,.90,1.) if identity in [0,2,6,7,9] else Color(.87,.90,.93,1.)
+				st.set_color(tone)
 				st.set_uv(Vector2(float(ij[1])/segments,r[1]*2.))
-				st.add_vertex(Vector3(r[0]+cos(t)*r[3]*wrinkle,r[1],r[2]+sin(t)*r[4]*wrinkle))
+				st.add_vertex(Vector3(r[0]+cos(t)*radius_x*wrinkle,r[1],r[2]+sin(t)*r[4]*wrinkle))
 	st.generate_normals();st.index()
 	var mi:=MeshInstance3D.new();mi.mesh=st.commit();mi.material_override=geo.colors.uniform;add_child(mi)
 	var skin:=Skin.new()
@@ -508,10 +559,10 @@ func fabric_surface(rows:Array)->void:
 	mi.skin=skin;mi.skeleton=mi.get_path_to(skeleton)
 func build_clothing()->void:
 	fabric_surface([
-		[0,.77,0,.001,.001,"hips","chest",0.],
-		[0,.79,0,.145,.096,"hips","chest",0.],
-		[0,.86,0,.165,.111,"hips","chest",0.],
-		[0,.94,0,.160,.106,"hips","chest",.13],
+		[0,.937,0,.001,.001,"hips","chest",.1],
+		[0,.94,0,.163,.109,"hips","chest",.1],
+		[0,.955,0,.166,.111,"hips","chest",.15],
+		[0,.979,0,.158,.106,"hips","chest",.28],
 		[0,1.04,0,.145,.103,"hips","chest",.62],
 		[0,1.15,0,.172,.12,"chest","hips",0.],
 		[0,1.25,0,.195,.122,"chest","hips",0.],
@@ -519,6 +570,14 @@ func build_clothing()->void:
 		[0,1.37,0,.145,.095,"chest","hips",0.],
 		[0,1.405,0,.066,.059,"chest","neck",.15],
 		[0,1.412,0,.001,.001,"neck","chest",0.]])
+	fabric_surface([
+		[0,.822,0,.001,.001,"hips","thighL",.0],
+		[0,.837,-.003,.155,.095,"hips","thighL",.0],
+		[0,.865,-.004,.172,.102,"hips","chest",.0],
+		[0,.902,0,.171,.108,"hips","chest",.0],
+		[0,.934,0,.159,.105,"hips","chest",.0],
+		[0,.952,0,.155,.104,"hips","chest",.0],
+		[0,.965,0,.001,.001,"hips","chest",.0]],"waist")
 	for side in [-1,1]:
 		var suffix:="L" if side<0 else "R"
 		var a:="arm"+suffix;var f:="fore"+suffix;var th:="thigh"+suffix;var sh:="shin"+suffix
@@ -527,9 +586,9 @@ func build_clothing()->void:
 			[side*.177,1.362,0,.032,.039,a,"chest",.70],
 			[side*.190,1.348,0,.052,.061,a,"chest",.55],
 			[side*.201,1.325,0,.066,.074,a,"chest",.36],
-			[side*.215,1.28,0,.072,.077,a,"chest",.12],
-			[side*.224,1.20,0,.067,.068,a,f,0.],
-			[side*.223,1.12,0,.058,.061,a,f,.15],
+			[side*.215,1.28,0,.064,.071,a,"chest",.12],
+			[side*.220,1.20,0,.059,.064,a,f,0.],
+			[side*.220,1.12,0,.051,.056,a,f,.15],
 			[side*.218,1.055,0,.053,.055,a,f,.5],
 			[side*.217,1.00,0,.052,.054,f,a,.12],
 			[side*.217,.93,0,.046,.048,f,a,0.],
@@ -537,13 +596,14 @@ func build_clothing()->void:
 			[side*.215,.80,0,.037,.039,f,a,0.],
 			[side*.215,.795,0,.001,.001,f,a,0.]])
 		fabric_surface([
-			[side*.09,.91,0,.001,.001,th,"hips",1.],
+			[side*.09,.932,0,.001,.001,th,"hips",1.],
+			[side*.086,.907,0,.084,.096,th,"hips",.94],
 			[side*.084,.875,0,.092,.102,th,"hips",.80],
 			[side*.092,.81,0,.093,.101,th,"hips",.40],
 			[side*.102,.71,0,.084,.093,th,sh,0.],
-			[side*.103,.60,0,.073,.079,th,sh,0.],
+			[side*.103,.60,.008,.072,.078,th,sh,0.],
 			[side*.103,.51,0,.066,.067,th,sh,.22],
-			[side*.101,.45,0,.062,.064,th,sh,.50],
+			[side*.101,.45,.013,.059,.068,th,sh,.50],
 			[side*.098,.39,0,.063,.070,sh,th,.12],
 			[side*.097,.29,0,.065,.071,sh,th,0.],
 			[side*.099,.19,0,.053,.054,sh,th,0.],

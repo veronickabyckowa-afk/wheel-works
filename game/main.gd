@@ -316,7 +316,7 @@ func _unhandled_input(event:InputEvent) -> void:
 func _physics_process(delta:float) -> void:
 	if not is_instance_valid(player):return
 	if end_screen.visible or menu.visible:
-		if is_instance_valid(art):art.mute()
+		if is_instance_valid(art):art.mute();art.mixer.menu_tick(delta)
 		handling.pause(true)
 		return
 	handling.pause(false)
@@ -562,6 +562,7 @@ func notify_player(message: String) -> void:
 	until_ms=Time.get_ticks_msec()+2700
 
 func speak(message:String,essential:bool=true)->void:
+	if is_instance_valid(art):art.mixer.voice.speak(message)
 	if settings.subtitles:
 		subtitles_label.text=message;subtitles_label.show()
 		subtitle_until=Time.get_ticks_msec()+maxi(4500,message.length()*55)
@@ -588,6 +589,7 @@ func apply_display_settings()->void:
 	if not settings.subtitles:subtitles_label.hide()
 	AudioServer.set_bus_mute(0,settings.volume==0)
 	AudioServer.set_bus_volume_db(0,linear_to_db(maxf(.001,settings.volume/100.)))
+	art.mixer.apply()
 
 func update_daylight() -> void:
 	if not is_instance_valid(daylight_sun):return

@@ -14,6 +14,8 @@ func nodes(n:Node,result:Array)->void:
 			entry.kind="panel";entry.color=n.get_theme_stylebox("panel").bg_color.to_html();result.append(entry)
 		elif n is HSeparator:
 			entry.kind="rule";result.append(entry)
+		elif n is HSlider:
+			entry.kind="slider";entry.value=(n.value-n.min_value)/(n.max_value-n.min_value);result.append(entry)
 		elif n is Label or n is Button:
 			entry.kind="button" if n is Button else "label"
 			entry.text=n.text;entry.font_size=n.get_theme_font_size("font_size")
@@ -33,7 +35,7 @@ func run():
 	game.menu.open_menu("home")
 	await process_frame;await process_frame
 	var data:Dictionary={}
-	for page in ["home","display"]:
+	for page in ["home","display","audio"]:
 		game.menu.show_tab(page)
 		await process_frame;await process_frame
 		var items:Array=[];nodes(game.menu,items);data[page]=items

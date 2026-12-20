@@ -27,6 +27,10 @@ def render(key,items):
             rect(x,y,w,5,"#9c3e55")
         elif kind=="rule":
             rect(x,y+h/2,w,1,"#b8b2a9",.7)
+        elif kind=="slider":
+            rect(x,y+h/2-3,w,6,"#d3c9be",1,3)
+            rect(x,y+h/2-3,w*item["value"],6,"#84334b",1,3)
+            out.append(f'<circle cx="{x+w*item["value"]}" cy="{y+h/2}" r="9" fill="#f3eee7" stroke="#84334b" stroke-width="2"/><circle cx="{x+w*item["value"]}" cy="{y+h/2}" r="5.5" fill="#84334b"/>')
         elif kind in ("button","label"):
             if kind=="button":
                 c,o=color(item["bg"]);rect(x,y,w,h,c,o)

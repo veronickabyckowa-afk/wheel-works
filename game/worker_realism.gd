@@ -23,7 +23,7 @@ static func eye_center(identity:int)->Vector3:
 	ensure()
 	var v:Array=IDENTITIES[identity%IDENTITIES.size()]
 	return vec(source.head.eyes[int(v[0])]).lerp(vec(source.head.eyes[2]),v[1])+Vector3(0.,-.0016,0.)
-const EYES:=[1.11,1.14,1.18,1.2,1.08,1.11,1.09,1.21,1.18,1.18,1.23,1.14]
+const EYES:=[1.07,1.10,1.13,1.14,1.05,1.07,1.06,1.15,1.12,1.12,1.15,1.10]
 const CHIN:=[.95,1.06,1.02,.92,.89,1.08,1.055,.95,1.015,1.,.96,1.04]
 const NOSE:=[1.27,.91,.85,.82,1.32,1.14,1.07,.88,1.17,1.01,.78,1.22]
 static func position(i:int,id:int)->Vector3:
@@ -183,9 +183,9 @@ static func fibre_map()->Texture2D:
 	var rng:=RandomNumberGenerator.new()
 	rng.seed=64
 	for x in 256:
-		var value:=rng.randf_range(.66,.97)
+		var value:=rng.randf_range(.75,.99)
 		for y in 128:
-			var v:=value+.026*sin(TAU*(3.*y/128.+x*.42))
+			var v:=value+.041*sin(TAU*(3.*y/128.+x*.42))+.018*cos(TAU*(9.*y/128.+x*.15))
 			img.set_pixel(x,y,Color(v,v,v))
 	img.generate_mipmaps()
 	cache.fibres=ImageTexture.create_from_image(img)
@@ -290,6 +290,18 @@ static func complexion(id:int)->Texture2D:
 			var strength:=smoothstep(67.,52.,ax)*smoothstep(96.,81.,y)*smoothstep(-76.,-58.,y)
 			var noise:=rng.randf_range(.0,.046)*strength
 			var col:=Color.WHITE.darkened(noise)
+			# Distinct fine complexion features, limited to facial UV inside the forehead/cheeks.
+			var age:float=[.7,.24,.14,.08,.51,.86,1.,.22,.10,.08,.03,.17][id]
+			var forehead:=smoothstep(33.,8.,ax)*smoothstep(112.,90.,y)
+			var age_line:=0.
+			for row in 3:
+				var center_y:=85.+row*6.5+1.5*sin(x*.13+row)
+				age_line=maxf(age_line,exp(-pow((y-center_y)/.9,2.))*forehead)
+			var temple:=smoothstep(42.,62.,ax)*smoothstep(19.,33.,y)*smoothstep(70.,52.,y)
+			var crease:=exp(-pow((y-(48.-.38*(ax-44.)))/.85,2.))*temple
+			col=col.darkened((age_line*.10+crease*.16)*age)
+			if id in [3,7,10] and rng.randf()<.012 and y>13. and y<44. and ax<52.:
+				col=col.lerp(Color("b88972"),.31*strength)
 			if y>52. and y<86. and ax>8. and ax<59.:
 				var t:=clampf((ax-10.)/46.,0.,1.)
 				var arch:float=[3.,4.,5.,8.,3.,4.,6.,5.,5.,3.,6.,2.][id]

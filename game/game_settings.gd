@@ -15,6 +15,12 @@ var large_subtitles:=false
 var reduced_motion:=false
 var sensitivity:=100
 var volume:=80
+var machine_volume:=75
+var ambience_volume:=65
+var music_volume:=45
+var effects_volume:=75
+var voice_volume:=80
+var system_voice:=false
 var path := "user://settings.cfg"
 func apply() -> void:
 	for action in bindings:
@@ -51,6 +57,9 @@ func read() -> void:
 		reduced_motion=bool(cfg.get_value("access","reduced_motion",false))
 		sensitivity=clampi(int(cfg.get_value("access","sensitivity",100)),50,200)
 		volume=clampi(int(cfg.get_value("access","volume",80)),0,100)
+		for k in ["machine_volume","ambience_volume","music_volume","effects_volume","voice_volume"]:
+			set(k,clampi(int(cfg.get_value("audio",k,get(k))),0,100))
+		system_voice=bool(cfg.get_value("audio","system_voice",false))
 		var used: Array=[]
 		var candidate: Dictionary={}
 		# Preserve explicit existing assignments before filling defaults for new actions.
@@ -78,6 +87,8 @@ func save() -> bool:
 	cfg.set_value("display","quality",quality)
 	for k in ["window_mode","window_preset","frame_limit","vsync"]:cfg.set_value("display",k,get(k))
 	for k in ["subtitles","large_subtitles","reduced_motion","sensitivity","volume"]:cfg.set_value("access",k,get(k))
+	for k in ["machine_volume","ambience_volume","music_volume","effects_volume","voice_volume"]:cfg.set_value("audio",k,get(k))
+	cfg.set_value("audio","system_voice",system_voice)
 	for action in bindings:cfg.set_value("keys",action,bindings[action])
 	return cfg.save(path)==OK
 func key_name(action: String) -> String:return OS.get_keycode_string(bindings[action])
@@ -85,4 +96,6 @@ func key_name(action: String) -> String:return OS.get_keycode_string(bindings[ac
 func reset_display()->void:
 	quality=1;window_mode=0;window_preset=1;frame_limit=60;vsync=true
 func reset_access()->void:
-	subtitles=true;large_subtitles=false;reduced_motion=false;sensitivity=100;volume=80
+	subtitles=true;large_subtitles=false;reduced_motion=false;sensitivity=100;volume=80;reset_audio()
+func reset_audio()->void:
+	volume=80;machine_volume=75;ambience_volume=65;music_volume=45;effects_volume=75;voice_volume=80;system_voice=false

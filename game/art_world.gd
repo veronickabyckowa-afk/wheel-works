@@ -13,12 +13,18 @@ var probes:Array=[]
 var clock:=0.
 var motion:=preload("res://machine_motion.gd").new()
 var sounds:Dictionary={}
+var finish_pass:=preload("res://finish_world.gd").new()
+var mixer:=preload("res://sound_mix.gd").new()
 func setup(owner:Node,hall:Node3D)->void:
 	game=owner;add_child(geo);geo.setup()
 	for pair in [["cream","d4c7b3"],["navy","283a50"],["burgundy","713646"],["concrete","a59a89"],["paper","eee6d4"],["brass","b69c74"],["tyre","2a2a2b"],["window","536574"]]:
 		geo.material(pair[0],pair[1],.12,.62)
 	add_child(design)
 	design.setup(hall)
+	for id in design.finishes:
+		var mat:StandardMaterial3D=design.finishes[id]
+		if not mat.emission_enabled:
+			Materials.apply_to(mat,"steel" if id in ["steel","gold"] else "paint",3.6)
 	retexture(hall)
 	# Lathe machines were reparented before the hall material pass.
 	for group in game.lathe_detail.groups:retexture(group)
@@ -26,7 +32,7 @@ func setup(owner:Node,hall:Node3D)->void:
 	add_child(motion);motion.setup(game,hall)
 	build_reflections()
 	# Physical models retain existing colliders. Art details never narrow the lanes.
-	build_facade();build_floor();build_office();build_lighting();build_effects();build_audio()
+	build_facade();build_floor();build_office();build_lighting();build_effects();add_child(mixer);mixer.setup(game);build_audio();add_child(finish_pass);finish_pass.setup(game)
 func finish_materials(maker:Node)->void:
 	for id in maker.colors:
 		var mat:StandardMaterial3D=maker.colors[id]
@@ -173,26 +179,23 @@ func build_effects()->void:
 		"lathe":[Vector3(-6.48,1.16,-8),"chip",Vector3(.3,.2,.6)],
 		"mill":[Vector3(-5.3,1.50,-19.72),"chip",Vector3(.6,.15,.4)],
 		"drill":[Vector3(7.4,1.11,-31.45),"chip",Vector3(.6,.22,.1)],
-		"saw":[Vector3(-1.65,1.04,-10.3),"chip",Vector3(.5,.2,.1)]}
+		"saw":[Vector3(-1.65,1.04,-10.3),"chip",Vector3(.5,.2,.1)],
+		"pour":[Vector3(5.53,1.103,-3.45),"pour",Vector3.UP]}
 	for id in specs:
 		var spec:Array=specs[id];var effect:=preload("res://machine_fx.gd").new();add_child(effect);effect.position=spec[0];effect.setup(spec[1],spec[2]);fx[id]=effect
 func sample_sound(kind:String)->AudioStreamWAV:
-	if sounds.has(kind):return sounds[kind]
-	var rng:=RandomNumberGenerator.new();rng.seed=kind.hash()
-	var rate:=22050;var data:=PackedByteArray();data.resize(rate*2)
-	var base:float={"motor":55.,"air":100.,"cut":140.,"weld":180.,"heat":45.}[kind]
-	for i in rate:
-		var t:=float(i)/rate
-		var sample:float=(sin(TAU*base*t)*.50+sin(TAU*base*2.*t)*.18+sin(TAU*base*3.*t)*.08+rng.randf_range(-.20,.20))*.30
-		var v:=clampi(int(sample*32767.),-32768,32767);data.encode_s16(i*2,v)
-	var wav:=AudioStreamWAV.new();wav.format=AudioStreamWAV.FORMAT_16_BITS;wav.mix_rate=rate;wav.data=data;wav.loop_mode=AudioStreamWAV.LOOP_FORWARD;wav.loop_begin=0;wav.loop_end=rate;sounds[kind]=wav;return wav
+	if not sounds.has(kind):sounds[kind]=preload("res://sound_design.gd").loop_for(kind)
+	return sounds[kind]
 func audio(id:String,p:Vector3,kind:String)->void:
-	var a:=AudioStreamPlayer3D.new();add_child(a);a.position=p;a.stream=sample_sound(kind);a.volume_db=-23.;a.unit_size=2.2;a.max_distance=18.;emitters[id]=a
+	var a:=AudioStreamPlayer3D.new();add_child(a);a.position=p;a.stream=sample_sound(kind);a.bus="WW Machines";a.volume_db=-23.;a.unit_size=2.2;a.max_distance=18.;emitters[id]=a
 func build_audio()->void:
-	for id in game.metal.POSTS:audio(id,game.metal.POSTS[id],"weld" if id=="weld" else "cut" if id=="grind" else "motor")
-	for id in game.facility.POSTS:audio(id,game.facility.POSTS[id],"cut" if id=="laser" else "motor")
-	audio("saw",Vector3(-1.65,1.,-10.3),"cut");audio("prep",Vector3(5.55,1.,-12.8),"air");audio("auto",Vector3(6.55,1.,-22.3),"motor");audio("press",Vector3(4.2,1.,-32.1),"air");audio("air",Vector3(2.35,.8,-34.4),"air")
-	for i in 4:audio("oven%d"%i,[Vector3(7.84,1.,-1.6),Vector3(7.84,1.,-3.4),Vector3(7.84,1.,-5.4),Vector3(6.7,1.,-10.5)][i],"heat")
+	for id in game.metal.POSTS:audio(id,game.metal.POSTS[id],id)
+	for id in game.facility.POSTS:audio(id,game.facility.POSTS[id],id)
+	audio("saw",Vector3(-1.65,1.,-10.3),"saw");audio("prep",Vector3(5.55,1.,-12.8),"prep");audio("auto",Vector3(6.55,1.,-22.3),"auto");audio("press",Vector3(4.2,1.,-32.1),"press");audio("air",Vector3(2.35,.8,-34.4),"air")
+	audio("mixer",Vector3(4.75,1.30,-3.45),"mixer");audio("pour",Vector3(5.53,1.13,-3.45),"pour")
+	for i in 4:
+		audio("oven%d"%i,game.production.oven_light[i].global_position,"oven")
+		emitters["oven%d"%i].pitch_scale=.96+i*.031
 func tick(dt:float)->void:
 	clock+=dt
 	motion.sync(dt)
@@ -200,19 +203,19 @@ func tick(dt:float)->void:
 	for id in game.metal.state.machines:active[id]=game.metal.state.machines[id].running or (id=="lathe" and game.busy>0.)
 	for id in game.facility.business.machines:active[id]=game.facility.business.machines[id].running
 	active.saw=game.saw.state.running;active.prep=game.prep.state.running;active.auto=game.production.state.auto_time>0.;active.press=game.production.state.press_time>0.;active.air=game.production.state.compressor
+	active.mixer=game.production.state.mix_remaining>0.;active.pour=game.production.state.pour_remaining>0.
 	for i in 4:active["oven%d"%i]=game.production.state.ovens[i].running
-	for id in emitters:
-		var a:AudioStreamPlayer3D=emitters[id]
-		if active.get(id,false) and game.facility.state.power and not a.playing:a.play()
-		elif (not active.get(id,false) or not game.facility.state.power) and a.playing:a.stop()
+	mixer.tick(dt,emitters,active,game.facility.state.power)
 	for id in fx:
 		var n:Node3D=fx[id]
 		n.visible=active.get(id,false) and game.facility.state.power and game.settings.quality>0 and not game.settings.reduced_motion
 		if n.visible:
 			if id=="weld":n.position.z=-32.065+.144*motion.progress("weld")
 			if id=="lathe":n.position.x=-6.48+motion.joints.carriage.position.x*game.lathe_detail.SCALE.x
+			if id=="pour":n.position.y=game.production.fill_mesh.position.y+.014
 			n.animate(clock,game.settings.quality)
 	var on:bool=game.facility.state.power
+	finish_pass.sync(on,game.settings.quality)
 	if design.powered!=on:
 		design.switch_lights(on)
 		geo.colors.diffuser.emission_energy_multiplier=1.5 if on else 0.
@@ -221,5 +224,6 @@ func tick(dt:float)->void:
 		for lamp in game.lathe_detail.get_children():
 			if lamp is SpotLight3D:lamp.visible=on
 func mute()->void:
+	mixer.before=Vector3.INF;mixer.distance=0.;mixer.foot.stop()
 	for a in emitters.values():a.stop()
 	for n in fx.values():n.hide()

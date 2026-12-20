@@ -37,6 +37,7 @@ run front_end_test.gd
 run worker_realism_test.gd
 run machine_visual_test.gd
 run staff_life_test.gd
+run finish_audio_test.gd
 run management_test.gd
 run logistics_test.gd
 run campaign_test.gd
