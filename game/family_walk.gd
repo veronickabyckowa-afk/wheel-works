@@ -46,6 +46,8 @@ func walk(axis,dt):
 	move_and_slide()
 	position.x=clampf(position.x,-1.28,25.25);position.z=clampf(position.z,.91,4.52);position.y=0
 	stride+=dt*velocity.length()*3.2
+func near_cat():
+	return not g.dropped and not g.order.carrying() and position.distance_to(Vector3(1.47,0,4.83))<1.6 and cos(yaw)<-.4
 func view():
 	var cam=g.cam
 	cam.fov=65;cam.far=33;cam.h_offset=0.
@@ -58,6 +60,7 @@ func view():
 	var name_text="Подобрать деталь" if g.dropped else g.Order.POSTS[g.order.post()]
 	var action=g.settings.key_name("work")+"  "+name_text if gap()<=2.12 else "%s  %s   %.1f м"%[arrow,name_text,gap()]
 	hint.text=action+("     ·     "+g.settings.key_name("journal")+"  Маршрут" if not g.dropped else "")+"     ·     "+g.settings.key_name("inspect")+"  Вид"
+	if near_cat():hint.text=g.settings.key_name("interact")+"  Шайба     ·     "+g.settings.key_name("journal")+"  Маршрут"
 var third=true
 var external=false
 func follow(cam):

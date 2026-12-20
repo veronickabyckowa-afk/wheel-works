@@ -13,6 +13,7 @@ func run():
 	await frame("01-call")
 	g.screen="memory";g.refresh();await frame("06-key")
 	g.screen="cat";g.refresh();await frame("07-cat")
+	g.screen="";g.d.count=3;g.refresh();await frame("09-lockers");g.d.count=0
 	g.begin(1,"Анна");g.d.kit=7;g.order.start_order();g.refresh();g.walker.enter()
 	await frame("02-walk")
 	g.walker.position=Vector3(9.2,0,3.54);g.walker.yaw=-.73;g.walker.third=false;await frame("08-hall")
@@ -22,4 +23,6 @@ func run():
 	await frame("04-turn")
 	g.order.advance("pour");g.post=5;g.start("pour",3.2);g.clock=1.6;g.refresh()
 	await frame("05-pour")
+	g.queue_free();await process_frame
+	var title=load("res://Main.tscn").instantiate();root.add_child(title);title.menu.open_menu("home");await frame("10-title")
 	quit()

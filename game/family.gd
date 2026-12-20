@@ -168,6 +168,7 @@ func machine():
 			if not locker:btn("Открыть шкаф • "+d.name,func():locker=true,true)
 			else:next("Забрать комплект в инвентарь","kit")
 			btn("Кто спит у окна?",func():screen="cat")
+			btn("Цвет шкафчика   /   "+["Вишня","Джинс","Лён","Графит"][d.get("locker_finish",0)],func():d.locker_finish=(d.get("locker_finish",0)+1)%4)
 		"kit":btn("Открыть инвентарь",func():screen="inventory",true)
 		"bar":
 			label("Колесо Ø125   /   Ступица Ø100\nØ110 даёт меньше стружки, чем Ø120.")
@@ -233,13 +234,17 @@ func machine():
 		"weld":btn("Восстановить ступицу",func():start("weld",2.1),true)
 		"fixed":next("Взять на повторную проточку","lathe")
 		"ready":next("Взять на проверку","qc")
-		"qc":btn("Сдать изделие в ОТК",order.inspect_batch,true)
+		"qc":btn("Сдать изделие в ОТК",archive_sample,true)
 		"report":
 			if d.count in [1,2,3]:
 				label(["Павел     /     Твой первый образец поставил над шкафчиками. Здесь у отца всегда стояли кубки за рыбалку.","Павел     /     Шайба вчера пыталась скинуть второй образец. Тяжеловат. Сидит теперь, обижается.","Павел     /     Три образца в ряд. Придётся повесить ещё полку."][d.count-1],18)
 			label("Готово заказов   %d\nСледующий заказ • %s, %s"%[d.count,Order.METALS[order.target()],Order.COLORS[order.target()]])
 			btn("Развитие мастерской",func():screen="business")
 			btn("Следующий заказ",order.start_order,true)
+func archive_sample():
+	if d.step!="qc":return
+	if d.count<3:d["sample_"+str(d.count)]=shop.chroma.albedo_color
+	order.inspect_batch()
 func cleaning():
 	if d.chips and d.scrap<6:btn("Собрать стружку   %d / 6"%d.chips,order.clean)
 	label("Контейнер   %d / 6"%d.scrap,16,"aec4de")
@@ -250,7 +255,10 @@ func refresh():
 	style.content_margin_top=56 if paper() else 31
 	style.content_margin_left=35 if paper() else 27
 	style.content_margin_right=35 if paper() else 25
-	for i in 3:shop.keepsakes[i].visible=d.count>i
+	shop.mats["87465a"].albedo_color=Color(["87465a","465f78","c7b599","565055"][d.get("locker_finish",0)])
+	for i in 3:
+		shop.keepsakes[i].visible=d.count>i
+		if d.has("sample_"+str(i)):shop.sample_paint[i].albedo_color=d["sample_"+str(i)]
 	fingers.profile(d.look)
 	for i in 3:shop.new_parts[i].visible=order.own(["feed","oven","dose"][i])
 	shop.tooling.visible=d.upgrade
@@ -263,13 +271,13 @@ func refresh():
 	sound.stream_paused=screen=="pause"
 	save_game()
 	if screen=="phone":
-		label("WHEEL\nWORKS",61)
+		label("WHEEL\nWORKS",61).add_theme_constant_override("line_spacing",-15)
 		label("ГЛАВА  01     /     СЕМЕЙНОЕ ДЕЛО",15,"e3acb0")
 		var space=Control.new();space.custom_minimum_size.y=47;list.add_child(space)
 	else:label("С Е М Е Й Н О Е    Д Е Л О",14,"ddbe9c")
 	if not saved:label("Не удалось записать сохранение",16,"ff98ac")
 	if screen=="phone":
-		label("Три пропущенных",30);label("До экзамена два дня. Павел из папиной мастерской звонит уже третий раз. Обычно он пишет одно слово. «Живы?»")
+		label("Три пропущенных",30);label("До экзамена два дня. Павел из папиной мастерской звонит уже третий раз. Обычно он просто присылает фотографии кошки.")
 		btn("Ответить Павлу",func():screen="call",true)
 		btn("Рассмотреть ключ",func():screen="memory")
 	elif screen=="memory":
@@ -280,7 +288,7 @@ func refresh():
 		btn("Вернуться к телефону",func():screen="phone",true)
 	elif screen=="cat":
 		label("Шайба",36)
-		label("Павел     /     Куртку я тут оставил на пять минут. В позапрошлом ноябре.")
+		label(["Павел     /     Куртку я тут оставил на пять минут. В позапрошлом ноябре.","Павел     /     Если будешь искать свою перчатку, загляни под куртку. Там ещё моя за март.","Павел     /     Помнишь коробку из-под подшипников? Теперь это её дача."][mini(d.count,2)])
 		label("Шайба приоткрывает один глаз. Судя по всему, вопрос с курткой давно решён.")
 		btn("Пусть спит",func():screen="",true)
 	elif screen=="call":
@@ -365,6 +373,7 @@ func _unhandled_input(e):
 		elif screen!="inventory":home();return
 	elif screen=="" and (job!="" or motion>0):return
 	elif screen=="" and walker.active:
+		if e.is_action_pressed("ww_interact") and walker.near_cat():screen="cat";refresh();return
 		if e.is_action_pressed("ww_inspect"):switch_view();update_scene(0.);return
 		if e.is_action_pressed("ww_work") or e.is_action_pressed("ww_interact"):walker.use();return
 		if e.is_action_pressed("ww_journal") and not dropped:
@@ -492,7 +501,7 @@ func opening_camera():
 		focus=shop.phone.global_position
 		offset=Vector3(.18,.86,.54)*lerpf(1.35,1.,smoothstep(0,4,time))
 	elif screen=="memory":
-		focus=Vector3(-.18,.789,.173);offset=Vector3(.04,.44,.17)
+		focus=shop.desk.to_global(Vector3(-.18,.789,.173));offset=Vector3(.04,.44,.17)
 	elif screen=="cat":
 		focus=Vector3(1.47,1.,4.79);offset=Vector3(-.38,.42,-.98)
 	elif screen=="call":

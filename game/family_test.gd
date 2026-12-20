@@ -26,8 +26,9 @@ func run():
 	var scene=load("res://family.tscn")
 	DirAccess.remove_absolute("user://family_01.save")
 	game=scene.instantiate();root.add_child(game);await process_frame
+	click("Рассмотреть ключ");assert(game.cam.position.x < -9.);click("Вернуться")
 	click("Ответить");click("Вернуться")
-	click("Играть за Алексея");click("Открыть шкаф");click("Забрать");click("Открыть инвентарь")
+	click("Играть за Алексея");click("Кто спит");click("Пусть спит");click("Цвет шкафчика");assert(game.d.locker_finish==1);click("Открыть шкаф");click("Забрать");click("Открыть инвентарь")
 	for i in 3:click("Надеть")
 	assert(game.shop.vest.visible and game.shop.avatar.glasses.visible)
 	click("Вернуться")
@@ -44,9 +45,11 @@ func run():
 			click("Уронить");await physics_frame;assert(game.dropped);click("Подобрать");did_drop=true
 		assert(is_instance_valid(game.main_button),game.d.step)
 		game.main_button.pressed.emit()
+	assert(game.shop.keepsakes[2].visible and game.d.has("sample_2"))
 	assert(game.d.count==3 and game.d.cash==2100)
 	game.queue_free();await process_frame
 	game=scene.instantiate();root.add_child(game);await process_frame
+	assert(game.shop.keepsakes[2].visible and game.d.has("sample_2"))
 	assert(game.d.count==3 and game.d.step=="report" and game.d.name=="Алексей")
 	game.order.advance("turn");game.d.clamp=false;game.post=3;game.refresh()
 	click("Пуск без")

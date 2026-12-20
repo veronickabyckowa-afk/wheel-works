@@ -372,7 +372,7 @@ func studio(quality):
 	if quality:
 		material.apply_to(mats["44516a"],"steel",.74)
 		material.apply_to(mats["644842"],"wood",.98)
-	material.apply_to(mats["987558"],"wood",1.3) if quality else null
+	if quality:material.apply_to(mats["987558"],"wood",1.3)
 	mats["fff6df"].emission_energy_multiplier=.8
 	mats[Steel].metallic=.42;mats[Steel].roughness=.34
 	mats["44516a"].albedo_color=Color("676769")
@@ -528,6 +528,13 @@ func bake(p):
 	batches.clear()
 func yard():
 	# Sky and distant roof silhouettes beyond the glazing.
+	part(12,-.1,11,65,.2,12,"9d958b")
+	for j in 17:
+		var tall=4.2+1.25*sin(j*2.35)
+		part(-13+j*3.4,tall*.5,17.1,3.54,tall,1.8,"939aa2")
+		part(-13+j*3.4,tall,17.1,3.62,.08,1.83,"787e87")
+	for j in 3:
+		part(12,.62+j*.121,7.3,51,.091,.115,"5b5e66")
 	for i in 16:
 		var x=i*3.-10.
 		var h=2.3+1.12*sin(i*1.77)
@@ -580,7 +587,7 @@ func bay(i,q):
 		box(tag,0,-.202,0,1.73,.024,.062,brass)
 		sign3(tag,0,.006,.035,{1:"01   МЕТАЛЛ",4:"02   ЗАЛИВКА",7:"03   СБОРКА"}[i],.0037)
 	# Fittings on the opposite wall stop short of the walking lane.
-	if i in [0,3,7]:
+	if i in [3,7]:
 		for y in [.24,.92]:part(0,y,4.84,2.16,.075,.19,"756458")
 		for j in 22:part(-1+j*.095,.57,4.82,.064,.66,.165,"b1a99b")
 		for x in [-1.12,1.12]:cyl(p,x,.47,4.83,.031,.89,Steel)
@@ -613,7 +620,7 @@ func bay(i,q):
 		cyl(p,-.31,1.99,-.32,.044,1.18,Steel,1)
 		for j in 16:part(.15,.866,-.18+j*.044,.97,.009,.014,iron)
 	if i==4:
-		for j in 11:part(0,1.082+j*.049,-.003,1.1,.017,.024,"955055")
+		for j in 11:part(0,1.082+j*.049,.048,1.1,.017,.024,"955055")
 		for x in [-.727,.727]:
 			for j in 8:part(x,1.15+j*.061,.024,.043,.027,.02,Dark)
 	if i in [1,8]:
@@ -649,6 +656,7 @@ func bay(i,q):
 	bake(p)
 
 var keepsakes=[]
+var sample_paint=[]
 var cat
 var tail
 var minute_hands=[]
@@ -659,7 +667,9 @@ func history():
 	for j in 3:
 		var wheel=group(p,Vector3((j-1)*.59,2.252,-.117))
 		keepsakes.append(wheel)
-		cyl(wheel,0,0,0,.122,.098,[Red,"405880","bd9d71"][j],2)
+		var rubber=cyl(wheel,0,0,0,.122,.098,[Red,"405880","363740"][j],2)
+		rubber.material_override=rubber.material_override.duplicate()
+		sample_paint.append(rubber.material_override)
 		cyl(wheel,0,0,.053,.085,.014,Steel,2)
 		cyl(wheel,0,0,.063,.043,.012,Dark,2)
 		cyl(wheel,0,0,.071,.024,.012,Steel,2)
@@ -689,7 +699,21 @@ func history():
 		oval(cat,Vector3(s*.076,.024,-.174),Vector3(.067,.041,.045),Ivory)
 	oval(head,Vector3(0,-.031,-.132),Vector3(.015,.01,.009),"ba8488")
 	tail=group(cat,Vector3(.311,.109,-.066))
-	for j in 10:oval(tail,Vector3(.043*sin(j*.47),-.028*j,-.027*j),Vector3(.048,.05,.048),Ivory if j>7 else "403c41")
+	for j in 19:oval(tail,Vector3(.043*sin(j*.235),-.014*j,-.0135*j),Vector3(.048,.05,.048),Ivory if j>15 else "403c41")
+	for s in [-1,1]:
+		for i in 3:
+			var whisker=cyl(head,s*.107,-.048+i*.011,-.128,.0011,.138,"c4bbac",1)
+			whisker.rotation.z+=s*.13*(i-1)
+		var pin=box(seat,.347*s,.837,-.147,.052,.016,.03,"b69c81")
+		pin.rotation.x=.64
+	for c in ["403c41","48444a","66364a"]:
+		mats[c].roughness=.97;mats[c].metallic_specular=.14
+	box(seat,.606,.806,.02,.22,.07,.29,"80614d")
+	box(seat,.606,.806,-.002,.218,.048,.252,Ivory)
+	cyl(seat,.606,.952,.02,.093,.216,"637587")
+	cyl(seat,.606,1.064,.02,.083,.01,"342835")
+	var handle=TorusMesh.new();handle.inner_radius=.045;handle.outer_radius=.063
+	mesh(seat,Vector3(.7,.961,.02),handle,"637587").rotation.x=PI/2
 	contact(seat,0,.778,0,1.3,.51)
 	contact(self,1.47,.023,4.76,2.1,1.)
 	# Worn brass key with fibre tag beside the notebook.
