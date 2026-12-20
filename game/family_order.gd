@@ -50,8 +50,8 @@ func inspect_batch():
 	if d.color!=target() or absf(pigment()-.5)>.08:faults.append("Оттенок вне допуска")
 	if d.metal!=target():faults.append("Другой металл")
 	if d.fit!=target():faults.append("Комплектация")
-	d.fine=faults.size()*120;d.cash+=700-d.fine;d.count+=1
-	advance("report",("Принято без замечаний" if faults.is_empty() else ", ".join(faults))+"\nНачислено 700 ₽   •   Штраф %d ₽"%d.fine)
+	d.fine=faults.size()*120;var revenue=1050 if own("contract") else 700;d.cash+=revenue-d.fine;d.count+=1
+	advance("report",("Принято без замечаний" if faults.is_empty() else ", ".join(faults))+"\nНачислено %d ₽   •   Штраф %d ₽"%[revenue,d.fine])
 func clean():
 	var amount=mini(6-d.scrap,d.chips)
 	d.scrap+=amount;d.chips-=amount
@@ -63,3 +63,13 @@ func turn():
 	advance("hub","Ступица Ø100 готова. Стружка в лотке %d / 6"%d.chips)
 func start_order():
 	d.metal=target();d.fit=target();reset_mix();advance("bar")
+const COST={"feed":900,"oven":1100,"dose":1450,"contract":1800}
+const TITLES={"feed":"Быстрая подача","oven":"Вторая камера","dose":"Дозатор","contract":"Договор с депо"}
+func own(key):return d.upgrade if key=="feed" else d.get(key,false)
+func buy(key):
+	if not COST.has(key) or own(key) or d.cash<COST[key] or d.step!="report":return false
+	if key=="contract" and d.count<4:return false
+	d.cash-=COST[key]
+	if key=="feed":d.upgrade=true
+	else:d[key]=true
+	return true

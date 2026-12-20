@@ -23,6 +23,13 @@ var main_button
 var progress
 var saved=true
 var sound=AudioStreamPlayer.new()
+var walker=preload("res://family_walk.gd").new()
+var stats=preload("res://family_stats.gd").new()
+var fingers=preload("res://hand_motion.gd").new()
+var shot=0.
+var previous=""
+var has_voice=false
+var sounds={}
 func _ready():
 	settings.read();settings.apply()
 	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
@@ -31,20 +38,25 @@ func _ready():
 		var data=f.get_var() if f else null
 		if data is Dictionary and data.get("step") in Order.ROUTE:
 			d.merge(data,true);screen="";post=order.post()
+	walker.third=d.get("third",true)
 	var env=Environment.new();env.background_mode=Environment.BG_COLOR;env.background_color=Color("1a2333")
-	env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR;env.ambient_light_color=Color("f7e9de");env.ambient_light_energy=.81
+	env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR;env.ambient_light_color=Color("f7e9de");env.ambient_light_energy=.59
+	env.tonemap_mode=Environment.TONE_MAPPER_FILMIC;env.tonemap_exposure=1.15
+	env.fog_enabled=settings.quality>0;env.fog_light_color=Color("dfd0c3");env.fog_density=.009;env.fog_sky_affect=0.
 	add_child(cam);cam.environment=env;cam.fov=47;cam.far=9;cam.current=true
 	get_viewport().msaa_3d=[0,0,2][settings.quality]
 	get_viewport().scaling_3d_scale=[.75,.9,1.][settings.quality]
-	var light=DirectionalLight3D.new();add_child(light);light.rotation_degrees=Vector3(-49,-29,0);light.light_energy=1.35;light.shadow_enabled=settings.quality>0;light.directional_shadow_max_distance=7.
-	add_child(shop);shop.setup(cam,d.look,Order.POSTS);shop.details()
+	var light=DirectionalLight3D.new();add_child(light);light.rotation_degrees=Vector3(-49,-29,0);light.light_color=Color("fff1dc");light.light_energy=1.46;light.shadow_enabled=settings.quality>0;light.directional_shadow_max_distance=7.
+	add_child(shop);shop.setup(cam,d.look,Order.POSTS);shop.details();shop.architecture();shop.finish_parts();shop.daylight(settings.quality);fingers.setup(cam);fingers.equipment(false)
 	add_child(sound)
-	var layer=CanvasLayer.new();add_child(layer);layer.add_child(side)
+	var layer=CanvasLayer.new();add_child(layer);layer.add_child(side);add_child(walker);walker.setup(self,layer);layer.add_child(stats)
 	side.set_anchors_and_offsets_preset(Control.PRESET_RIGHT_WIDE);side.offset_left=-444
 	var style=StyleBoxFlat.new();style.bg_color=Color("111c2c");style.content_margin_left=26;style.content_margin_right=20;style.content_margin_top=25;style.content_margin_bottom=21;side.add_theme_stylebox_override("panel",style)
 	side.add_child(scroll);scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.add_child(list);list.size_flags_horizontal=Control.SIZE_EXPAND_FILL;list.add_theme_constant_override("separation",10)
 	refresh()
+func switch_view():
+	walker.third=not walker.third;d.third=walker.third;save_game()
 func save_game():
 	if screen in ["phone","call","intro"]:return
 	var f=FileAccess.open(SAVE+".tmp",FileAccess.WRITE)
@@ -66,7 +78,13 @@ func btn(t,fn,primary=false,parent=list):
 		b.add_theme_stylebox_override(state,s)
 	b.pressed.connect(func():
 		if b.get_parent()==null or not b.is_inside_tree():return
-		fn.call();refresh())
+		var before=d.step
+		fn.call();refresh()
+		if screen=="" and not walker.active and not motion and not dropped and not settings.reduced_motion:
+			if before!=d.step or job!="" or before in ["locker","turn","press","mix","seat"]:
+				var mode="lift" if shop.hand.visible else ("place" if before in Order.CARRY else "button")
+				var at=shop.hand.global_position if shop.hand.visible else cam.to_global(Vector3(cam.h_offset+.11,-.085,-.79))
+				fingers.gesture(mode,at,mode!="button"))
 	if primary and not is_instance_valid(main_button):main_button=b
 	return b
 func adjust(key,title,values,unit="",names=[]):
@@ -84,12 +102,14 @@ func travel():
 	total=motion
 func start(kind,seconds):
 	job=kind;clock=seconds;total=seconds;d.note=""
+	if sounds.has(kind):
+		sound.stream=sounds[kind];sound.play();return
 	var wav=AudioStreamWAV.new();wav.mix_rate=16000;wav.format=AudioStreamWAV.FORMAT_8_BITS
 	var buf=PackedByteArray();buf.resize(3200)
 	for i in buf.size():
 		var hz=85 if kind=="turn" else 140
 		buf[i]=int(13*sin(TAU*hz*i/16000.)+randf_range(-6,6))&255 if kind in ["cut","turn"] else int(randf_range(-5,5))&255
-	wav.data=buf;wav.loop_mode=AudioStreamWAV.LOOP_FORWARD;wav.loop_end=buf.size();sound.stream=wav;sound.volume_db=linear_to_db(settings.machine_volume*.006);sound.play()
+	wav.data=buf;wav.loop_mode=AudioStreamWAV.LOOP_FORWARD;wav.loop_end=buf.size();sounds[kind]=wav;sound.stream=wav;sound.volume_db=linear_to_db(settings.machine_volume*.006);sound.play()
 func finish():
 	sound.stop()
 	match job:
@@ -105,6 +125,9 @@ func drop_piece(eject=false,place=false):
 	var b=shop.body
 	b.position=Vector3(post*3.,1.24,0) if eject else Vector3(post*3.,.98 if place else 1.28,1.45)
 	if place:b.position=Vector3(post*3+.73,1.01,.36)
+	if walker.active and not eject:
+		b.position=walker.position+Vector3(0,1.08,-.63).rotated(Vector3.UP,walker.yaw)
+		b.position.x=clampf(b.position.x,-1.3,25.3);b.position.z=clampf(b.position.z,.44,4.7)
 	b.rotation=Vector3.ZERO;b.freeze=false;b.angular_velocity=Vector3(1,2,1) if not place else Vector3.ZERO
 	b.linear_velocity=Vector3(randf_range(-4,4),2,5) if eject else Vector3.ZERO
 	if eject:start("eject",.57)
@@ -148,7 +171,7 @@ func machine():
 		"heat":
 			label("Ступица и форма   /   100–110 °C\nИгровой допуск ±20 °C")
 			adjust("temp","Печь",range(60,151,5)," °C")
-			btn("Прогреть вместе",func():start("heat",2.5),true)
+			btn("Прогреть вместе",func():start("heat",1.3 if order.own("oven") else 2.5),true)
 		"hot":
 			next("Вынуть форму со ступицей","table");next("Изменить нагрев","heat")
 		"table":next("Поставить на стол","mix")
@@ -161,11 +184,12 @@ func machine():
 			adjust("material","Нагрев",range(40,96,5)," °C")
 			adjust("a","А · Основа",range(800,1201,50)," г");adjust("b","Б · МОСА",range(200,401,25)," г")
 			adjust("paint","Пигмент",[0.,2.,4.,6.5,9.,12.]," г")
+			if order.own("dose"):btn("Отмерить по заказу",order.reset_mix)
 			btn("Замешать порцию",order.mix,true)
 		"pour":btn("Залить форму",func():start("pour",3.2),true)
 		"filled":next("Взять заполненную форму","return")
 		"return":btn("Вернуть форму в печь",order.transfer,true)
-		"cure":btn("Выдержать в печи",func():start("cure",2.4),true)
+		"cure":btn("Выдержать в печи",func():start("cure",1.2 if order.own("oven") else 2.4),true)
 		"wheel":
 			if d.count>0:adjust("fit","Узел",[0,1,2],"",Order.FIT)
 			btn("Извлечь колесо",func():d.pressure=1.5;go("qc" if d.fit==2 else "press"),true)
@@ -183,16 +207,22 @@ func machine():
 		"qc":btn("Сдать изделие в ОТК",order.inspect_batch,true)
 		"report":
 			label("Готово заказов   %d\nСледующий заказ • %s, %s"%[d.count,Order.METALS[order.target()],Order.COLORS[order.target()]])
-			if d.cash>=900 and not d.upgrade:btn("Быстрая подача   −900 ₽",func():d.upgrade=true;d.cash-=900)
+			btn("Развитие мастерской",func():screen="business")
 			btn("Следующий заказ",order.start_order,true)
 func cleaning():
 	if d.chips and d.scrap<6:btn("Собрать стружку   %d / 6"%d.chips,order.clean)
 	label("Контейнер   %d / 6"%d.scrap,16,"aec4de")
 	if d.scrap==6:btn("Вызвать машину   +300 ₽",order.truck)
 func refresh():
+	walker.sync()
+	fingers.profile(d.look)
+	for i in 3:shop.new_parts[i].visible=order.own(["feed","oven","dose"][i])
+	shop.tooling.visible=d.upgrade
+	if previous!=screen:
+		previous=screen;shot=0.;narrate()
 	main_button=null
 	for c in list.get_children():list.remove_child(c);c.queue_free()
-	scroll.scroll_vertical=0;shop.tint(order)
+	scroll.scroll_vertical=0;shop.tint(order);shop.back.visible=shop.vest.visible
 	shop.bin_fill.visible=d.scrap>0;shop.bin_fill.scale.y=maxf(.01,d.scrap/6.)
 	sound.stream_paused=screen=="pause"
 	save_game()
@@ -207,6 +237,16 @@ func refresh():
 	elif screen=="intro":
 		label("Ключи от цеха",31);label("Павел  /  Раньше мы продавали колёса и кронштейны. Твой отец хотел делать свои. Вот его пила, токарный и стол заливки. А вот два ключа. Второй, кстати, тоже на тринадцать.\n\nТы  /  Начнём со стажировки. Покажешь, как сделать первое колесо?")
 		btn("Играть за Анну",func():begin(1,"Анна"),true);btn("Играть за Алексея",func():begin(0,"Алексей"))
+	elif screen=="business":
+		label("Мастерская   /   %d ₽"%d.cash,26)
+		for key in Order.COST:
+			var price=Order.COST[key]
+			var title=Order.TITLES[key]
+			var owned=order.own(key)
+			var b=btn(title+("   ✓" if owned else "   %d ₽"%price),func():order.buy(key))
+			b.disabled=owned or price>d.cash or (key=="contract" and d.count<4)
+			label({"feed":"Проточка вдвое быстрее","oven":"Прогрев и выдержка вдвое быстрее","dose":"Отмеряет смесь по карте заказа","contract":"После 4 заказов • оплата 1050 ₽ за колесо"}[key],16,"b5cce0")
+		btn("Назад к заказам",func():screen="",true)
 	elif screen=="inventory":
 		label(d.name+"   /   СИЗ",30)
 		for j in 3:
@@ -216,6 +256,12 @@ func refresh():
 		else:label("Для работы наденьте все три предмета.")
 	elif screen=="pause":
 		label("Пауза",32);btn("Продолжить",func():screen="",true);btn("Главное меню",home)
+		btn(("Вид от третьего лица" if walker.third else "Вид от первого лица")+"   /   Сменить",switch_view)
+		btn("Завершить замер" if stats.enabled else "Замерить FPS и фризы",stats.toggle)
+		if stats.output!="":
+			label(stats.output)
+			btn("Открыть папку отчёта",func():OS.shell_open(OS.get_user_data_dir()))
+		label("Замер учитывает время каждого кадра. Пауза исключена.",16)
 	else:
 		var ix=order.target() if d.step!="report" else (d.count-1)%3
 		label("%02d    %s"%[post+1,Order.POSTS[post]],29)
@@ -227,14 +273,19 @@ func refresh():
 		elif dropped:btn("Подобрать деталь",pickup,true)
 		else:
 			if d.note!="":label(d.note,18,"ffc1c8")
-			if post!=order.post():btn("Идти  →  "+Order.POSTS[order.post()],travel,true)
+			if post!=order.post():
+				btn("Идти  →  "+Order.POSTS[order.post()],travel,true)
+				btn("Свободная ходьба   /   "+settings.key_name("move_forward"),walker.enter)
 			else:machine()
 			if order.carrying():
 				btn("Положить   /   "+settings.key_name("place"),func():drop_piece(false,true))
 				btn("Уронить   /   "+settings.key_name("drop_item"),func():drop_piece())
 			if d.step not in ["locker","kit","lost","dead"]:btn("Инвентарь   /   "+settings.key_name("inventory"),func():screen="inventory")
-			label(settings.key_name("work")+"   Главное действие      Esc   Пауза",15,"aec4de")
-	if screen in ["phone","call","intro"]:btn("Главное меню",home)
+			label(settings.key_name("work")+"  Действие    "+settings.key_name("move_forward")+"  Ходьба    Esc  Пауза",15,"aec4de")
+	if screen in ["phone","call","intro"]:
+		if screen=="intro":btn(("Камера   •   От третьего лица" if walker.third else "Камера   •   От первого лица"),switch_view)
+		if screen!="intro":btn("Пропустить вступление",func():screen="intro")
+		btn("Главное меню",home)
 	update_scene(0.)
 func home():get_tree().change_scene_to_file("res://Main.tscn")
 func begin(look,n):
@@ -242,19 +293,31 @@ func begin(look,n):
 	if look!=1:
 		shop.avatar.queue_free();shop.avatar=shop.Rig.new();shop.add_child(shop.avatar);shop.avatar.setup("trainee",look);shop.avatar.position=Vector3(-3,0,0)
 		# Preserve the vest when replacing the selected rig.
-		shop.vest.reparent(shop.avatar,false)
+		shop.vest.reparent(shop.avatar,false);shop.back.reparent(shop.avatar,false)
 func if_kit():
-	if d.step=="kit":locker=false;order.start_order()
+	if d.step=="kit":
+		locker=false;order.start_order();walker.enter()
 func _unhandled_input(e):
+	if e is InputEventMouseMotion and walker.active and screen=="":walker.look(e.relative);return
 	if not e is InputEventKey or not e.pressed or e.echo:return
 	if e.keycode==KEY_ESCAPE:
-		if screen=="inventory" and d.kit==7:screen="";if_kit()
+		if screen=="business":screen=""
+		elif screen=="inventory" and d.kit==7:screen="";if_kit()
 		elif screen=="pause":screen=""
 		elif screen=="":screen="pause"
 		elif screen!="inventory":home();return
 	elif screen=="" and (job!="" or motion>0):return
-	elif screen=="" and not dropped and post!=order.post() and e.is_action_pressed("ww_move_forward"):
-		travel()
+	elif screen=="" and walker.active:
+		if e.is_action_pressed("ww_inspect"):switch_view();update_scene(0.);return
+		if e.is_action_pressed("ww_work") or e.is_action_pressed("ww_interact"):walker.use();return
+		if e.is_action_pressed("ww_journal") and not dropped:
+			post=clampi(roundi(walker.position.x/3.),0,8);walker.active=false
+			if post!=order.post():travel()
+		elif e.is_action_pressed("ww_inventory") and d.step!="locker":screen="inventory"
+		elif order.carrying() and not dropped and (e.is_action_pressed("ww_drop_item") or e.is_action_pressed("ww_place")):drop_piece(false,e.is_action_pressed("ww_place"))
+		else:return
+	elif screen=="" and not dropped and d.step not in ["dead","lost"] and (e.is_action_pressed("ww_move_forward") or e.is_action_pressed("ww_move_left") or e.is_action_pressed("ww_move_back") or e.is_action_pressed("ww_move_right")):
+		walker.enter();return
 	elif e.is_action_pressed("ww_work") or e.is_action_pressed("ww_interact"):
 		if is_instance_valid(main_button):main_button.pressed.emit()
 		return
@@ -265,7 +328,11 @@ func _unhandled_input(e):
 	else:return
 	refresh()
 func _process(dt):
-	if screen=="pause":return
+	if screen=="pause":stats.last=0;return
+	if dropped and (shop.body.position.y<-.3 or shop.body.position.z>5.1 or shop.body.position.z<-.4):
+		shop.body.position=Vector3(post*3.,.22,1.52);shop.body.linear_velocity=Vector3.ZERO
+	if stats.enabled:stats.record("walk" if walker.active else (job if job!="" else d.step))
+	shot+=dt
 	if motion>0:
 		motion=maxf(0,motion-dt)
 		if not motion:post=order.post();refresh()
@@ -274,7 +341,9 @@ func _process(dt):
 		if not clock:finish()
 	update_scene(dt)
 func update_scene(dt):
+	var walking=walker.active and screen==""
 	var x=post*3.
+	cam.fov=47;cam.far=9
 	var t=1.-maxf(clock,motion)/maxf(.001,total)
 	if motion>0:x=lerpf(x,dest,smoothstep(0,1,t))
 	if motion>0 or job!="":progress.value=t*100
@@ -289,18 +358,37 @@ func update_scene(dt):
 	elif dropped:focus=shop.body.position;offset=Vector3(.16,.72,1.3)
 	elif motion>0:offset=Vector3(0,.52,3.1)
 	cam.position=focus+offset;cam.look_at(focus);cam.h_offset=444./get_viewport().get_visible_rect().size.y*offset.length()*tan(deg_to_rad(cam.fov*.5))
-	shop.hand.position=Vector3(cam.h_offset-.15,-.217,-.85)
+	if walking:walker.view()
+	if screen in ["phone","call","intro"]:opening_camera()
+	shop.hand.position=Vector3(cam.h_offset-(.15 if walking else .17),-.29 if walking else -.19,-.79)
+	if walking and not settings.reduced_motion:shop.hand.position.y+=sin(walker.stride)*.009
 	shop.avatar.visible=inv
-	if inv:shop.avatar.animate(dt,0.)
-	shop.worker.visible=x<4 and not inv
+	if inv:
+		shop.avatar.position=Vector3(-3,0,0);shop.avatar.rotation.y=0.;shop.avatar.animate(dt,0.)
+	elif walking:walker.character(dt)
+	shop.worker.visible=(walking or x<4) and not inv
 	if shop.worker.visible:shop.worker.animate(dt,0.,"talk" if wide else "clipboard")
 	shop.doors[1].rotation.y=move_toward(shop.doors[1].rotation.y,-1.69 if locker else 0.,dt*4)
-	shop.arm.rotation.z=lerpf(-.42,.03,t) if job=="cut" else -.42
+	shop.arm.rotation.z=lerpf(-.42,.03,smoothstep(.12,.88,t)) if job=="cut" else -.42
 	if job=="turn":shop.spindle.rotation.x+=dt*d.rpm*.02
 	if job=="heat":shop.face.text="%d °C"%lerpf(21,d.temp,t)
-	shop.stream.visible=job=="pour"
+	shop.stream.visible=job=="pour" and t>=.12 and t<=.88
 	var fall=dropped or job=="eject" or d.step in ["dead","lost"]
 	shop.hand.visible=order.carrying() and not fall and not inv
+	fingers.visible=not inv and screen=="" and not fall and not (walking and walker.external)
+	if fingers.visible:
+		fingers.set_carry("two" if shop.hand.visible else "idle",shop.hand.position)
+		fingers.tick(dt,walker.velocity.length() if walking and not settings.reduced_motion else 0.)
+		if job in ["pour","cut"] and not settings.reduced_motion:
+			var grip=shop.arm.to_global(Vector3(-.96,.61,.025)) if job=="cut" else shop.nozzle.to_global(Vector3(.23,.035,.02))
+			var palm=fingers.hands[1]
+			var reach=smoothstep(0,.12,t)*(1.-smoothstep(.88,1,t))
+			palm.visible=true
+			palm.position=Vector3(cam.h_offset+.36,-.59,-.49).lerp(cam.to_local(grip)+Vector3(.0,.018,.061),reach)
+			palm.rotation=Vector3(-.3,0,-.17)
+			for joint in fingers.knuckles[1]:
+				for phalanx in joint:phalanx.rotation.x=-reach*.86
+	else:fingers.cancel()
 	var it=shop.item
 	it.visible=not inv and d.step not in ["locker","kit","bar","report"]
 	if not it.visible:return
@@ -309,7 +397,10 @@ func update_scene(dt):
 	shop.bearing.position.y=.092+(.115 if d.step=="seat" else .042 if d.step=="loose" else 0.)
 	it.rotation=Vector3.ZERO;it.scale=Vector3.ONE
 	if fall:it.global_transform=shop.body.global_transform
-	elif shop.hand.visible:it.global_transform=shop.hand.global_transform;it.scale*=.64
+	elif shop.hand.visible:
+		it.global_transform=shop.hand.global_transform;it.scale*=.64
+		if walking and walker.external:
+			it.global_transform=shop.avatar.global_transform*Transform3D(Basis.IDENTITY.scaled(Vector3.ONE*.76),Vector3(0,1.13,.46))
 	else:it.position=Vector3(post*3.,.95,0)
 	if d.step in ["saw","cut","blank","lathe","turn","hub","fixed"]:
 		it.rotate_z(PI/2)
@@ -322,5 +413,40 @@ func update_scene(dt):
 	elif post==4 and not shop.hand.visible and not fall:it.position+=Vector3(0,.15,.23)
 	elif post==5 and not shop.hand.visible and not fall:it.position+=Vector3(.15,.13,.12)
 	shop.tire.visible=job=="pour" or d.step in ["filled","return","cure","wheel","press","seat","loose","ready","qc"]
-	shop.tire.scale.y=maxf(.01,t) if job=="pour" else 1.
+	shop.tire.scale.y=maxf(.01,smoothstep(.12,.88,t)) if job=="pour" else 1.
 	shop.tire.position.y=(shop.tire.scale.y-1)*.0675
+func opening_camera():
+	var time=0. if settings.reduced_motion else shot
+	var focus=Vector3(1.15,1.46,.54)
+	var offset=Vector3(.12,.08,1.32)
+	if screen=="phone":
+		shop.phone.position.x=.22+.003*sin(time*50)
+		focus=shop.phone.global_position
+		offset=Vector3(.18,.86,.54)*lerpf(1.35,1.,smoothstep(0,4,time))
+	elif screen=="call":
+		offset.x=lerpf(-.21,.17,smoothstep(0,6,time))
+	elif time<8. and not settings.reduced_motion:
+		var cut=int(time/2.67)
+		focus=Vector3([6.,9.,15.][cut],1.2,0.)
+		offset=Vector3(-.48+.38*fmod(time,2.67),.61,1.67)
+	cam.position=focus+offset;cam.look_at(focus);cam.h_offset=444./get_viewport().get_visible_rect().size.y*offset.length()*tan(deg_to_rad(cam.fov*.5))
+func narrate():
+	if screen=="phone" and settings.effects_volume>0 and DisplayServer.get_name()!="headless":
+		var tone=AudioStreamWAV.new();tone.mix_rate=16000;tone.format=AudioStreamWAV.FORMAT_8_BITS
+		var pcm=PackedByteArray();pcm.resize(16000)
+		for i in 9600:
+			var t=i/16000.
+			pcm[i]=int(25*sin(TAU*(587 if i<4800 else 880)*t)*sin(PI*(i%4800)/4800.))&255
+		tone.data=pcm;sound.stream=tone;sound.volume_db=linear_to_db(settings.effects_volume*.004);sound.play()
+	elif screen in ["call","intro"]:sound.stop()
+	if not settings.system_voice or DisplayServer.get_name()=="headless":return
+	if has_voice:DisplayServer.tts_stop();has_voice=false
+	if screen not in ["call","intro"]:return
+	var voices=DisplayServer.tts_get_voices_for_language("ru")
+	if voices.is_empty():return
+	var line="Ты можешь сейчас говорить? Твои попали в аварию. Я встречу тебя у вокзала. Бери билет, с учёбой разберёмся потом." if screen=="call" else "Раньше мы продавали колёса и кронштейны. Твой отец хотел делать свои. Вот его пила, токарный и стол заливки. А вот два ключа. Второй, кстати, тоже на тринадцать."
+	DisplayServer.tts_speak(line,voices[0],roundi(settings.voice_volume*settings.volume*.01),.9,.97)
+	has_voice=true
+func _exit_tree():
+	if has_voice:DisplayServer.tts_stop()
+	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE

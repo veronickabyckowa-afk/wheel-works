@@ -6,6 +6,8 @@ const Red="98354b"
 const Ivory="e5daca"
 const Dark="101926"
 var mats={}
+var boxes={}
+var tubes={}
 var stations=[]
 var doors=[]
 var plate:Label3D
@@ -38,10 +40,15 @@ func mesh(p,pos,shape,color):
 		mats[color]=m
 	n.material_override=mats[color];return n
 func box(p,x,y,z,w,h,l,c):
-	var b=BoxMesh.new();b.size=Vector3(w,h,l);return mesh(p,Vector3(x,y,z),b,c)
+	var key=Vector3(w,h,l)
+	if not boxes.has(key):
+		var b=BoxMesh.new();b.size=key;boxes[key]=b
+	return mesh(p,Vector3(x,y,z),boxes[key],c)
 func cyl(p,x,y,z,r,h,c,axis=0):
-	var b=CylinderMesh.new();b.height=h;b.top_radius=r;b.bottom_radius=r;b.radial_segments=40;b.rings=1
-	var n=mesh(p,Vector3(x,y,z),b,c)
+	var key=Vector2(r,h)
+	if not tubes.has(key):
+		var b=CylinderMesh.new();b.height=h;b.top_radius=r;b.bottom_radius=r;b.radial_segments=12 if r<.035 else 36;b.rings=1;tubes[key]=b
+	var n=mesh(p,Vector3(x,y,z),tubes[key],c)
 	if axis==1:n.rotation.z=PI/2
 	if axis==2:n.rotation.x=PI/2
 	return n
@@ -155,9 +162,6 @@ func setup(cam,look,posts):
 		box(vest,x,0,.115,.196,.48,.052,Red)
 		for y in [-.105,-.035]:box(vest,x,y,.144,.196,.028,.01,Ivory)
 	hand=group(cam,Vector3(-.13,-.31,-.74))
-	for s in [-1,1]:
-		cyl(hand,.23*s,-.105,.24,.064,.49,Ink,2)
-		cyl(hand,.175*s,-.058,0,.071,.15,"9c7260",2)
 	body=RigidBody3D.new();add_child(body);body.freeze=true;solid(body,Vector3.ZERO,Vector3(.35,.19,.19))
 	item=group(self,Vector3.ZERO)
 	core=cyl(item,0,0,0,.153,.144,Steel)
@@ -197,3 +201,148 @@ func details():
 		box(wrench,x,.884,.44,.036,.018,.21,Steel)
 		cyl(wrench,x,.884,.34,.045,.02,Steel)
 		cyl(wrench,x,.896,.34,.023,.004,Dark)
+var phone
+var new_parts=[]
+var control
+var tooling
+var desk
+func architecture():
+	# Closed workshop, clerestory, conduits and storage racks.
+	box(self,11,1.9,5.25,31,.15+3.7,.18,"a49c97")
+	for x in [-4.54,25.94]:box(self,x,1.9,2.1,.16,3.8,6.35,"6e7685")
+	for i in 9:
+		var x=i*3.
+		box(self,x,1,5.12,3,2,.12,Ink)
+		box(self,x,1.94,5.04,3,.07,.07,Red)
+		box(self,x,3.55,2,.11,.21,6,Ink)
+		for j in 3:
+			box(self,x-.83+.83*j,2.71,5.12,.78,1.16,.09,"fff6df")
+		box(self,x,.008,3.7,2.85,.012,.05,Ivory)
+		for z in [1.1,3.8]:box(self,x,3.4,z,1.6,.035,.15,"fff6df")
+		if i<2 or i==8:continue
+		for j in 4:
+			cyl(stations[i],-.98,1.9+j*.085,-.58,.028,.7,Steel,1)
+			cyl(stations[i],-1.19,1.27,-.55+j*.065,.024,1.3,Ink)
+		var bezel=group(stations[i],Vector3(.88,1.12,.43));bezel.rotation.x=-.24
+		box(bezel,0,0,0,.32,.4,.09,Dark)
+		box(bezel,0,.067,.053,.27,.15,.016,Ink)
+		sign3(bezel,0,.067,.063,"WW  /  0"+str(i+1),.001)
+		for j in 3:cyl(bezel,-.085+j*.085,-.092,.069,.032,.05,[Red,Steel,Ivory][j],2)
+	for y in [3.36,3.52]:cyl(self,12,y,-.47,.038,27,Red,1)
+	for j in 2:
+		var shelf=group(self,Vector3(5+11*j,0,4.96))
+		for s in [-1,1]:box(shelf,s*1.35,1,0,.08,2,.43,Steel)
+		for k in 3:
+			box(shelf,0,.24+.63*k,0,2.7,.05,.43,Steel)
+			for m in 4:
+				box(shelf,-1+m*.65,.47+.63*k,0,.57,.4,.39,[Red,Ink,"867267"][(m+k)%3])
+				box(shelf,-1+m*.65,.5+.63*k,-.20,.22,.07,.012,Ivory)
+	tooling=group(stations[3],Vector3(.52,1.04,.24))
+	box(tooling,0,0,0,.37,.24,.31,Red)
+	for i in [3,4,5]:
+		var kit=group(stations[i],Vector3(.68,1.58,-.32));new_parts.append(kit)
+		box(kit,0,0,0,.42,.3,.22,Dark)
+		box(kit,0,0,.12,.38,.25,.02,Red)
+		sign3(kit,0,0,.137,["PRO","ТЕРМО","ДОЗА"][i-3],.00145)
+	# Student desk for the opening, outside the playable room.
+	desk=group(self,Vector3(-10,0,0))
+	box(desk,0,.73,0,4,.09,2.8,"644842")
+	box(desk,0,1.61,-1.16,4,2,.08,Ink)
+	for j in 4:
+		box(desk,-.52,.807+j*.067,-.12,.51,.063,.39,[Ivory,Ink,Red,Steel][j])
+		box(desk,-.52,.807+j*.067,.08,.42,.032,.017,Ivory)
+	cyl(desk,.57,.91,-.22,.114,.27,Ivory)
+	cyl(desk,.57,1.048,-.22,.1,.005,"402830")
+	for i in 2:
+		box(desk,-.36+i*.42,.784,.47,.41,.012,.48,"ede6d7")
+		for j in 13:box(desk,-.36+i*.42,.792,.29+j*.028,.32,.002,.0015,Steel)
+	phone=group(desk,Vector3(.22,.815,.24));phone.rotation.y=-.22
+	box(phone,0,0,0,.236,.028,.456,Dark);box(phone,0,.017,0,.217,.009,.428,"263c5c")
+	var caller=sign3(phone,0,.023,-.08,"Павел",.001);caller.rotation.x=-PI/2
+	cyl(phone,0,.024,.104,.038,.004,Red)
+	var lamp=OmniLight3D.new();desk.add_child(lamp);lamp.position=Vector3(-.72,1.53,.39);lamp.light_color=Color("ffead9");lamp.omni_range=2.1;lamp.light_energy=.78
+func finish_parts():
+	for i in 8:
+		var theta=i*PI/4
+		cyl(bearing,.056*cos(theta),.018,.056*sin(theta),.009,.008,Dark)
+		cyl(bearing,.056*cos(theta),.022,.056*sin(theta),.006,.005,Ivory)
+	for x in [-1.16,0]:
+		for i in 6:cyl(arm,x+.15*cos(i*PI/3),.18+.15*sin(i*PI/3),.123,.013,.024,Steel,2)
+	for i in 8:box(arm,-1.03+.046*i,.31,.12,.021,.088,.012,Dark)
+	for j in 3:
+		var ring=TorusMesh.new();ring.inner_radius=.114+j*.023;ring.outer_radius=ring.inner_radius+.004
+		var disc=mesh(spindle,Vector3(.101,0,0),ring,Dark);disc.rotation.z=PI/2
+	for x in [-.48,.48]:
+		cyl(stations[6],x,.89,0,.112,.07,Dark)
+		cyl(stations[6],x,1.92,0,.074,.035,Steel)
+	for j in 3:
+		for k in 6:box(stations[5],-.8+j*.3,1.28+.022*k,-.186,.035 if k%2==0 else .019,.004,.006,Ink)
+var badge
+var back
+var endwheel
+var sun_patches=[]
+func dress():
+	back=group(avatar,Vector3(0,1.22,-.137))
+	for x in [-.102,.102]:
+		box(back,x,0,0,.202,.442,.057,Red)
+		for y in [-.107,-.035]:box(back,x,y,-.031,.201,.026,.008,Ivory)
+	badge=sign3(back,0,.071,-.034,"WW",.00165);badge.rotation.y=PI
+func daylight(quality):
+	dress()
+	# Ribbed enamel station bays and continuous aisle inlay.
+	for z in [1.32,3.54]:
+		box(self,12,.011,z,27,.012,.072,Dark)
+		box(self,12,.019,z,27,.006,.026,"eed6aa")
+	for i in 9:
+		var x=i*3.
+		for j in 3:
+			box(self,x-1+j,.003,2.4,.009,.006,5.6,"39363c")
+		for z in [1.16,2.44,3.66]:box(self,x,.003,z,2.999,.006,.007,"3f3d42")
+		for z in [1.5,3.34]:
+			box(self,x,.013,z,.07,.008,.18,Ivory)
+		for j in 5:box(self,x-1.25+j*.055,.015,1.54,.022,.006,.18,Ivory).rotation.y=-.35
+		var mark=sign3(self,x,.019,1.52,"%02d"%(i+1),.005)
+		mark.rotation.x=-PI/2;mark.modulate=Color("f7dfb4")
+		for j in 3:
+			box(self,x-.83+.83*j,2.75,5.034,.036,1.2,.055,Ink)
+		box(self,x,2.79,5.034,2.6,.044,.055,Ink)
+		for side_x in [-1,1]:
+			box(self,x+side_x*1.41,1.85,4.99,.084,3.7,.095,Ink)
+			box(self,x+side_x*.99,3.28,4.7,.088,1.21,.097,Ink).rotation.x=.94
+		for z in [-.32,4.65]:
+			box(self,x,3.68,z,3,.18,.18,Ink)
+	# End wall. A large cast wheel is the silhouette of the family shop.
+	endwheel=group(self,Vector3(25.71,1.87,2.49));endwheel.rotation.z=PI/2
+	for r in [1.28,1.06,.38,.20]:
+		var ring=TorusMesh.new();ring.inner_radius=r;ring.outer_radius=r+.086;ring.rings=80
+		mesh(endwheel,Vector3.ZERO,ring,Steel if r<1.2 else Red)
+	for i in 12:
+		var armature=group(endwheel,Vector3.ZERO);armature.rotation.y=i*TAU/12
+		box(armature,.74,0,0,.69,.07,.082,Ink)
+		cyl(armature,1.18,.03,0,.045,.086,"fff6df")
+	var nameplate=sign3(self,25.55,.29,2.49,"W H E E L    W O R K S",.004)
+	nameplate.rotation.y=-PI/2
+	if quality>0:
+		var art=preload("res://art_material.gd")
+		art.apply_to(mats["615d60"],"concrete",.42)
+		art.apply_to(mats[Steel],"steel",1.24)
+		art.apply_to(mats[Red],"cast",1.6)
+		art.apply_to(mats[Ink],"cast",1.4)
+		mats["615d60"].albedo_color=Color("958a82")
+		for x in [2,8,14,20,25]:
+			var light=OmniLight3D.new();add_child(light);light.position=Vector3(x,2.8,3.98)
+			light.omni_range=5.1;light.light_energy=1.16;light.light_color=Color("ffe2b7");light.omni_attenuation=1.25
+	# Soft bands of daylight broken by the mullions. A single shared material.
+	var pool=StandardMaterial3D.new();pool.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+	pool.blend_mode=BaseMaterial3D.BLEND_MODE_ADD;pool.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+	pool.albedo_color=Color(1.,.79,.52,.16)
+	var lightmask=GradientTexture2D.new();lightmask.width=128;lightmask.height=128
+	var ramp=Gradient.new();ramp.offsets=PackedFloat32Array([0.,.08,.88,1.]);ramp.colors=PackedColorArray([Color.TRANSPARENT,Color.WHITE,Color.WHITE,Color.TRANSPARENT])
+	lightmask.gradient=ramp;pool.albedo_texture=lightmask
+	for i in 9:
+		var frame=group(self,Vector3(i*3.-.38,.026,2.36));frame.rotation.y=.29
+		for j in [-1,0,1]:
+			for k in [-1,1]:
+				var window=PlaneMesh.new();window.size=Vector2(.74,1.36)
+				var patch=mesh(frame,Vector3(j*.82,0,k*.73),window,Ivory);patch.material_override=pool
+				patch.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

@@ -37,7 +37,7 @@ func setup(owner:Control)->void:
 	var column:=VBoxContainer.new();column.add_theme_constant_override("separation",0);margin.add_child(column)
 	var top:=HBoxContainer.new();column.add_child(top)
 	var fill:=Control.new();fill.size_flags_horizontal=Control.SIZE_EXPAND_FILL;top.add_child(fill)
-	top.add_child(copy("0.33",15,MUTED))
+	top.add_child(copy("0.34",15,MUTED))
 	var middle:=HBoxContainer.new();middle.size_flags_vertical=Control.SIZE_EXPAND_FILL;column.add_child(middle)
 	var left:=VBoxContainer.new();left.custom_minimum_size.x=386;left.alignment=BoxContainer.ALIGNMENT_CENTER;middle.add_child(left)
 	left.add_theme_constant_override("separation",10)

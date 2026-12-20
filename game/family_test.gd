@@ -26,10 +26,13 @@ func run():
 	var scene=load("res://family.tscn")
 	DirAccess.remove_absolute("user://family_01.save")
 	game=scene.instantiate();root.add_child(game);await process_frame
-	click("Ответить");click("Вернуться");click("Играть за Алексея");click("Открыть шкаф");click("Забрать");click("Открыть инвентарь")
+	click("Ответить");click("Вернуться")
+	click("Играть за Алексея");click("Открыть шкаф");click("Забрать");click("Открыть инвентарь")
 	for i in 3:click("Надеть")
 	assert(game.shop.vest.visible and game.shop.avatar.glasses.visible)
 	click("Вернуться")
+	assert(game.walker.active)
+	game.walker.position=Vector3(3,0,1.74);game.walker.use()
 	var did_drop=false
 	for i in 240:
 		await process_frame
@@ -56,7 +59,8 @@ func run():
 	game.order.advance("seat");game.post=6;game.d.metal=0;game.d.pressure=2.5;game.refresh()
 	click("Запрессовать");assert(game.d.step=="broken")
 	click("Нести");click("Идти");game._process(10.);click("Восстановить");game._process(10.);click("Взять");assert(game.d.step=="lathe")
-	for frame in 50:await process_frame
+	var drain_until=Time.get_ticks_msec()+250
+	while Time.get_ticks_msec()<drain_until:await process_frame
 	game.queue_free();await process_frame;await process_frame
 	print("PASS family: three orders, equipment, drop, rework, quality, persistence")
 	quit()

@@ -11,6 +11,7 @@ run() { script=$1; shift; timeout "${TEST_TIMEOUT:-150}" godot --headless --path
 run save_test.gd -- write
 run save_test.gd
 run family_test.gd
+run workshop_test.gd
 run shift_test.gd
 run order_test.gd
 run nav_test.gd
