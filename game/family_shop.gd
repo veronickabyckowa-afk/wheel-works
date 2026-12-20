@@ -1,10 +1,10 @@
 extends Node3D
 const Rig=preload("res://worker_rig.gd")
-const Ink="1c2b40"
+const Ink="303337"
 const Steel="9aa9b7"
-const Red="98354b"
+const Red="793346"
 const Ivory="e5daca"
-const Dark="101926"
+const Dark="1a1b20"
 var mats={}
 var boxes={}
 var tubes={}
@@ -60,27 +60,36 @@ func setup(cam,look,posts):
 	var floorbody=StaticBody3D.new();add_child(floorbody)
 	solid(floorbody,Vector3(12,-.1,1),Vector3(36,.2,9))
 	box(self,12,-.06,1,36,.12,10,"615d60")
-	box(self,12,2,-.92,36,5,.15,"c2bcb3")
-	box(self,12,.73,-.82,36,1.46,.1,"455063")
-	box(self,12,1.5,-.82,36,.045,.1,Red)
-	box(self,12,3.8,1,36,.1,8,Ink).cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	brick_wall()
+	box(self,12,4.87,2,36,.12,8,"554c47").cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for i in posts.size():
 		var p=group(self,Vector3(i*3,0,0));stations.append(p)
-		box(p,-1.47,1.9,-.66,.14,3.8,.22,Ink)
-		box(p,0,2.38,-.69,2.1,.29,.06,Ink)
-		box(p,-.99,2.38,-.65,.12,.29,.02,Red)
-		sign3(p,0,2.38,-.65,"%02d    /    %s"%[i+1,posts[i].to_upper()],.0024)
-		for j in 4:box(p,-.96+.64*j,3,-.74,.61,.8,.05,"cedae5")
-		box(p,0,2.7,-.14,1.6,.07,.19,"fff6df")
-		box(p,0,.006,1.1,2.85,.009,.05,Ivory)
+		var enamel=["706054","796251","524d50","40637a","675667","6f8591","514765","46464a","80654f"][i]
+		var trim=["9b8374","b1946c","877e73","7e99a5","91818b","afbbb9","83798c","706969","bead8e"][i]
+		box(p,-1.47,2.4,-.66,.14,4.8,.22,Ink)
+		box(p,0,2.43,-.69,2.27,.34,.06,Dark)
+		box(p,-.939,2.43,-.65,.37,.335,.027,enamel)
+		sign3(p,-.94,2.43,-.63,"%02d"%(i+1),.0032)
+		sign3(p,.18,2.43,-.65,posts[i].to_upper(),.00264)
+		box(p,0,.4,-.76,2.86,.8,.08,enamel)
+		box(p,0,.006,1.1,2.16,.009,.038,Ivory)
 		if i==0:continue
 		solid(floorbody,p.position+Vector3(0,.43,0),Vector3(2.2,.86,1.1))
-		box(p,0,.8,0,2.2,.12,1.1,"44516a")
+		box(p,0,.8,0,2.2,.12,1.1,("44516a" if i in [3,6,7] else ("987558" if i in [1,8] else "899394")))
 		box(p,0,.71,0,2.17,.06,1.04,Dark)
 		for x in [-.76,.76]:
-			box(p,x,.35,0,.59,.7,.92,Ink)
+			if i in [1,6,8] and x>0:
+				for z in [-.42,.42]:box(p,x,.35,z,.085,.7,.085,Ink)
+				box(p,x,.17,0,.083,.086,.89,Steel)
+				continue
+			box(p,x,.35,0,.59,.7,.92,enamel)
+			if i in [4,5,7]:
+				box(p,x,.353,.47,.54,.64,.04,trim)
+				for k in 6:box(p,x,.18+k*.025,.496,.32,.01,.01,Dark)
+				box(p,x+.18,.53,.51,.025,.115,.045,Steel)
+				continue
 			for j in 3:
-				box(p,x,.18+j*.2,.47,.54,.18,.04,"344861")
+				box(p,x,.18+j*.2,.47,.54,.18,.04,trim)
 				box(p,x,.22+j*.2,.5,.21,.023,.04,Steel)
 		for x in [-.97,.97]:cyl(p,x,.866,.45,.019,.012,Dark)
 	for j in 3:
@@ -88,7 +97,7 @@ func setup(cam,look,posts):
 		box(p,0,1,-.44,.68,2,.1,Dark)
 		for edge in [-.33,.33]:box(p,edge,1,-.19,.016,2,.42,Ink)
 		var door=group(p,Vector3(-.34,0,.01));doors.append(door)
-		box(door,.34,1,0,.66,1.98,.04,Ink if j!=1 else Red)
+		box(door,.34,1,0,.66,1.98,.04,["736856","87465a","54697a"][j])
 		var l=sign3(door,.34,1.48,.027,["Павел","Анна","Сергей"][j],.003)
 		if j==1:plate=l
 		box(door,.57,1,.05,.034,.22,.07,Steel)
@@ -112,7 +121,7 @@ func setup(cam,look,posts):
 	box(arm,-1,.61,0,.26,.055,.08,Dark);arm.rotation.z=-.42
 	for x in [-.33,.33]:box(saw,x,1.02,.16,.09,.16,.3,Ink)
 	var lathe=stations[3]
-	box(lathe,-.7,1.14,0,.51,.56,.63,Red)
+	box(lathe,-.7,1.14,0,.51,.56,.63,"40637a")
 	spindle=group(lathe,Vector3(-.35,1.21,0))
 	cyl(spindle,0,0,0,.218,.2,Steel,1)
 	for i in 3:
@@ -123,7 +132,7 @@ func setup(cam,look,posts):
 	box(lathe,.34,1.17,.18,.36,.05,.07,Ivory)
 	for j in 36:shavings.append(box(lathe,-.27+j*.028,.88,.36+.07*sin(j),.05,.026,.014,Steel))
 	var oven=stations[4]
-	box(oven,0,1.34,-.24,1.52,1.02,.51,Ink)
+	box(oven,0,1.34,-.24,1.52,1.02,.51,"93858a")
 	box(oven,0,1.32,.024,1.27,.74,.04,Dark)
 	for side in [-1,1]:box(oven,.59*side,1.32,.08,.026,.62,.06,"ff8092")
 	box(oven,0,1,.19,1.31,.048,.67,Steel)
@@ -131,7 +140,7 @@ func setup(cam,look,posts):
 	var pour=stations[5]
 	for i in 3:
 		var x=-.77+i*.3
-		cyl(pour,x,1.16,-.32,.13,.6,[Ivory,Steel,Red][i])
+		cyl(pour,x,1.16,-.32,.13,.6,["e9e2cd","576f84","823552"][i])
 		cyl(pour,x,1.48,-.32,.08,.06,Ink)
 		cyl(pour,x,1.16,-.32,.133,.16,Ink)
 		sign3(pour,x,1.16,-.18,["А","Б","К"][i],.0024)
@@ -143,7 +152,7 @@ func setup(cam,look,posts):
 	stream=cyl(nozzle,0,-.39,0,.012,.4,Red);stream.material_override=chroma
 	var press=stations[6]
 	for x in [-.47,.47]:cyl(press,x,1.34,0,.055,.95,Steel)
-	box(press,0,1.82,0,1.15,.18,.42,Red)
+	box(press,0,1.82,0,1.15,.18,.42,"635872")
 	ram=cyl(press,0,1.56,0,.085,.43,Steel)
 	cyl(press,.56,1.6,.22,.195,.09,Dark,2);cyl(press,.56,1.6,.27,.174,.02,Ivory,2)
 	needle=group(press,Vector3(.56,1.6,.29));box(needle,0,.065,0,.012,.137,.012,Red)
@@ -206,17 +215,13 @@ var tooling
 var desk
 func architecture():
 	# Closed workshop, clerestory, conduits and storage racks.
-	box(self,11,1.9,5.25,31,.15+3.7,.18,"a49c97").cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	for x in [-4.54,25.94]:box(self,x,1.9,2.1,.16,3.8,6.35,"6e7685")
+	box(self,11,.59,5.25,31,1.18,.18,"938679").cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for x in [-4.54,25.94]:box(self,x,2.4,2.1,.16,4.8,6.35,"6e7685")
 	for i in 9:
 		var x=i*3.
-		box(self,x,1,5.12,3,2,.12,Ink)
-		box(self,x,1.94,5.04,3,.07,.07,Red)
-		box(self,x,3.55,2,.11,.21,6,Ink)
-		for j in 3:
-			box(self,x-.83+.83*j,2.71,5.12,.78,1.16,.09,"adc4d6").cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		box(self,x,.008,3.7,2.85,.012,.05,Ivory)
-		for z in [1.1,3.8]:box(self,x,3.4,z,1.6,.035,.15,"fff6df")
+		box(self,x,.6,5.12,3,1.2,.12,"807269")
+		box(self,x,1.2,5.04,3,.08,.23,"b8a489")
+		box(self,x,.008,3.7,2.35,.012,.034,Ivory)
 		if i<2 or i==8:continue
 		for j in 4:
 			cyl(stations[i],-.98,1.9+j*.085,-.58,.028,.7,Steel,1)
@@ -226,14 +231,14 @@ func architecture():
 		box(bezel,0,.067,.053,.27,.15,.016,Ink)
 		sign3(bezel,0,.067,.063,"WW  /  0"+str(i+1),.001)
 		for j in 3:cyl(bezel,-.085+j*.085,-.092,.069,.032,.05,[Red,Steel,Ivory][j],2)
-	for y in [3.36,3.52]:cyl(self,12,y,-.47,.038,27,Red,1)
+	for y in [3.83,4.02]:cyl(self,12,y,-.47,.046,27,"947253",1)
 	for j in 2:
 		var shelf=group(self,Vector3(5+11*j,0,4.96))
 		for s in [-1,1]:box(shelf,s*1.35,1,0,.08,2,.43,Steel)
 		for k in 3:
 			box(shelf,0,.24+.63*k,0,2.7,.05,.43,Steel)
 			for m in 4:
-				box(shelf,-1+m*.65,.47+.63*k,0,.57,.4,.39,[Red,Ink,"867267"][(m+k)%3])
+				box(shelf,-1+m*.65,.47+.63*k,0,.57,.4,.39,["a98762","726157","b99f7b","84634c","736e67"][(m+2*k+j)%5])
 				box(shelf,-1+m*.65,.5+.63*k,-.20,.22,.07,.012,Ivory)
 	tooling=group(stations[3],Vector3(.52,1.04,.24))
 	box(tooling,0,0,0,.37,.24,.31,Red)
@@ -291,8 +296,8 @@ func daylight(quality):
 	dress()
 	# Ribbed enamel station bays and continuous aisle inlay.
 	for z in [1.32,3.54]:
-		box(self,12,.011,z,27,.012,.072,Dark)
-		box(self,12,.019,z,27,.006,.026,"eed6aa")
+		box(self,12,.011,z,27,.012,.045,"504640")
+		box(self,12,.019,z,27,.006,.024,"ddc9a2")
 	for i in 9:
 		var x=i*3.
 		for j in 3:
@@ -303,14 +308,8 @@ func daylight(quality):
 		for j in 5:box(self,x-1.25+j*.055,.015,1.54,.022,.006,.18,Ivory).rotation.y=-.35
 		var mark=sign3(self,x,.019,1.52,"%02d"%(i+1),.005)
 		mark.rotation.x=-PI/2;mark.modulate=Color("f7dfb4")
-		for j in 3:
-			box(self,x-.83+.83*j,2.75,5.034,.036,1.2,.055,Ink)
-		box(self,x,2.79,5.034,2.6,.044,.055,Ink)
-		for side_x in [-1,1]:
-			box(self,x+side_x*1.41,1.85,4.99,.084,3.7,.095,Ink)
-			box(self,x+side_x*.99,3.28,4.7,.088,1.21,.097,Ink).rotation.x=.94
-		for z in [-.32,4.65]:
-			box(self,x,3.68,z,3,.18,.18,Ink)
+		bay(i,quality)
+	yard()
 	# End wall. A large cast wheel is the silhouette of the family shop.
 	endwheel=group(self,Vector3(25.71,1.87,2.49));endwheel.rotation.z=PI/2
 	for r in [1.28,1.06,.38,.20]:
@@ -329,9 +328,9 @@ func daylight(quality):
 		art.apply_to(mats[Red],"cast",1.6)
 		art.apply_to(mats[Ink],"cast",1.4)
 		mats["615d60"].albedo_color=Color("7c746e")
-		for x in [2,8,14,20,25]:
-			var light=OmniLight3D.new();add_child(light);light.position=Vector3(x,2.8,3.98)
-			light.omni_range=5.1;light.light_energy=.45;light.light_color=Color("ffe2b7");light.omni_attenuation=1.25
+		for x in [1.5,7.5,13.5,19.5,25.]:
+			var light=OmniLight3D.new();add_child(light);light.position=Vector3(x,2.89,1.66)
+			light.omni_range=5.1;light.light_energy=.64;light.light_color=Color("ffdbad");light.omni_attenuation=1.25
 	# Soft bands of daylight broken by the mullions. A single shared material.
 	var pool=StandardMaterial3D.new();pool.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
 	pool.blend_mode=BaseMaterial3D.BLEND_MODE_ADD;pool.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -373,10 +372,10 @@ func studio(quality):
 	if quality:
 		material.apply_to(mats["44516a"],"steel",.74)
 		material.apply_to(mats["644842"],"wood",.98)
-	mats["adc4d6"].emission_enabled=true;mats["adc4d6"].emission=Color("91a6ba");mats["adc4d6"].emission_energy_multiplier=.58
+	material.apply_to(mats["987558"],"wood",1.3) if quality else null
 	mats["fff6df"].emission_energy_multiplier=.8
 	mats[Steel].metallic=.42;mats[Steel].roughness=.34
-	mats["c2bcb3"].albedo_color=Color("98989e")
+	mats["44516a"].albedo_color=Color("676769")
 	key_light=OmniLight3D.new();add_child(key_light)
 	key_light.omni_range=3.9;key_light.light_color=Color("ffe5cc")
 	key_light.shadow_enabled=quality==2
@@ -430,7 +429,7 @@ func precision():
 		box(lathe,.856,.963,z,.12,.19,.12,Ink)
 		box(lathe,-.385,.957,z,.125,.18,.12,Ink)
 	box(lathe,.764,1.036,-.02,.244,.08,.38,Steel)
-	box(lathe,.764,1.144,-.02,.18,.213,.21,Red)
+	box(lathe,.764,1.144,-.02,.18,.213,.21,"40637a")
 	cyl(lathe,.759,1.21,-.02,.104,.265,Red,1)
 	cyl(lathe,.546,1.21,-.02,.06,.22,Steel,1)
 	cyl(lathe,.458,1.21,-.02,.07,.041,Dark,1)
@@ -482,3 +481,229 @@ func precision():
 	var call=sign3(phone,0,.028,.102,"•••",.00055);call.rotation.x=-PI/2
 	for i in 4:
 		sign3(desk,-.52,.807+i*.067,.098,["МАТЕРИАЛЫ","СОПРОМАТ","ДЕТАЛИ МАШИН","МЕХАНИКА"][i],.00056).modulate=Color(Ink)
+
+# Kiln-fired masonry in world units. The same stagger is used for relief and mortar.
+func brick_wall():
+	var wall=box(self,12,2.4,-.92,36,4.8,.15,"98665b")
+	var surface=ShaderMaterial.new()
+	surface.shader=Shader.new()
+	surface.shader.code="""
+shader_type spatial;
+varying vec2 coord;
+void vertex(){coord=(MODEL_MATRIX*vec4(VERTEX,1.)).xy;}
+float rand2(vec2 a){return fract(sin(dot(mod(a,vec2(98.)),vec2(41.63,79.8)))*4375.3);}
+void fragment(){
+ vec2 uv=coord*vec2(3.35,9.5);
+ uv.x+=.5*mod(floor(uv.y),2.);
+ float tooth=rand2(floor(coord*160.));
+ vec2 d=(.5-abs(fract(uv)-.5))*vec2(2.84,1.);
+ float edge=min(d.x,d.y)+.018*tooth;
+ float a=max(.014,fwidth(edge));
+ float joint=smoothstep(.04-a,.04+a,edge);
+ float k=rand2(floor(uv));
+ vec3 clay=mix(vec3(.135,.065,.057),vec3(.46,.22,.145),k);
+ ALBEDO=mix(vec3(.36,.302,.255),clay,joint)*(.83+.19*tooth);
+ ROUGHNESS=.92;
+ NORMAL_MAP=vec3(.5+clamp(vec2(dFdx(joint),dFdy(joint)),-.26,.26),1.);
+}
+"""
+	wall.material_override=surface
+
+# Batch static fittings by material within a bay. Movable tools stay separate.
+var batches={}
+func part(x,y,z,w,h,d,c,angle=0.):
+	if not batches.has(c):batches[c]=[]
+	batches[c].append(Transform3D(Basis(Vector3.RIGHT,angle)*Basis.from_scale(Vector3(w,h,d)),Vector3(x,y,z)))
+func bake(p):
+	for c in batches:
+		var inst=MultiMeshInstance3D.new()
+		var mm=MultiMesh.new()
+		mm.transform_format=MultiMesh.TRANSFORM_3D
+		mm.mesh=BoxMesh.new();mm.instance_count=batches[c].size()
+		for i in mm.instance_count:mm.set_instance_transform(i,batches[c][i])
+		inst.multimesh=mm;p.add_child(inst)
+		if not mats.has(c):
+			var m=StandardMaterial3D.new();m.albedo_color=Color(c);mats[c]=m
+		inst.material_override=mats[c]
+	batches.clear()
+func yard():
+	# Sky and distant roof silhouettes beyond the glazing.
+	for i in 16:
+		var x=i*3.-10.
+		var h=2.3+1.12*sin(i*1.77)
+		part(x,h*.5,12,3,h,1.3,"77818c")
+		part(x,h,12,3.04,.11,1.42,"525b64")
+		if i%3==0:
+			part(x,h+.44,12,1.,.88,.97,"626c77")
+			cyl(self,x,h+1.27,12,.122,1.92,"69717d")
+		for j in 4:part(x-1.+.65*j,h-.55,11.31,.45,.54,.093,"adb6be")
+	bake(self)
+	for x in [-3.,27.]:
+		box(self,x,2.9,5.17,3.02,3.42,.15,Ink)
+	for z in [1.32,3.43]:
+		box(self,12,4.01,z,28,.15,.13,Ink)
+		box(self,12,3.92,z,28,.036,.23,"766450")
+	for x in [5.1,18.86]:
+		var hook=group(self,Vector3(x,3.81,2.18))
+		box(hook,0,0,.2,.24,.21,2.35,"9f7d50")
+		cyl(hook,0,-.17,0,.135,.58,Dark,2)
+		for z in [-.12,.12]:cyl(hook,0,-.52,z,.012,.63,Ink)
+		cyl(hook,0,-.85,0,.133,.13,"ba9a66",1)
+		var arc=TorusMesh.new();arc.inner_radius=.068;arc.outer_radius=.101
+		mesh(hook,Vector3(0,-1.035,0),arc,Dark).rotation.z=PI/2
+func bay(i,q):
+	var p=stations[i]
+	var brass="b6996e"
+	var bone="d9c9ae"
+	var iron="444143"
+	# Riveted lattice truss, flanged stanchions and steel framed windows.
+	for h in [4.13,4.68]:part(-1.45,h,2.17,.109,.106,6.12,Ink)
+	for n in 10:part(-1.45,4.405,-.53+n*.6,.063,.805,.067,iron,.83 if n%2 else -.83)
+	part(-1.44,2.36,4.98,.14,4.74,.184,Ink)
+	for z in [4.87,5.08]:part(-1.44,2.35,z,.216,4.7,.045,iron)
+	part(-1.44,3.59,4.45,.12,1.41,.11,Ink,-.79)
+	for j in 4:part(-1.47+.75*j,2.96,5.114,.044,3.52,.092,Ink)
+	for h in [1.33,2.39,3.51,4.62]:part(0,h,5.11,3,.051,.097,Ink)
+	part(0,4.71,5.11,3,.16,.11,Ink)
+	if i%2==0:
+		for z in [.74,3.99]:
+			cyl(p,.43,4.01,z,.015,1.63,Ink)
+			cyl(p,.43,3.27,z,.104,.21,iron)
+			var cone=CylinderMesh.new();cone.top_radius=.108;cone.bottom_radius=.33;cone.height=.196
+			mesh(p,Vector3(.43,3.095,z),cone,Ink)
+			cyl(p,.43,2.989,z,.337,.025,brass)
+			cyl(p,.43,2.97,z,.302,.017,"fff6df")
+	if i in [1,4,7]:
+		var tag=group(p,Vector3(-.84,3.16,1.32));tag.rotation.y=-PI/2
+		for a in [-.5,.5]:cyl(tag,a,.5,0,.012,.84,Ink)
+		box(tag,0,0,0,1.72,.432,.057,Dark)
+		box(tag,0,-.202,0,1.73,.024,.062,brass)
+		sign3(tag,0,.006,.035,{1:"01   МЕТАЛЛ",4:"02   ЗАЛИВКА",7:"03   СБОРКА"}[i],.0037)
+	# Fittings on the opposite wall stop short of the walking lane.
+	if i in [0,3,7]:
+		for y in [.24,.92]:part(0,y,4.84,2.16,.075,.19,"756458")
+		for j in 22:part(-1+j*.095,.57,4.82,.064,.66,.165,"b1a99b")
+		for x in [-1.12,1.12]:cyl(p,x,.47,4.83,.031,.89,Steel)
+	if i in [2,3,6,7]:
+		# Shadow board with a graduated set of spanners.
+		part(.05,1.55,-.67,1.98,1.16,.137,"735947" if i<4 else "545862")
+		for h in [1.02,1.97]:part(.05,h,-.573,2,.045,.055,brass)
+		for j in 7:
+			var x=-.74+j*.159
+			var h=.46-.036*j
+			part(x,1.851-h*.5,-.553,.029,h,.045,Steel)
+			for y in [1.85,1.85-h]:
+				cyl(p,x,y,-.55,.055-j*.002,.047,Steel,2)
+				cyl(p,x,y,-.522,.028-j*.001,.013,Dark,2)
+		for j in 4:
+			part(.48+j*.123,1.54,-.54,.014,.426,.014,Steel)
+			part(.48+j*.123,1.41,-.54,.059,.19,.055,Dark)
+		part(.66,1.563,-.498,.57,.047,.05,brass)
+	if i in [4,5]:
+		for j in 11:part(-1.24+j*.248,1.49,-.674,.241,1.42,.083,"a4a8a6")
+		for j in 5:part(0,.92+j*.26,-.629,2.7,.008,.01,"605d63")
+		for x in [-1.16,1.17]:
+			cyl(p,x,1.56,-.49,.045,1.33,Steel)
+			for y in [1.12,1.91]:cyl(p,x,y,-.49,.068,.084,iron)
+	if i==5:
+		for j in 3:
+			var x=-.77+j*.3
+			cyl(p,x,1.726,-.32,.014,.419,Dark)
+			cyl(p,x,1.92,-.32,.037,.075,brass)
+		cyl(p,-.31,1.99,-.32,.044,1.18,Steel,1)
+		for j in 16:part(.15,.866,-.18+j*.044,.97,.009,.014,iron)
+	if i==4:
+		for j in 11:part(0,1.082+j*.049,-.003,1.1,.017,.024,"955055")
+		for x in [-.727,.727]:
+			for j in 8:part(x,1.15+j*.061,.024,.043,.027,.02,Dark)
+	if i in [1,8]:
+		# Cork board, pinned job sheets and a wall clock.
+		part(.42,1.776,-.663,1.61,.801,.08,"82634c")
+		for j in 4:
+			var x=-.135+j*.363
+			part(x,1.795,-.608,.311,.464,.018,bone if j%2 else "ede7dd")
+			for k in 6:part(x,1.908-k*.04,-.595,.189 if k%3 else .238,.012,.012,iron)
+			part(x,2.,-.581,.033,.03,.021,Red)
+		cyl(p,-.863,1.838,-.63,.304,.13,Ink,2)
+		cyl(p,-.863,1.838,-.556,.271,.026,bone,2)
+		for j in 12:
+			var handmark=group(p,Vector3(-.863,1.838,-.535));handmark.rotation.z=j*PI/6
+			box(handmark,0,.225,0,.016,.047,.01,Ink)
+			if j==4:box(handmark,0,.075,0,.021,.167,.016,Dark)
+		var pointer=group(p,Vector3(-.863,1.838,-.515));minute_hands.append(pointer)
+		box(pointer,0,.091,0,.012,.192,.013,Red)
+	if i==8:
+		for j in 3:
+			for k in 2+j:
+				cyl(p,.094+j*.29,.908+k*.092,-.302,.137,.089,Red if j==0 else Ink)
+				cyl(p,.094+j*.29,.956+k*.092,-.302,.071,.009,Steel)
+	if i==1:
+		for x in [-.61,.62]:
+			part(x,.901,-.062,.07,.07,.81,iron)
+			for z in [-.49,.271]:part(x,1.074,z,.06,.42,.056,brass)
+	if q>0:
+		for j in 5:
+			part(-1.45,.09+j*.043,4.846,.244,.017,.014,Steel)
+		for y in [2.78,2.94,3.1]:part(0,y,-.71,3,.052,.061,iron)
+		for x in [-1.13,.77]:part(x,2.943,-.673,.047,.46,.046,Steel)
+	bake(p)
+
+var keepsakes=[]
+var cat
+var tail
+var minute_hands=[]
+func history():
+	# Pavel kept the first wheel of each series on the oak ledge by the door.
+	var p=stations[0]
+	box(p,0,2.104,-.22,2.23,.055,.47,"987558")
+	for j in 3:
+		var wheel=group(p,Vector3((j-1)*.59,2.252,-.117))
+		keepsakes.append(wheel)
+		cyl(wheel,0,0,0,.122,.098,[Red,"405880","bd9d71"][j],2)
+		cyl(wheel,0,0,.053,.085,.014,Steel,2)
+		cyl(wheel,0,0,.063,.043,.012,Dark,2)
+		cyl(wheel,0,0,.071,.024,.012,Steel,2)
+	for j in 3:
+		var door=doors[j]
+		box(door,.34,1.48,.021,.52,.139,.009,Dark)
+		for y in [.18,1.65]:box(door,.039,y,.033,.036,.16,.037,Steel)
+		cyl(door,.57,.829,.038,.033,.039,Dark,2)
+		box(door,.34,.22,.036,.181,.076,.017,"d4caba")
+		sign3(door,.34,.22,.047,"№  0"+str(j+1),.00103).modulate=Color(Ink)
+	# Grey tuxedo cat curled on a folded jacket on the window bench.
+	var seat=group(self,Vector3(1.47,0,4.83))
+	box(seat,0,.733,0,1.72,.079,.53,"987558")
+	for x in [-.71,.71]:
+		for z in [-.18,.18]:box(seat,x,.349,z,.049,.696,.05,Ink)
+	oval(seat,Vector3(0,.82,0),Vector3(.51,.076,.247),"66364a")
+	cat=group(seat,Vector3(0,.88,0))
+	oval(cat,Vector3(.03,.092,0),Vector3(.332,.176,.208),"403c41")
+	oval(cat,Vector3(-.14,.051,-.13),Vector3(.114,.077,.089),Ivory)
+	var head=group(cat,Vector3(-.224,.164,-.094));head.rotation.z=.19
+	oval(head,Vector3.ZERO,Vector3(.137,.122,.116),"48444a")
+	for s in [-1,1]:
+		var ear=CylinderMesh.new();ear.top_radius=.006;ear.bottom_radius=.058;ear.height=.13;ear.radial_segments=5
+		mesh(head,Vector3(s*.088,.117,0),ear,"403c41").rotation.z=-s*.22
+		oval(head,Vector3(s*.029,-.045,-.104),Vector3(.043,.031,.023),Ivory)
+		oval(head,Vector3(s*.056,.001,-.105),Vector3(.026,.006,.008),"16131b")
+		oval(cat,Vector3(s*.076,.024,-.174),Vector3(.067,.041,.045),Ivory)
+	oval(head,Vector3(0,-.031,-.132),Vector3(.015,.01,.009),"ba8488")
+	tail=group(cat,Vector3(.311,.109,-.066))
+	for j in 10:oval(tail,Vector3(.043*sin(j*.47),-.028*j,-.027*j),Vector3(.048,.05,.048),Ivory if j>7 else "403c41")
+	contact(seat,0,.778,0,1.3,.51)
+	contact(self,1.47,.023,4.76,2.1,1.)
+	# Worn brass key with fibre tag beside the notebook.
+	var key=group(desk,Vector3(-.182,.789,.173));key.rotation.y=-.63
+	var hole=TorusMesh.new();hole.inner_radius=.025;hole.outer_radius=.034
+	mesh(key,Vector3.ZERO,hole,"b99862")
+	box(key,.082,0,0,.112,.01,.015,"b99862")
+	for x in [.109,.131]:box(key,x,0,.012,.014,.01,.024,"b99862")
+	box(key,-.094,0,0,.119,.012,.063,Red)
+	sign3(key,-.094,.008,0,"ЦЕХ",.00048).rotation.x=-PI/2
+func oval(p,pos,r,c):
+	var ball=SphereMesh.new();ball.radial_segments=16;ball.rings=8
+	var m=mesh(p,pos,ball,c);m.scale=r*2
+func breathe(seconds):
+	cat.scale.y=1.+.037*sin(seconds*2.7)
+	tail.rotation.z=.25*sin(seconds*2.)*pow(.5+.5*cos(seconds*.92),4.)
+	for h in minute_hands:h.rotation.z=-fmod(seconds/60.,1.)*TAU

@@ -1,6 +1,6 @@
 extends Control
 ## The home screen shares the exact save and settings actions of the in-game menu.
-const BACKDROP=preload("res://assets/ui/wheel.jpg")
+const BACKDROP=preload("res://assets/ui/workshop_title.jpg")
 const REGULAR=preload("res://assets/ui/Manrope-Regular.ttf")
 const BOLD=preload("res://assets/ui/Manrope-Bold.ttf")
 const BG=Color("101825")
@@ -27,7 +27,7 @@ func setup(owner:Control)->void:
 	photo.anchor_left=0.
 	var veil:=TextureRect.new();var ramp:=Gradient.new()
 	ramp.offsets=PackedFloat32Array([0.,.21,.38,.55,1.])
-	ramp.colors=PackedColorArray([Color("080f1cf9"),Color("0a1220f3"),Color("0a1220bb"),Color("10182508"),Color("10182512")])
+	ramp.colors=PackedColorArray([Color("191719ff"),Color("211d20fa"),Color("221c21c5"),Color("2b171816"),Color("24141724")])
 	var tex:=GradientTexture2D.new();tex.gradient=ramp;tex.width=1024;tex.height=8
 	veil.texture=tex;veil.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	add_child(veil);veil.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -37,15 +37,15 @@ func setup(owner:Control)->void:
 	var column:=VBoxContainer.new();column.add_theme_constant_override("separation",0);margin.add_child(column)
 	var top:=HBoxContainer.new();column.add_child(top)
 	var fill:=Control.new();fill.size_flags_horizontal=Control.SIZE_EXPAND_FILL;top.add_child(fill)
-	top.add_child(copy("0.35",15,MUTED))
+	top.add_child(copy("0.36",15,MUTED))
 	var middle:=HBoxContainer.new();middle.size_flags_vertical=Control.SIZE_EXPAND_FILL;column.add_child(middle)
 	var left:=VBoxContainer.new();left.custom_minimum_size.x=386;left.alignment=BoxContainer.ALIGNMENT_CENTER;middle.add_child(left)
 	left.add_theme_constant_override("separation",10)
-	var stripe:=ColorRect.new();stripe.color=Color("c45068");stripe.custom_minimum_size=Vector2(92,5);stripe.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN;left.add_child(stripe)
+	var stripe:=ColorRect.new();stripe.color=Color("dfc4a0");stripe.custom_minimum_size=Vector2(92,5);stripe.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN;left.add_child(stripe)
 	var logo:=copy("WHEEL\nWORKS",86,TEXT,true);logo.add_theme_constant_override("line_spacing",-21);left.add_child(logo)
-	left.add_child(copy("Симулятор производства",17,MUTED))
+	left.add_child(copy("Семейное дело",17,MUTED))
 	var gap:=Control.new();gap.custom_minimum_size.y=12;left.add_child(gap)
-	family_button=action("Семейная мастерская",func():get_tree().change_scene_to_file("res://family.tscn"),true);left.add_child(family_button)
+	family_button=action("Войти в мастерскую",func():get_tree().change_scene_to_file("res://family.tscn"),true);left.add_child(family_button)
 	actions=VBoxContainer.new();actions.add_theme_constant_override("separation",7);left.add_child(actions)
 	continue_button=action("Продолжить карьеру",func():menu.continue_latest(),true);actions.add_child(continue_button)
 	new_button=action("Новая карьера на заводе",func():menu.show_tab("profile"),true);actions.add_child(new_button)
@@ -75,8 +75,8 @@ func action(value:String,callback:Callable,primary:=false)->Button:
 func style_action(b:Button,primary:bool)->void:
 	for state in ["normal","hover","pressed","focus","disabled"]:
 		var s:=StyleBoxFlat.new()
-		s.bg_color=Color("91324a") if primary else Color.TRANSPARENT
-		if state=="hover":s.bg_color=Color("a14b62") if primary else Color("43556c")
+		s.bg_color=Color("773549") if primary else Color.TRANSPARENT
+		if state=="hover":s.bg_color=Color("a14b62") if primary else Color("55484a")
 		if state=="pressed":s.bg_color=Color("683047")
 		if state=="disabled":s.bg_color=Color("233041")
 		s.content_margin_left=20;s.content_margin_right=20;s.content_margin_top=8;s.content_margin_bottom=8

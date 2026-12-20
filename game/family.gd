@@ -8,6 +8,8 @@ var shop=preload("res://family_shop.gd").new()
 var settings=preload("res://game_settings.gd").new()
 var cam=Camera3D.new()
 var side=PanelContainer.new()
+var style=StyleBoxFlat.new()
+var elapsed=0.
 var list=VBoxContainer.new()
 var scroll=ScrollContainer.new()
 var screen="phone"
@@ -51,26 +53,26 @@ func _ready():
 		if data is Dictionary and data.get("step") in Order.ROUTE:
 			d.merge(data,true);screen="";post=order.post()
 	walker.third=d.get("third",true)
-	var env=Environment.new();env.background_mode=Environment.BG_COLOR;env.background_color=Color("1a2333")
-	env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR;env.ambient_light_color=Color("c4d2ec");env.ambient_light_energy=.29
+	var env=Environment.new();env.background_mode=Environment.BG_COLOR;env.background_color=Color("c2d6e6")
+	env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR;env.ambient_light_color=Color("e0e1e9");env.ambient_light_energy=.32
 	env.tonemap_mode=Environment.TONE_MAPPER_FILMIC;env.tonemap_exposure=.92
 	env.fog_enabled=settings.quality>0;env.fog_light_color=Color("8394aa");env.fog_density=.003;env.fog_sky_affect=0.
 	add_child(cam);cam.environment=env;cam.fov=47;cam.far=9;cam.current=true
 	get_viewport().msaa_3d=[0,0,2][settings.quality]
 	get_viewport().scaling_3d_scale=[.75,.9,1.][settings.quality]
 	var light=DirectionalLight3D.new();add_child(light);light.rotation_degrees=Vector3(-36,-21,0);light.light_color=Color("fff1dc");light.light_energy=.58;light.shadow_enabled=settings.quality>0;light.directional_shadow_max_distance=35.
-	add_child(shop);shop.setup(cam,d.look,Order.POSTS);shop.details();shop.architecture();shop.finish_parts();shop.daylight(settings.quality);shop.studio(settings.quality);shop.precision();fingers.setup(cam);fingers.equipment(false)
+	add_child(shop);shop.setup(cam,d.look,Order.POSTS);shop.details();shop.architecture();shop.finish_parts();shop.daylight(settings.quality);shop.studio(settings.quality);shop.precision();shop.history();fingers.setup(cam);fingers.equipment(false)
 	add_child(sound)
 	var layer=CanvasLayer.new();add_child(layer);layer.add_child(side);add_child(walker);walker.setup(self,layer);layer.add_child(stats)
 	side.set_anchors_and_offsets_preset(Control.PRESET_RIGHT_WIDE);side.offset_left=-444
-	var style=StyleBoxFlat.new();style.bg_color=Color("111c2c");style.content_margin_left=26;style.content_margin_right=20;style.content_margin_top=25;style.content_margin_bottom=21;side.add_theme_stylebox_override("panel",style)
+	style.bg_color=Color("222125");style.content_margin_left=26;style.content_margin_right=20;style.content_margin_top=25;style.content_margin_bottom=21;side.add_theme_stylebox_override("panel",style)
 	side.add_child(scroll);scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.add_child(list);list.size_flags_horizontal=Control.SIZE_EXPAND_FILL;list.add_theme_constant_override("separation",10)
 	refresh()
 func switch_view():
 	walker.third=not walker.third;d.third=walker.third;save_game()
 func save_game():
-	if screen in ["phone","call","intro"]:return
+	if screen in ["phone","call","intro","memory"]:return
 	var f=FileAccess.open(SAVE+".tmp",FileAccess.WRITE)
 	saved=false
 	if not f:return
@@ -81,13 +83,27 @@ func save_game():
 func label(t,size=19,c="f1e9d9"):
 	var l=Label.new();list.add_child(l);l.text=t;l.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	l.add_theme_font_override("font",Title.BOLD if size>=23 else Title.REGULAR)
-	l.add_theme_color_override("font_color",Color(c));l.add_theme_font_size_override("font_size",size);return l
+	l.add_theme_color_override("font_color",Color("29252a" if size>17 else "74404b") if paper() else Color(c));l.add_theme_font_size_override("font_size",size);return l
+func paper():return screen in ["phone","call","intro","cat","memory"]
 func btn(t,fn,primary=false,parent=list):
 	var b=Button.new();parent.add_child(b);b.text=t;b.custom_minimum_size=Vector2(45,46);b.add_theme_font_override("font",Title.BOLD);b.add_theme_font_size_override("font_size",17)
+	if parent==list:
+		b.alignment=HORIZONTAL_ALIGNMENT_LEFT
+		b.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	for state in ["normal","pressed","hover","focus"]:
-		var s=StyleBoxFlat.new();s.bg_color=Color("96354e" if primary else "24344b")
-		if state!="normal":s.bg_color=s.bg_color.lightened(.14)
+		var s=StyleBoxFlat.new()
+		s.bg_color=Color("75344a" if paper() else "e5ccac") if primary else Color.TRANSPARENT
+		s.content_margin_left=15 if parent==list else 7
+		s.content_margin_right=7
+		if not primary:
+			s.border_width_bottom=1;s.border_color=Color("c8beae" if paper() else "575157")
+		if state=="focus":
+			s.bg_color=Color.TRANSPARENT;s.border_color=Color("be9560");s.border_width_left=4
+		elif state!="normal":
+			s.bg_color=s.bg_color.lightened(.14) if primary else Color("33232b16" if paper() else "fff5de19")
 		b.add_theme_stylebox_override(state,s)
+	for tone in ["font_color","font_pressed_color","font_hover_color","font_focus_color"]:
+		b.add_theme_color_override(tone,Color("28232a" if primary!=paper() else "fff7eb"))
 	b.pressed.connect(func():
 		if b.get_parent()==null or not b.is_inside_tree():return
 		var before=d.step
@@ -151,6 +167,7 @@ func machine():
 		"locker":
 			if not locker:btn("Открыть шкаф • "+d.name,func():locker=true,true)
 			else:next("Забрать комплект в инвентарь","kit")
+			btn("Кто спит у окна?",func():screen="cat")
 		"kit":btn("Открыть инвентарь",func():screen="inventory",true)
 		"bar":
 			label("Колесо Ø125   /   Ступица Ø100\nØ110 даёт меньше стружки, чем Ø120.")
@@ -218,6 +235,8 @@ func machine():
 		"ready":next("Взять на проверку","qc")
 		"qc":btn("Сдать изделие в ОТК",order.inspect_batch,true)
 		"report":
+			if d.count in [1,2,3]:
+				label(["Павел     /     Твой первый образец поставил над шкафчиками. Здесь у отца всегда стояли кубки за рыбалку.","Павел     /     Шайба вчера пыталась скинуть второй образец. Тяжеловат. Сидит теперь, обижается.","Павел     /     Три образца в ряд. Придётся повесить ещё полку."][d.count-1],18)
 			label("Готово заказов   %d\nСледующий заказ • %s, %s"%[d.count,Order.METALS[order.target()],Order.COLORS[order.target()]])
 			btn("Развитие мастерской",func():screen="business")
 			btn("Следующий заказ",order.start_order,true)
@@ -227,6 +246,11 @@ func cleaning():
 	if d.scrap==6:btn("Вызвать машину   +300 ₽",order.truck)
 func refresh():
 	walker.sync()
+	style.bg_color=Color("efe7d6" if paper() else "222125")
+	style.content_margin_top=56 if paper() else 31
+	style.content_margin_left=35 if paper() else 27
+	style.content_margin_right=35 if paper() else 25
+	for i in 3:shop.keepsakes[i].visible=d.count>i
 	fingers.profile(d.look)
 	for i in 3:shop.new_parts[i].visible=order.own(["feed","oven","dose"][i])
 	shop.tooling.visible=d.upgrade
@@ -239,14 +263,26 @@ func refresh():
 	sound.stream_paused=screen=="pause"
 	save_game()
 	if screen=="phone":
-		label("WHEEL WORKS",36)
+		label("WHEEL\nWORKS",61)
 		label("ГЛАВА  01     /     СЕМЕЙНОЕ ДЕЛО",15,"e3acb0")
-		var space=Control.new();space.custom_minimum_size.y=74;list.add_child(space)
-	else:label("WHEEL WORKS     /     СЕМЕЙНОЕ ДЕЛО",15,"bdcbdc")
+		var space=Control.new();space.custom_minimum_size.y=47;list.add_child(space)
+	else:label("С Е М Е Й Н О Е    Д Е Л О",14,"ddbe9c")
 	if not saved:label("Не удалось записать сохранение",16,"ff98ac")
 	if screen=="phone":
-		label("Три пропущенных",28);label("До экзамена два дня. Снова звонит Павел из отцовской мастерской.")
-		btn("Ответить",func():screen="call",true)
+		label("Три пропущенных",30);label("До экзамена два дня. Павел из папиной мастерской звонит уже третий раз. Обычно он пишет одно слово. «Живы?»")
+		btn("Ответить Павлу",func():screen="call",true)
+		btn("Рассмотреть ключ",func():screen="memory")
+	elif screen=="memory":
+		label("Запасной",36)
+		label("Бирку вырезали из старой папиной куртки. Мне тогда было восемь. Букву «Ц» пришлось выжигать заново.")
+		label("«Вдруг я задержусь, а тебе захочется к нам».")
+		label("Уже третий год ключ ездит со мной из дома в общежитие и обратно.")
+		btn("Вернуться к телефону",func():screen="phone",true)
+	elif screen=="cat":
+		label("Шайба",36)
+		label("Павел     /     Куртку я тут оставил на пять минут. В позапрошлом ноябре.")
+		label("Шайба приоткрывает один глаз. Судя по всему, вопрос с курткой давно решён.")
+		btn("Пусть спит",func():screen="",true)
 	elif screen=="call":
 		label("Павел",34);label("Ты можешь сейчас говорить? Твои попали в аварию. Я встречу тебя у вокзала. Бери билет, с учёбой разберёмся потом.\n\nПроходит несколько месяцев. Семейное дело переходит к тебе.")
 		btn("Вернуться домой",func():screen="intro",true)
@@ -286,6 +322,10 @@ func refresh():
 		if motion>0 or job!="":
 			label("Переход" if motion>0 else {"heat":"Прогрев","cut":"Рез","turn":"Проточка","pour":"Заливка","cure":"Выдержка","weld":"Сварка","eject":"Авария"}[job],25)
 			progress=ProgressBar.new();list.add_child(progress)
+			progress.custom_minimum_size.y=28
+			for key in ["fill","background"]:
+				var strip=StyleBoxFlat.new();strip.bg_color=Color("86455d" if key=="fill" else "393338")
+				progress.add_theme_stylebox_override(key,strip)
 		elif dropped:btn("Подобрать деталь",pickup,true)
 		else:
 			if d.note!="":label(d.note,18,"ffc1c8")
@@ -317,7 +357,8 @@ func _unhandled_input(e):
 	if e is InputEventMouseMotion and walker.active and screen=="":walker.look(e.relative);return
 	if not e is InputEventKey or not e.pressed or e.echo:return
 	if e.keycode==KEY_ESCAPE:
-		if screen=="business":screen=""
+		if screen=="memory":screen="phone"
+		elif screen in ["cat","business"]:screen=""
 		elif screen=="inventory" and d.kit==7:screen="";if_kit()
 		elif screen=="pause":screen=""
 		elif screen=="":screen="pause"
@@ -349,6 +390,8 @@ func _process(dt):
 		shop.body.position=Vector3(post*3.,.22,1.52);shop.body.linear_velocity=Vector3.ZERO
 	if stats.enabled:stats.record("walk" if walker.active else (job if job!="" else d.step))
 	shot+=dt
+	elapsed+=dt
+	if not settings.reduced_motion:shop.breathe(elapsed)
 	if motion>0:
 		motion=maxf(0,motion-dt)
 		if not motion:post=order.post();refresh()
@@ -376,7 +419,7 @@ func update_scene(dt):
 	elif motion>0:offset=Vector3(0,.52,3.1)
 	cam.position=focus+offset;cam.look_at(focus);cam.h_offset=444./get_viewport().get_visible_rect().size.y*offset.length()*tan(deg_to_rad(cam.fov*.5))
 	if walking:walker.view()
-	if screen in ["phone","call","intro"]:opening_camera()
+	if paper():opening_camera()
 	shop.hand.position=Vector3(cam.h_offset-(.13 if walking else .17),-.335 if walking else -.19,-.79)
 	if walking and not settings.reduced_motion:shop.hand.position.y+=sin(walker.stride)*.009
 	shop.avatar.visible=inv
@@ -448,6 +491,10 @@ func opening_camera():
 		shop.phone.position.x=.22+.003*sin(time*50)
 		focus=shop.phone.global_position
 		offset=Vector3(.18,.86,.54)*lerpf(1.35,1.,smoothstep(0,4,time))
+	elif screen=="memory":
+		focus=Vector3(-.18,.789,.173);offset=Vector3(.04,.44,.17)
+	elif screen=="cat":
+		focus=Vector3(1.47,1.,4.79);offset=Vector3(-.38,.42,-.98)
 	elif screen=="call":
 		offset.x=lerpf(-.21,.17,smoothstep(0,6,time))
 	elif time<8. and not settings.reduced_motion:

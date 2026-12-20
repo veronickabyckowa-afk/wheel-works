@@ -1,7 +1,7 @@
 [Setup]
 AppId=WheelWorks.Family
 AppName=Wheel Works
-AppVersion=0.35.0
+AppVersion=0.36.0
 AppPublisher=Wheel Works
 DefaultDirName={localappdata}\Programs\Wheel Works
 DefaultGroupName=Wheel Works
