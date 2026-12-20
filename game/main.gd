@@ -93,10 +93,10 @@ func _ready() -> void:
 	env.ambient_light_color = Color("d5dce1")
 	env.ambient_light_energy = 0.55
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure=1.06
+	env.tonemap_exposure=.97
 	env.adjustment_enabled=true
 	env.adjustment_contrast=1.035
-	env.adjustment_saturation=.96
+	env.adjustment_saturation=.86
 	env_node.environment = env
 	world_env=env
 	add_child(env_node)
@@ -322,7 +322,10 @@ func _unhandled_input(event:InputEvent) -> void:
 				session.emit_event("safety","Смена прервана: несчастный случай")
 				end_screen.show()
 			else: inspected=not inspected
-		if pressed(event,"work"): advance()
+		if pressed(event,"work"):
+			if step<9 and busy<=0 and (not career.state.active or career.state.mission>=8):
+				preload("res://workshop_help.gd").use(self)
+			else:advance()
 	if event is InputEventMouseButton and event.pressed:
 		Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
 
@@ -513,7 +516,7 @@ func show_job():
 	var a=job_point().p
 	var local=player.to_local(Vector3(a[0],0,a[2]))
 	var arrow=["↑","↗","→","↘","↓","↙","←","↖"][posmod(roundi(atan2(local.x,-local.z)*4/PI),8)]
-	var hint=(settings.key_name("interact")+"    Пульт распила" if step==0 else (settings.key_name("interact")+"    Пульт подготовки" if step==2 else ("Форма Ø%d мм"%catalog.product().diameter if step==3 and not forms.matches_order() else settings.key_name("interact" if step>=3 else "work")+"    "+jobs[step]))) if available() else "%s    %.1f м" % [arrow,local.length()]
+	var hint=(settings.key_name("interact")+"    Пульт распила" if step==0 else (settings.key_name("interact")+"    Пульт подготовки" if step==2 else ("Форма Ø%d мм"%catalog.product().diameter if step==3 and not forms.matches_order() else settings.key_name("interact")+"    "+jobs[step]))) if available() else "%s    %.1f м" % [arrow,local.length()]
 	order.text="  %s    /    %02d из 09      %s       ·       %s  " % [catalog.product().name,step+1,job_point().title,hint]
 
 var helmet=true

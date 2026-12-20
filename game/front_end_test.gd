@@ -26,6 +26,7 @@ func run():
 	menu.show_tab("display")
 	assert(press_text(menu.body,"Высокое"))
 	assert(press_text(menu.body,"120 FPS"))
+	assert(game.settings.window_mode==1 and press_text(menu.body,"Оконный"))
 	assert(press_text(menu.body,"1920 × 1080"))
 	assert(press_text(menu.body,"Полноэкранный"))
 	assert(press_text(menu.body,"Вертикальная синхронизация ✓"))
@@ -41,7 +42,7 @@ func run():
 	assert(restored.quality==2 and restored.frame_limit==120 and restored.window_mode==1 and restored.window_preset==2 and not restored.vsync)
 	menu.show_tab("display")
 	assert(press_text(menu.body,"Восстановить графические настройки"))
-	assert(game.settings.quality==1 and game.settings.frame_limit==60 and game.settings.window_mode==0 and game.settings.window_preset==1 and game.settings.vsync)
+	assert(game.settings.quality==1 and game.settings.frame_limit==60 and game.settings.window_mode==1 and game.settings.window_preset==1 and game.settings.vsync)
 	menu.back()
 	menu.show_tab("profile")
 	menu.draft_name="Мария";menu.draft_appearance=2

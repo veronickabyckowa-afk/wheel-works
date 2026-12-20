@@ -20,8 +20,12 @@ func run():
 	key(s,KEY_H)
 	s.step=1
 	key(s,KEY_F)
-	s.update_shift(.1)
-	assert(s.busy>0 and s.spindle.rotation.x!=0)
+	assert(s.menu.visible and s.menu.tab=="metal" and not s.menu.nav.visible)
+	for step in ["check","load","secure","start"]:
+		assert(s.metal.next_action("lathe")==step)
+		s.menu.body.get_child(3).pressed.emit()
+	s.metal.tick(.1)
+	assert(s.metal.state.machines.lathe.running and s.spindle.rotation.x!=0)
 	key(s,KEY_E)
 	assert(s.end_screen.visible)
 	key(s,KEY_R)

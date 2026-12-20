@@ -29,6 +29,7 @@ const INK := Color("1c2433")
 const PAPER := Color("f3eee7")
 const ACCENT := Color("9c3e55")
 
+var panel:PanelContainer
 func setup(owner_game: Node) -> void:
 	game=owner_game
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -39,7 +40,7 @@ func setup(owner_game: Node) -> void:
 	center=CenterContainer.new()
 	add_child(center)
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var panel:=PanelContainer.new()
+	panel=PanelContainer.new()
 	panel.custom_minimum_size=Vector2(1020,640)
 	var style:=StyleBoxFlat.new()
 	style.bg_color=PAPER
@@ -166,8 +167,15 @@ func refresh() -> void:
 	if front and tab!="home":title_screen.backdrop()
 	center.visible=tab!="home"
 	shade.visible=tab!="home"
-	nav.visible=not front
+	var machine:=tab in ["metal","advanced"]
+	nav.visible=not front and tab in ["pause","load","save","inventory","journal","missions","catalog","orders","settings","display","audio","general","access"]
+	footer.visible=not machine and tab!="crew_chat"
+	panel.custom_minimum_size=Vector2(690,350) if machine else Vector2(1020,640)
+	body_scroll.custom_minimum_size.y=252 if machine else 480
+	body_scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL
+	if machine:scroll_position=0
 	back_button.text="Назад  ·  Esc" if front or tab=="leave" else "Закрыть  ·  Esc"
+	if machine:back_button.text="К станку   Esc"
 	body_scroll.set_deferred("scroll_vertical",scroll_position)
 	footer.text=("%s  ·  %s МСК"%[game.session.date_text(),game.session.time_text()]) if front else ("%s  ·  %s  %s МСК" % ["Слот "+str(game.settings.active_slot+1) if game.slot_armed else "Без активной записи",game.session.date_text(),game.session.time_text()])
 	match tab:
@@ -594,11 +602,11 @@ func _process(dt:float)->void:
 
 
 func intro_view()->void:
-	title_label.text="21 декабря / 07:45"
-	body.add_child(label("Первый день",30))
-	body.add_child(label("Пройди к окну КПП слева. Наведи точку на табличку «Пропуск».",19))
+	title_label.text="Первая смена"
+	body.add_child(label("Собери первое колесо и получи оплату",26))
+	body.add_child(label("Слева у входа — окно КПП. Посмотри на табличку «Пропуск».",19))
 	body.add_child(label("ЛКМ или %s — действие. Удерживай %s для сводки смены."%[game.settings.key_name("interact"),game.settings.key_name("summary")],17))
-	body.add_child(label("В кармане 500 ₽. До конца смены нужно освоить сборку и получить первый расчёт.",17))
+	body.add_child(label("Движение   %s %s %s %s     •     Обзор   мышь"%[game.settings.key_name("move_forward"),game.settings.key_name("move_left"),game.settings.key_name("move_back"),game.settings.key_name("move_right")],17))
 	body.add_child(button("Начать смену",close_menu))
 
 func metal_view()->void:
@@ -611,14 +619,26 @@ func metal_view()->void:
 		for k in types:choice.add_item(st.BRACKETS[k].name+" / "+k)
 		choice.select(types.find(st.bracket_type));choice.item_selected.connect(func(i):st.change_bracket(types[i]);refresh());body.add_child(choice)
 		body.add_child(label("Следующий пост: %s  ·  Кронштейнов %d/2"%[st.NAMES[st.next_bracket()],st.brackets]))
-	var row:=HBoxContainer.new();body.add_child(row)
-	for verb in ["check","load","secure","start"]:
-		row.add_child(button(post.VERBS[verb],func():post.operate(id,verb);refresh()))
-	var row2:=HBoxContainer.new();body.add_child(row2)
-	for verb in ["stop","unload","service"]:
-		row2.add_child(button(post.VERBS[verb],func():post.operate(id,verb);refresh()))
-	body.add_child(label("Пуск возвращает в цех; цикл идёт только без паузы. Условные игровые операции.",14))
-	body.add_child(button("В цех",close_menu))
+	var step:String=post.next_action(id)
+	var reason:String=post.blocker(id)
+	var labels:={"check":"1 / 5    Осмотреть станок","load":"2 / 5    Установить заготовку","secure":"3 / 5    Закрепить деталь","start":"4 / 5    Запустить цикл","unload":"5 / 5    Забрать деталь","service":"Обслужить станок   ·   160 ₽","stop":"Остановить цикл"}
+	var guide:={"check":"Проверь готовность поста до загрузки.","load":"Проверка пройдена. Подай заготовку на станок.","secure":"Заготовка на месте. Зафиксируй её перед пуском.","start":"После пуска дождись остановки и снова открой пульт.","unload":"Цикл завершён. Забери деталь для следующей операции.","service":"Узел изношен. После обслуживания повтори осмотр.","stop":"Закрой пульт, чтобы продолжить обработку."}
+	body.add_child(wrap_label(reason if reason!="" else guide[step]))
+	var action:=button(labels[step],func():
+		var ok:bool=post.operate(id,step)
+		if ok and step=="unload":close_menu()
+		elif visible:refresh())
+	action.disabled=reason!=""
+	action.custom_minimum_size.y=56
+	action.add_theme_font_size_override("font_size",19)
+	body.add_child(action)
+	if not action.disabled:action.grab_focus()
+	if not game.helmet:body.add_child(button("Надеть каску",func():game.helmet=true;refresh()))
+	for k in st.REQUIRED[id]:
+		if not game.production.state.get(k):
+			body.add_child(button("Надеть "+{"glasses":"очки","shield":"щиток","gloves":"перчатки"}[k],func():game.production.state.set(k,true);refresh()))
+	if step!="service" and m.wear>0 and not m.loaded and game.facility.business.budget>=160:
+		body.add_child(button("Профилактика   ·   160 ₽",func():post.operate(id,"service");refresh()))
 func probation_view()->void:
 	title_label.text="Сергей / испытательный срок"
 	var p=game.probation
@@ -756,12 +776,32 @@ func advanced_view()->void:
 	var f=game.facility;var b=f.business;var id:String=f.selected;var m:Dictionary=b.machines[id]
 	title_label.text=b.NAMES[id]+" / специальный пост"
 	body.add_child(label("Цикл %s · Износ %d%% · Программа %d"%["готово" if m.ready else str(m.left),m.wear,m.program+1],20))
-	body.add_child(label("Рецепт: 1 — точность, 2 — крупная деталь, 3 — пластина · "+b.contract))
-	var row:=HBoxContainer.new();body.add_child(row)
-	for pair in [["Осмотр","check"],["Загрузить","load"],["Программа","program"],["Фиксация","secure"],["Пуск","start"]]:
-		row.add_child(button(pair[0],func():var ok:bool=f.operate(id,pair[1]);refresh();footer.text="Готово" if ok else "Проверь заказ, программу, СИЗ, осмотр, запас и бюджет"))
-	var other:=HBoxContainer.new();body.add_child(other)
-	for pair in [["Стоп","stop"],["Извлечь","unload"],["Обслужить","service"]]:other.add_child(button(pair[0],func():f.operate(id,pair[1]);refresh()))
+	var step:=""
+	var msg:=""
+	var program:int=b.RECIPE.keys().find(b.contract)
+	if m.running:step="stop";msg="Выйди из пульта, чтобы продолжить цикл."
+	elif game.facility.management.assigned!=-1:msg="Заказ уже выполняет сотрудник. Проверь очередь заказов."
+	elif not f.state.power:msg="Восстанови питание цеха."
+	elif not game.helmet or not game.production.state.glasses:msg="Нужны каска и очки. Проверь защиту в меню смены."
+	elif id not in b.installed or (b.PRICE[id]>0 and not b.rented):msg="Проверь аренду помещения и установку станка на компьютере мастера."
+	elif m.ready:step="unload"
+	elif m.wear>=90:step="service";msg="Стоимость обслуживания 160 ₽."
+	elif b.contract=="":msg="Выбери специальный заказ на компьютере мастера."
+	elif b.next_station()!=id:msg="Следующий пост — "+b.NAMES.get(b.next_station(),"сдача заказа")
+	elif not m.checked:step="check"
+	elif not m.loaded and b.stock[b.MATERIALS[id]]<1:msg="Закажи материал на компьютере мастера в разделе закупок."
+	elif not m.loaded:step="load"
+	elif m.program!=program:step="program";msg="Для этого заказа нужна программа %d. Кнопка переключает их по кругу."%(program+1)
+	elif not m.secured:step="secure"
+	else:step="start";msg="Энергия на цикл — %d ₽. После пуска пульт закроется."%b.POWER[id]
+	if msg!="":body.add_child(wrap_label(msg))
+	if step!="":
+		var names:={"check":"Осмотреть пост","load":"Подать заготовку","program":"Переключить программу","secure":"Закрепить деталь","start":"Запустить цикл","stop":"Остановить цикл","unload":"Забрать деталь","service":"Обслужить станок"}
+		var next:=button(names[step],func():
+			if not f.operate(id,step):body.add_child(wrap_label("Проверь остаток средств на счёте предприятия."));return
+			if step=="unload":close_menu()
+			elif visible:refresh())
+		next.custom_minimum_size.y=54;body.add_child(next)
 	body.add_child(button("В цех",close_menu))
 func needs_view()->void:
 	var f=game.facility;var st=f.state
@@ -977,6 +1017,9 @@ func campaign_view()->void:
 		var t:Array=c.TASKS[c.stage]
 		body.add_child(label(c.CHAPTERS[floori(c.stage/6.0)],15))
 		body.add_child(label(c.title(),23))
+		var link:=campaign_link(t[2])
+		if not c.ready(game) and not link.is_empty():
+			body.add_child(button(link[0],func():show_tab(link[1])))
 		body.add_child(wrap_label(t[1]))
 		body.add_child(label("Результат: %d / %d · грант предприятию %d ₽"%[mini(c.value(game,t[2]),t[3]),t[3],t[4]]))
 		if c.stage==46:
@@ -1072,3 +1115,19 @@ func display_view()->void:
 		r3.add_child(option_style(button(("Без ограничения" if rate==0 else "%d FPS"%rate)+(" ✓" if st.frame_limit==rate else ""),func():st.frame_limit=rate;display_apply();refresh()),st.frame_limit==rate))
 	body.add_child(button("Вертикальная синхронизация"+(" ✓" if st.vsync else " —"),func():st.vsync=not st.vsync;display_apply();refresh()))
 	body.add_child(button("Восстановить графические настройки",func():st.reset_display();display_apply();refresh()))
+
+func campaign_link(key:String)->Array:
+	match key:
+		"management","rank","rating","contracts":return ["Управление предприятием","management"]
+		"trained","salary","team":return ["Управление бригадой","team"]
+		"inbound":return ["Заказать материалы","enterprise_supply"]
+		"rented":return ["Открыть компьютер мастера","enterprise"]
+		"heavy","plate","edm":return ["Специальные заказы","enterprise_orders"]
+		"hall","jack","stacker","forklift","delivered":return ["Перейти в логистику","logistics"]
+		"repairs":return ["Обслуживание оборудования","maintenance"]
+		"dip","cnc_lathe","cnc_mill","laser":return ["Покупка станков","enterprise_machines"]
+		"owned","ready","auto_buy","brand":return ["Финансы предприятия","finance"]
+		"events_done":return ["Открыть события","events"]
+		"side_done":return ["Выбрать поручение","side"]
+		"shipments","ending","final_won":return []
+	return ["Модернизация и автоматизация","upgrades"]

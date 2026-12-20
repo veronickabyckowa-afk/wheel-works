@@ -74,14 +74,14 @@ func retexture(root:Node)->void:
 				var key:=name+kind
 				if not cache.has(key):
 					var copy:StandardMaterial3D=m.duplicate()
-					if kind=="concrete":copy.albedo_color=Color("938e85")
-					if name in ["Bone","Offwhite industrial enamel"]:copy.albedo_color=Color("e2d7c5")
-					if "Lower walls" in name:copy.albedo_color=Color("3b5069")
+					if kind=="concrete":copy.albedo_color=Color("867e76")
+					if name in ["Bone","Offwhite industrial enamel"]:copy.albedo_color=Color("dfd5c2")
+					if "Lower walls" in name:copy.albedo_color=Color("26394b")
 					if "Beech" in name:copy.albedo_color=Color("a98d71")
-					if "Roof /" in name:copy.albedo_color=Color("919ba4")
-					if "Ink" in name:copy.albedo_color=Color("27364a")
-					if "Garnet" in name:copy.albedo_color=Color("803750")
-					if "Ultramarine" in name:copy.albedo_color=Color("305574")
+					if "Roof /" in name:copy.albedo_color=Color("677485")
+					if "Ink" in name:copy.albedo_color=Color("1b2939")
+					if "Garnet" in name:copy.albedo_color=Color("65273b")
+					if "Ultramarine" in name:copy.albedo_color=Color("294361")
 					Materials.apply_to(copy,kind,{"concrete":1.4,"wood":2.1,"steel":4.8,"rubber":5.5,"cast":5.2}.get(kind,3.8))
 					cache[key]=copy
 				child.set_surface_override_material(i,cache[key])

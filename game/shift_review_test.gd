@@ -72,7 +72,7 @@ func run():
 		h.tick(.1);await process_frame;h.tick(.1)
 		for a in [h.speech,h.hint,h.toast,h.task,h.navigation,h.clock]:
 			if not a.visible:continue
-			assert(Rect2(0,0,1440,900).encloses(a.get_global_rect()))
+			assert(Rect2(Vector2.ZERO,h.size).encloses(a.get_global_rect()))
 			for b in [h.speech,h.hint,h.toast,h.task,h.navigation,h.clock]:
 				if a!=b and b.visible:assert(not a.get_global_rect().intersects(b.get_global_rect()))
 		h.detail=true;h.tick(.1);await process_frame

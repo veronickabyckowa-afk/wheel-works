@@ -3,6 +3,7 @@ const FONT=preload("res://assets/ui/Manrope-Regular.ttf")
 const BOLD=preload("res://assets/ui/Manrope-Bold.ttf")
 const STANDS={"gate":Vector2(-.9,5.1),"mentor":Vector2(-2,-5.28),"locker":Vector2(13.15,-17.05),"metal":Vector2(-2,-6),"casting":Vector2(1.42,-4.4),"assembly":Vector2(2,-27.5),"warehouse":Vector2(14.8,-15),"kit":Vector2(21.75,-17.4),"receive":Vector2(17.25,-25.5),"bench":Vector2(16.55,-25.4)}
 const NAMES={"metal":"Металл","casting":"Заливка","assembly":"Сборка","warehouse":"Склад"}
+const Help=preload("res://workshop_help.gd")
 var g:Node
 var task:Label
 var clock:Label
@@ -50,11 +51,12 @@ func setup(owner:Node,layer:CanvasLayer)->void:
 	sources=[g.logistics.hint,g.career.focus_hud,g.facility.focus,g.metal.focus,g.forms.hint,g.production.hint,g.prep.hint,g.saw.hint,g.handling.hint,g.practice.hint]
 	marker=Control.new();add_child(marker);marker.mouse_filter=MOUSE_FILTER_IGNORE
 	marker.draw.connect(draw_marker)
+	g.practice.crosshair.hide()
 	pin=Control.new();add_child(pin);pin.mouse_filter=MOUSE_FILTER_IGNORE
+	pin.set_anchors_and_offsets_preset(PRESET_CENTER)
 	pin.draw.connect(func():
-		pin.draw_circle(Vector2.ZERO,11,Color("111e30"))
-		pin.draw_arc(Vector2.ZERO,9,0,TAU,32,Color("fff3dc"),2,true)
-		pin.draw_circle(Vector2.ZERO,4,Color("d75375")))
+		pin.draw_circle(Vector2.ZERO,4,Color("111e30"))
+		pin.draw_circle(Vector2.ZERO,2.4,Color("fff3dc")))
 func draw_marker()->void:
 	marker.draw_circle(Vector2.ZERO,21,Color("111e30f5"))
 	marker.draw_arc(Vector2.ZERO,20,0,TAU,40,Color("ce607b"),2,true)
@@ -66,7 +68,10 @@ func put(l:Label,s:String)->void:
 	if l.text!=s:l.text=s;l.size.y=0
 func next_goal()->String:
 	var st=g.career.state
-	if not st.active or st.mission>=8:return ""
+	if not st.active:return ""
+	if st.mission>=8:
+		if g.probation.stage in [0,5,7] or (g.probation.stage==6 and g.probation.urgent_deadline<0):return "mentor"
+		return ""
 	if st.mission==4:
 		for id in ["metal","casting","assembly","warehouse"]:
 			if id not in st.visited:return id
@@ -78,8 +83,10 @@ func next_goal()->String:
 func guide(dt:float)->String:
 	var target:=next_goal()
 	if target!=goal:goal=target;path.clear();retry=0.
-	marker.hide();pin.hide()
-	if goal=="":return ""
+	marker.hide()
+	if goal=="":
+		near=false
+		return ""
 	var pos:Vector3=g.player.global_position
 	var stand:=Vector3(STANDS[goal].x,0,STANDS[goal].y)
 	var dest:Vector3=g.career.targets[goal].global_position if goal!="bench" else g.handling.station.global_position+Vector3.UP
@@ -104,13 +111,6 @@ func guide(dt:float)->String:
 		var sight:=PhysicsRayQueryParameters3D.create(g.camera.global_position,dest,1,[g.player.get_rid()])
 		var hit:Dictionary=g.get_world_3d().direct_space_state.intersect_ray(sight)
 		if hit.is_empty() or hit.position.distance_to(dest)<.4:point=dest
-	if not g.camera.is_position_behind(point):
-		var anchor:=point
-		if point.is_equal_approx(dest):
-			anchor.y+=.49 if goal in NAMES else .84 if goal=="mentor" else .28
-		var screen:Vector2=g.camera.unproject_position(anchor)
-		if Rect2(40,190,1360,460).has_point(screen) and screen.distance_to(Vector2(720,450))>30. and not detail:
-			pin.position=screen;pin.show()
 	var local:Vector3=g.player.to_local(point)
 	bearing=atan2(local.x,-local.z)
 	marker.position=Vector2(62,task.position.y+task.size.y+30)
@@ -119,7 +119,7 @@ func guide(dt:float)->String:
 	if near:
 		if absf(bearing)>.46:return direction+"  ·  цель рядом"
 		if goal!="bench" and g.career.focus_hud.visible and g.career.ray()==goal:
-			marker.hide();pin.hide();return ""
+			marker.hide();return ""
 		var to_target:Vector3=g.camera.to_local(dest)
 		if to_target.y<-.18:return "Опусти взгляд"
 		if to_target.y>.18:return "Подними взгляд"
@@ -131,10 +131,21 @@ func route(origin:Vector3,dest:Vector3)->Array[Vector3]:
 	return preload("res://staff_routes.gd").plan(g.get_world_3d(),origin,dest,excluded)
 func objective()->String:
 	var st=g.career.state
-	if not st.active:return g.order.text.strip_edges()
-	if st.mission>=8:return g.career.mission_hud.text.get_slice("\n",1)+"\n"+g.order.text.strip_edges()
+	if not st.active:return job()
+	if st.mission>=8:
+		var c=g.campaign
+		if c.available(g):
+			if c.completed():return job()
+			var t:Array=c.TASKS[c.stage]
+			var progress:="%d / %d"%[mini(c.value(g,t[2]),t[3]),t[3]]
+			if c.ready(g):return c.title()+"\nEsc → Задания → Сдать задание"
+			return c.title()+"   ·   "+progress+"\n"+t[1]
+		var p=g.probation
+		if p.stage in [2,3,4] or (p.stage==6 and p.urgent_deadline>=0):
+			return p.TASKS[p.stage][1]+("   ·   %d / 3 партий"%[g.production.state.shipments-p.shipment_base] if p.stage==4 else "")+"\n"+job()
+		return p.TASKS[p.stage][1]+"\n"+p.TASKS[p.stage][2]
 	match st.mission:
-		0:return "Получи пропуск\nОкно КПП слева от входа"
+		0:return "Получи пропуск на КПП\nСлева у входа  ·  ЛКМ по табличке"
 		1:return "Познакомься с Сергеем\nМастер ждёт у токарного участка"
 		2:return "Забери спецодежду\nРаздевалка, шкафчик 01"
 		3:return "Вернись к Сергею\nПройди вводный инструктаж"
@@ -157,10 +168,37 @@ func objective()->String:
 				if v>1.08:next="Ослабь перетянутое крепление" if h.reverse else g.settings.key_name("tool_reverse")+"   Включи реверс"
 			return "Сборка    %d / 4\n"%done+next
 	return "Вернись на КПП за расчётом"
+func job()->String:
+	if g.step>=9:return "Партия отгружена\n"+g.settings.key_name("work")+"   Начать следующий заказ"
+	return "%d / 9   ·   %s"%[g.step+1,g.job_point().title]
+
+func assist()->String:
+	var a:=Help.action(g)
+	if a.is_empty():return ""
+	if a[0]==null:return a[2]
+	if not a[0].targets.has(a[1]):return ""
+	if Help.nearby(g,a):
+		if a[0]==g.production:
+			for k in g.production.REQUIRED.get(a[1].get_slice(":",0),[]):
+				if not g.production.state.get(k):return "Esc → Смена → "+{"shield":"Щиток","gloves":"Перчатки","glasses":"Очки"}[k]
+		return g.settings.key_name("work")+"   "+a[2]
+	var dest:Vector3=a[0].targets[a[1]].global_position
+	var v:Vector3=g.player.to_local(dest)
+	bearing=atan2(v.x,-v.z)
+	marker.position.x=62;marker.show();marker.queue_redraw()
+	return "%s   ·   %.1f м"%[a[2],Vector2(v.x,v.z).length()]
+
 func tick(dt:float)->void:
 	var st=g.career.state
 	var training:bool=st.active and st.mission<8
 	route_text=guide(dt)
+	if not training and goal=="":
+		if st.active and g.probation.stage==1:
+			var v:Vector3=g.player.to_local(g.career.targets.worker4.global_position)
+			bearing=atan2(v.x,-v.z);marker.position.x=62;marker.show();marker.queue_redraw()
+			route_text="Павел   ·   %.1f м"%Vector2(v.x,v.z).length()
+		elif not g.campaign.available(g) or g.campaign.completed() or g.campaign.TASKS[g.campaign.stage][2]=="shipments":
+			route_text=assist()
 	put(task,objective())
 	put(navigation,route_text)
 	navigation.position.y=task.position.y+task.size.y+9.
@@ -191,11 +229,16 @@ func tick(dt:float)->void:
 	speech.add_theme_font_size_override("font_size",25 if g.settings.large_subtitles else 20)
 	put(speech,g.subtitles_label.text if g.subtitles_label.visible else "")
 	put(info,"\n\n".join(PackedStringArray([g.time_label.text,g.career.mission_hud.text if st.active else "",g.status.text,g.production.hud_summary.text,g.facility.needs_hud.text if g.facility.needs_hud.visible else "",g.handling.belt.text if g.handling.belt.visible else "",g.help.text])).strip_edges() if detail else "")
-	var floor_y:=876.
+	clock.position.x=size.x-clock.size.x-24.;warnings.position.x=clock.position.x
+	for l in [speech,hint,toast]:l.position.x=(size.x-l.size.x)*.5
+	pin.visible=not detail
+	var floor_y:=size.y-24.
 	for l in [speech,hint,toast]:
 		if l.visible:
 			floor_y-=l.size.y;l.position.y=floor_y;floor_y-=10.
+	if floor_y<size.y*.5+24.:toast.hide()
+	if hint.visible and hint.position.y<size.y*.5+16.:hint.hide()
 	info.position.y=maxf(192.,task.position.y+task.size.y+72.)
 	if detail:
-		toast.hide();hint.hide()
+		toast.hide();hint.hide();speech.hide()
 		info.position.y=22.;task.hide();marker.hide();navigation.hide()

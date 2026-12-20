@@ -85,6 +85,30 @@ func tick(dt:float)->void:
 		if m.running:
 			if id=="lathe":game.spindle.rotate_x(dt*TAU*1.5)
 
-	sync();var id:=ray();focus.visible=not id.is_empty();focus.text=game.settings.key_name("interact")+"  ·  "+State.NAMES.get(id,"")
+	sync();var id:=ray();focus.visible=not id.is_empty();focus.text=game.settings.key_name("interact")+"  ·  Открыть пульт   "+State.NAMES.get(id,"")
 func reset()->void:state.reset();sync()
 func restore(d:Dictionary)->void:state.restore(d);sync()
+
+func next_action(id:String)->String:
+	var m:Dictionary=state.machines[id]
+	if m.running:return "stop"
+	if m.ready:return "unload"
+	if m.fault or (m.wear>=80 and not m.loaded):return "service"
+	if not m.checked:return "check"
+	if not m.loaded:return "load"
+	if not m.secured:return "secure"
+	return "start"
+
+func blocker(id:String)->String:
+	var step:=next_action(id)
+	if step=="stop":return ""
+	if step=="service":return "Для ремонта нужно 160 ₽ на счёте предприятия." if game.facility.business.budget<160 else ""
+	if not ppe(id):return "Надень недостающую защиту кнопками ниже."
+	if step=="unload":return ""
+	if not game.facility.state.power:return "На участке нет питания. Проверь электрощит."
+	if id in ["weld","grind"] and not game.facility.state.ventilation:return "Включи вентиляцию в цехе."
+	if not enabled(id):return "Сначала выполни распил заготовки." if id=="lathe" and game.step==0 else ("Токарная обработка доступна на втором этапе заказа." if id=="lathe" else "Сначала сдай экзамен у наставника.")
+	if id!="lathe":
+		if state.brackets>=2:return "Оба кронштейна готовы. Перейди на сборку."
+		if state.next_bracket()!=id:return "Сейчас нужен другой пост — "+State.NAMES[state.next_bracket()]
+	return ""

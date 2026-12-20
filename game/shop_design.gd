@@ -66,17 +66,17 @@ func board(p:Vector3,angle:float,number:String,title:String,suspended:=true)->vo
 func setup(hall:Node3D)->void:
 	unit.size=Vector3.ONE
 	round_bar.height=1.;round_bar.top_radius=.5;round_bar.bottom_radius=.5;round_bar.radial_segments=16
-	finish("ink","23354b")
-	finish("wine","832e4b")
-	finish("gold","cfb78b",.48,.46)
-	finish("enamel","ded7c7")
+	finish("ink","19283a")
+	finish("wine","652b40")
+	finish("gold","bca884",.48,.46)
+	finish("enamel","e2d8c6")
 	finish("steel","778594",.67,.41)
 	finish("shadow","4d4a49")
-	finish("slate","465d74")
+	finish("slate","34485e")
 	windows=finish("sky","b5ccde",0.,.26)
 	windows.emission_enabled=true
 	var light:=finish("strip","fff4da",0.,.32)
-	light.emission_enabled=true;light.emission=Color("ffefd8");light.emission_energy_multiplier=1.65
+	light.emission_enabled=true;light.emission=Color("ffefd8");light.emission_energy_multiplier=1.28
 	for n in hall.get_children():
 		if not n is MeshInstance3D:continue
 		var label:=str(n.name)

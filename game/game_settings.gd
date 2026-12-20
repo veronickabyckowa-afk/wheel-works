@@ -6,7 +6,7 @@ var autosave_minutes := 5
 var active_slot := 0
 const WINDOW_SIZES=[Vector2i(1280,720),Vector2i(1440,900),Vector2i(1920,1080)]
 var window_preset:=1
-var window_mode:=0 # window / fullscreen
+var window_mode:=1 # window / fullscreen
 var frame_limit:=60 # 0 = unlimited
 var vsync:=true
 var quality:=1 # 0 low / 1 medium / 2 high
@@ -47,7 +47,7 @@ func read() -> void:
 		if interval in [0,5,10,15]:autosave_minutes=interval
 		active_slot=clampi(int(cfg.get_value("general","slot",0)),0,2)
 		quality=clampi(int(cfg.get_value("display","quality",1)),0,2)
-		window_mode=clampi(int(cfg.get_value("display","window_mode",0)),0,1)
+		window_mode=clampi(int(cfg.get_value("display","window_mode",1)),0,1)
 		window_preset=clampi(int(cfg.get_value("display","window_preset",1)),0,WINDOW_SIZES.size()-1)
 		frame_limit=int(cfg.get_value("display","frame_limit",60))
 		if frame_limit not in [0,30,60,120]:frame_limit=60
@@ -94,7 +94,7 @@ func save() -> bool:
 func key_name(action: String) -> String:return OS.get_keycode_string(bindings[action])
 
 func reset_display()->void:
-	quality=1;window_mode=0;window_preset=1;frame_limit=60;vsync=true
+	quality=1;window_mode=1;window_preset=1;frame_limit=60;vsync=true
 func reset_access()->void:
 	subtitles=true;large_subtitles=false;reduced_motion=false;sensitivity=100;volume=80;reset_audio()
 func reset_audio()->void:

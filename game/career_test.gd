@@ -28,7 +28,7 @@ func run():
 			mesh_count+=1
 	# Jacket, separate hip/waist bridge, two sleeves, two trousers.
 	assert(mesh_count==6)
-	s.menu.show_tab("intro");assert(s.menu.title_label.text=="21 декабря / 07:45")
+	s.menu.show_tab("intro");assert(s.menu.title_label.text=="Первая смена")
 	s.menu.close_menu()
 	assert(not q.begin("",0) and not q.begin("Аня",5))
 	assert(c.start("Аня",2) and q.balance==500 and s.player.position.z>2 and not s.helmet)

@@ -3,7 +3,7 @@ extends Control
 const BACKDROP=preload("res://assets/ui/workshop_title.jpg")
 const REGULAR=preload("res://assets/ui/Manrope-Regular.ttf")
 const BOLD=preload("res://assets/ui/Manrope-Bold.ttf")
-const BG=Color("111b29")
+const BG=Color("101825")
 const TEXT=Color("f1e9d9")
 const MUTED=Color("b8c5d0")
 var menu:Control
@@ -23,10 +23,10 @@ func setup(owner:Control)->void:
 	photo.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	add_child(photo)
 	photo.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	photo.anchor_left=.33
+	photo.anchor_left=.17
 	var veil:=TextureRect.new();var ramp:=Gradient.new()
 	ramp.offsets=PackedFloat32Array([0.,.26,.39,.61,1.])
-	ramp.colors=PackedColorArray([BG,BG,Color("111b29ef"),Color("111b2938"),Color("111b2928")])
+	ramp.colors=PackedColorArray([BG,BG,Color("101825ef"),Color("10182538"),Color("10182528")])
 	var tex:=GradientTexture2D.new();tex.gradient=ramp;tex.width=1024;tex.height=8
 	veil.texture=tex;veil.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	add_child(veil);veil.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -36,19 +36,19 @@ func setup(owner:Control)->void:
 	var column:=VBoxContainer.new();column.add_theme_constant_override("separation",0);margin.add_child(column)
 	var top:=HBoxContainer.new();column.add_child(top)
 	var fill:=Control.new();fill.size_flags_horizontal=Control.SIZE_EXPAND_FILL;top.add_child(fill)
-	top.add_child(copy("БЕТА  0.30.0",15,TEXT,true))
+	top.add_child(copy("0.31",15,TEXT,true))
 	var middle:=HBoxContainer.new();middle.size_flags_vertical=Control.SIZE_EXPAND_FILL;column.add_child(middle)
 	var left:=VBoxContainer.new();left.custom_minimum_size.x=442;left.alignment=BoxContainer.ALIGNMENT_CENTER;middle.add_child(left)
 	left.add_theme_constant_override("separation",10)
 	var stripe:=ColorRect.new();stripe.color=Color("9c3e55");stripe.custom_minimum_size=Vector2(62,5);stripe.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN;left.add_child(stripe)
-	var logo:=copy("WHEEL\nWORKS",74,TEXT,true);logo.add_theme_constant_override("line_spacing",-12);left.add_child(logo)
-	left.add_child(copy("Симулятор производства колёсных опор",17,MUTED))
+	var logo:=copy("WHEEL\nWORKS",66,TEXT,true);logo.add_theme_constant_override("line_spacing",-12);left.add_child(logo)
+	left.add_child(copy("От первой детали до своего цеха",17,MUTED))
 	var gap:=Control.new();gap.custom_minimum_size.y=12;left.add_child(gap)
 	actions=VBoxContainer.new();actions.add_theme_constant_override("separation",7);left.add_child(actions)
 	continue_button=action("Продолжить карьеру",func():menu.continue_latest(),true);actions.add_child(continue_button)
-	new_button=action("Новая карьера",func():menu.show_tab("profile"),true);actions.add_child(new_button)
+	new_button=action("Начать карьеру",func():menu.show_tab("profile"),true);actions.add_child(new_button)
 	actions.add_child(action("Загрузить сохранение",func():menu.show_tab("load")))
-	actions.add_child(action("Свободный цех",func():menu.start_free()))
+	actions.add_child(action("Свободный цех без обучения",func():menu.start_free()))
 	actions.add_child(action("Настройки",func():menu.show_tab("display")))
 	actions.add_child(action("Выход",func():menu.show_tab("quit")))
 	status=copy("",14,MUTED);status.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;status.custom_minimum_size.x=442;left.add_child(status)
@@ -92,9 +92,11 @@ func refresh()->void:
 		if list[0].time>latest_time:
 			latest_time=list[0].time;latest=list[0];resume_slot=slot
 	continue_button.disabled=resume_slot<0
+	continue_button.visible=resume_slot>=0
+	actions.get_child(2).visible=resume_slot>=0
 	style_action(new_button,resume_slot<0)
-	continue_button.text="Продолжить" if resume_slot>=0 else "Продолжить · нет сохранения"
-	status.text="Начни новую карьеру или исследуй свободный цех."
+	continue_button.text="Продолжить" if resume_slot>=0 else "Продолжить"
+	status.text="В первой смене ты соберёшь колесо с мастером."
 	if resume_slot>=0:
 		var data:Array=latest.data
 		var person:String=data[20].name if data[0]>=10 and data[20].active else "Свободный цех"
