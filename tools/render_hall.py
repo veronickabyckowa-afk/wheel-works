@@ -22,6 +22,7 @@ if os.path.exists(manifest):
   mix=nt.nodes.new('ShaderNodeMixRGB');mix.blend_type='MULTIPLY';mix.inputs[0].default_value=1.;mix.inputs[1].default_value=p.inputs['Base Color'].default_value;nt.links.new(maps['albedo'].outputs['Color'],mix.inputs[2]);nt.links.new(mix.outputs[0],p.inputs['Base Color'])
   rough=nt.nodes.new('ShaderNodeMath');rough.operation='MULTIPLY';rough.inputs[1].default_value=spec['roughness'];nt.links.new(maps['rough'].outputs['Color'],rough.inputs[0]);nt.links.new(rough.outputs[0],p.inputs['Roughness'])
   bump=nt.nodes.new('ShaderNodeBump');bump.inputs['Strength'].default_value=spec['strength']*.55;bump.inputs['Distance'].default_value=.013;nt.links.new(maps['albedo'].outputs['Color'],bump.inputs['Height']);nt.links.new(bump.outputs[0],p.inputs['Normal'])
+if "shift" in views:bpy.ops.import_scene.gltf(filepath=src+".crew.glb")
 s=bpy.context.scene
 s.world.color=(.46,.57,.73)
 def lamp(p,energy,size,color,target=None):
@@ -47,6 +48,7 @@ s.view_settings.look='AgX - Medium High Contrast';s.view_settings.exposure=-.24
 s.render.image_settings.file_format='JPEG';s.render.image_settings.quality=95
 shots={'hall':((-2.84,5.16,1.71),(-5.04,12.8,2.36),18),'lathe':((-3.05,5.58,1.68),(-6.4,8.35,1.64),25),'cast':((3.3,1.15,1.62),(6.3,4,1.75),20),'store':((19.98,3.8,1.68),(21.2,15,2.45),22),'gate':((2.3,-9.6,1.84),(.4,0,3.2),17),'line':((-2.99,17.9,1.7),(-6,11.4,1.8),25)}
 shots.update({
+ 'shift':((-1.3,3.6,1.65),(-3.1,6.8,1.52),14.66),
  'mill':((-3.83,18.75,1.66),(-5.3,19.77,1.43),44),
  'drill':((5.95,30.95,1.66),(7.4,31.45,1.43),44),
  'lathe_close':((-5.1,6.6,1.65),(-6.48,8,1.13),36),
@@ -56,6 +58,9 @@ shots.update({
  'break':((11.45,14.2,1.57),(11.5,12.3,.88),24),
  'office':((-5.1,31.4,5.25),(-6.9,34.3,4.65),24),
 })
+if 'shift' in views:
+ s.render.resolution_y=int(w)*5//8
+ lamp((-1.5,3.2,2.1),42,2.2,(.9,.94,1),(-3.13,5.28,1.5))
 # Filter lighting within areas of similar diffuse colour and surface normal.
 s.view_layers[0].use_pass_diffuse_color=True
 s.view_layers[0].use_pass_normal=True

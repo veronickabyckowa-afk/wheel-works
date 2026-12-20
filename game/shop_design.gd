@@ -111,7 +111,7 @@ func setup(hall:Node3D)->void:
 		piece(Vector3(-8.74,1.61,z),Vector3(.22,.38,.26),"ink")
 		piece(Vector3(-8.62,1.67,z),Vector3(.035,.12,.17),"wine")
 	# Keep physical routes unchanged. Each row hangs above a single work area.
-	board(Vector3(-5.84,3.64,-5.7),0.,"01","ТОКАРНЫЙ УЧАСТОК")
+	board(Vector3(-5.84,4.14,-5.7),0.,"01","ТОКАРНЫЙ УЧАСТОК")
 	board(Vector3(2.39,2.52,-1.72),-PI/2,"02","РУЧНАЯ ЗАЛИВКА",false)
 	board(Vector3(-5.45,3.67,-18.48),0.,"03","ФРЕЗЕРОВКА")
 	board(Vector3(7.06,3.86,-14.96),-PI/2,"04","СКЛАД")
@@ -123,12 +123,12 @@ func setup(hall:Node3D)->void:
 		var z:float=-8.-4.*i
 		for off in [-.84,.84]:
 			piece(Vector3(-8.72,2.48,z+off),Vector3(.42,.055,.052),"steel")
-		piece(Vector3(-8.49,2.54,z),Vector3(.055,1.16,3.0),"slate")
-		piece(Vector3(-8.44,2.54,z+.98),Vector3(.065,1.16,.95),"wine")
-		lettering(Vector3(-8.39,2.54,z+.98),PI/2,"%02d"%(i+1),.6)
-		lettering(Vector3(-8.44,2.55,z-.45),PI/2,"16К20",.31)
-		for off in [-.415,.415]:
-			piece(Vector3(-8.44,2.54+off,z-.45),Vector3(.018,.022,1.55),"gold")
+		piece(Vector3(-8.49,2.54,z),Vector3(.055,.77,2.32),"slate")
+		piece(Vector3(-8.44,2.54,z+.81),Vector3(.065,.77,.68),"wine")
+		lettering(Vector3(-8.39,2.54,z+.81),PI/2,"%02d"%(i+1),.39)
+		lettering(Vector3(-8.44,2.55,z-.35),PI/2,"16К20",.24)
+		for off in [-.284,.284]:
+			piece(Vector3(-8.44,2.54+off,z-.35),Vector3(.018,.016,1.30),"gold")
 	# Casting room and warehouse wall bands.
 	for i in 3:
 		var z:float=-1.6-2.*i

@@ -72,6 +72,9 @@ static func position(i:int,id:int)->Vector3:
 	p.y*=1.+(CHIN[id]-1.)*smoothstep(.018,-.05,p.y)*smoothstep(.012,.065,p.z)
 	p.x*=1.+[.02,.03,-.05,.055,.11,.015,-.04,.055,-.035,-.01,.02,.025][id]*gauss(absf(p.x),p.y,.054,.003,.028,.046)
 	return p
+# GL Compatibility shades in sRGB. Exported glTF vertex colors are linear.
+static func vertex_tint(color:Color)->Color:
+	return color if RenderingServer.get_current_rendering_method()=="gl_compatibility" and DisplayServer.get_name()!="headless" else color.srgb_to_linear()
 static func skin_color(q:Vector3,id:int,p:Vector3)->Color:
 	var col:=Color(SKIN[id%IDENTITIES.size()]);var front:=smoothstep(.60,1.39,q.z);var x:=absf(q.x)
 	var cheek:=gauss(x,q.y,.52,6.97,.28,.32)*front
@@ -91,7 +94,7 @@ static func skin_color(q:Vector3,id:int,p:Vector3)->Color:
 	var mask:=grooming(p,id)
 	var tint:=Color(HAIR[id]).lerp(Color("968779"),.57 if id==6 else .0)
 	col=col.lerp(tint,maxf(mask.x*.23,mask.y*(.58 if id in [0,5] else .22)))
-	return col.lightened(maxf(0.,fine)*.026).darkened(maxf(0.,-fine)*.035).srgb_to_linear()
+	return vertex_tint(col.lightened(maxf(0.,fine)*.026).darkened(maxf(0.,-fine)*.035))
 static func normal_array(verts:PackedVector3Array,fs:Array,mirror:bool=false)->PackedVector3Array:
 	var normals:=PackedVector3Array();normals.resize(verts.size())
 	for face in fs:
@@ -226,6 +229,10 @@ static func hair(id:int)->ArrayMesh:
 			if id in [2,7,9,10]:
 				edge-=front*(6.+8.*sin(a*4.+id)+3.*cos(a*13.))
 			if id in [0,4]:edge+=front*16.
+			if id in [1,7,9]:
+				edge-=front*(9.+9.*sin(a*3.+id*.76)+2.5*cos(17.*a+id))
+			if id in [2,8]:
+				edge-=front*(11.+4.8*sin(5.*a+id)+2.*cos(23.*a))
 			var angle:=lerpf(asin(clampf((edge-76.)/98.,-.99,.99)),PI*.5,f)
 			var crest:=smoothstep(0.,.20,f)*smoothstep(1.,.55,f)
 			var t:=a+sweep*f*(1.9-f)*.83
@@ -251,7 +258,7 @@ static func hair(id:int)->ArrayMesh:
 			hue=hue.darkened(.075*groove+.28*part+.17*root)
 			if id in [5,11]:
 				hue=base.lerp(Color(SKIN[id]),.08+.085*sin(577.*a+195.*f))
-			colors.append(hue.srgb_to_linear())
+			colors.append(vertex_tint(hue))
 			uv.append(Vector2(3.*j/N+.015*sin(5.*f+7.*a),f))
 			if row and j:
 				var k:=row*(N+1)+j
@@ -362,5 +369,5 @@ static func iris(id:int)->ArrayMesh:
 				elif k>=5:col=Color("303637").lerp(col,.26 if k==5 else 0.)
 				else:col=col.lerp(Color("4a4b46"),.20).lightened(.025+.06*sin(t*31.+k*1.2)+.04*cos(t*19.))
 				var z:=sqrt(.0146*.0146-r*r)+.0003
-				st.set_color(col.srgb_to_linear());st.set_normal(Vector3(cos(t)*r,sin(t)*r,z).normalized());st.add_vertex(Vector3(cos(t)*r,sin(t)*r,z))
+				st.set_color(vertex_tint(col));st.set_normal(Vector3(cos(t)*r,sin(t)*r,z).normalized());st.add_vertex(Vector3(cos(t)*r,sin(t)*r,z))
 	st.index();var mesh:=st.commit();cache[key]=mesh;return mesh

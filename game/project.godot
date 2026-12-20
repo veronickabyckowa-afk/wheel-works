@@ -2,7 +2,7 @@
 config_version=5
 [application]
 config/name="Wheel Works — Workshop Prototype"
-config/version="0.29.0"
+config/version="0.30.0"
 run/main_scene="res://Main.tscn"
 [display]
 window/size/viewport_width=1440

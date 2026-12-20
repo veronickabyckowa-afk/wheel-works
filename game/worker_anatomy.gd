@@ -69,7 +69,7 @@ static func loft(rows:Array,segments:int=40)->ArrayMesh:
 	var st:=SurfaceTool.new();st.begin(Mesh.PRIMITIVE_TRIANGLES);st.set_smooth_group(0)
 	for i in rows.size()-1:
 		for j in segments:
-			for ij in [[i,j],[i+1,j+1],[i+1,j],[i,j],[i,j+1],[i+1,j+1]]:
+			for ij in [[i,j],[i+1,j],[i+1,j+1],[i,j],[i+1,j+1],[i,j+1]]:
 				var r:Array=rows[ij[0]];var t:=TAU*float(ij[1]%segments)/segments
 				st.add_vertex(Vector3(sin(t)*r[1],r[0],cos(t)*r[2]+r[3]))
 	st.generate_normals();st.index();return st.commit()

@@ -10,6 +10,7 @@ var front:=false
 var leave_after_save:=false
 var body_scroll:ScrollContainer
 const Worker=preload("res://worker_rig.gd")
+var preview_ppe:=false
 var draft_name:="Алексей"
 var draft_appearance:=0
 var preview_rig:Node3D
@@ -184,6 +185,13 @@ func refresh() -> void:
 		"orders":orders_view()
 		"home":home_view()
 		"profile":profile_view()
+		"crew_chat":
+			var i:int=game.career.selected_speaker
+			title_label.text=game.career.PERSON_NAMES[i]
+			for topic in 3:
+				body.add_child(button(game.career.Lines.QUESTIONS[topic],func():
+					close_menu();game.career.chat(i,topic)))
+			body.add_child(button("Увидимся",close_menu))
 		"intro":intro_view()
 		"missions":mission_view()
 		"campaign":campaign_view()
@@ -436,7 +444,7 @@ func access_view()->void:
 func settings_view()->void:
 	title_label.text="Настройки / управление";settings_nav()
 	slider_setting("sensitivity","Чувствительность мыши",50,200,10)
-	body.add_child(wrap_label("Выбери действие и нажми новую клавишу. Esc отменяет назначение.",15))
+	body.add_child(wrap_label("ЛКМ — действие, ПКМ у сотрудника — темы разговора. Выбери действие для переназначения. Esc отменяет выбор.",15))
 	var grid:=GridContainer.new();grid.columns=2
 	grid.add_theme_constant_override("h_separation",12);grid.add_theme_constant_override("v_separation",4);body.add_child(grid)
 	for action in game.settings.DEFAULTS:
@@ -498,10 +506,11 @@ func profile_view()->void:
 	for name in ["Тип 1","Тип 2","Тип 3"]:choose.add_item(name)
 	choose.select(draft_appearance);line.add_child(choose)
 	choose.item_selected.connect(func(i):draft_appearance=i;refresh())
-	portrait(draft_appearance,true,true,false,true,226)
+	portrait(draft_appearance,preview_ppe,preview_ppe,false,preview_ppe,252)
+	body.add_child(button("Снять каску и очки" if preview_ppe else "Примерить каску и очки",func():preview_ppe=not preview_ppe;refresh()))
 	var gait:=OptionButton.new()
 	for text in ["Стойка","Ходьба","Бег"]:gait.add_item(text)
-	gait.select(0 if preview_speed==0. else (1 if preview_speed<2. else 2));gait.item_selected.connect(func(i):preview_speed=[0.,1.4,2.7][i]);body.add_child(gait)
+	gait.select(0 if preview_speed==0. else (1 if preview_speed<2. else 2));gait.item_selected.connect(func(i):preview_speed=[0.,1.4,2.7][i];refresh());body.add_child(gait)
 	body.add_child(label("07:45 · Первый рабочий день. Начало на проходной.",17))
 	body.add_child(wrap_label("Карьера начнётся в свободном слоте %d."%(free_slot()+1) if free_slot()>=0 else "Все слоты заняты. Новая карьера останется без автосохранения до ручной записи в выбранный слот.",15))
 	if not front:body.add_child(wrap_label("Новая карьера сбросит несохранённую текущую смену.",14))
@@ -574,6 +583,8 @@ func portrait(appearance:int,h:bool,g:bool,shield:bool,gloves:bool,height:float)
 	var scene:=Node3D.new();viewport.add_child(scene)
 	preview_rig=Worker.new();scene.add_child(preview_rig);preview_rig.setup("trainee",appearance);preview_rig.equipment(h,g,shield,gloves)
 	var cam:=Camera3D.new();scene.add_child(cam);cam.position=Vector3(0,1.08,3.8);cam.look_at(Vector3(0,.93,0));cam.current=true;cam.fov=39.
+	if tab=="profile" and preview_speed==0.:
+		cam.position=Vector3(.32,1.52,1.23);cam.look_at(Vector3(0,1.41,0));cam.fov=36.
 	var light:=DirectionalLight3D.new();scene.add_child(light);light.rotation_degrees=Vector3(-35,-30,0);light.light_energy=1.6
 	var env:=WorldEnvironment.new();env.environment=Environment.new();env.environment.background_mode=Environment.BG_COLOR;env.environment.background_color=Color("514c4c");env.environment.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR;env.environment.ambient_light_color=Color("eee3d7");env.environment.ambient_light_energy=.7;scene.add_child(env)
 
@@ -585,10 +596,10 @@ func _process(dt:float)->void:
 func intro_view()->void:
 	title_label.text="21 декабря / 07:45"
 	body.add_child(label("Первый день",30))
-	body.add_child(label("Утро. Ты устроился стажёром на небольшое производство колёсных опор.",19))
-	body.add_child(label("Сергей, мастер смены, ждёт тебя в цехе. От первого задания зависит допуск к работе.",17))
+	body.add_child(label("Пройди к окну КПП слева. Наведи точку на табличку «Пропуск».",19))
+	body.add_child(label("ЛКМ или %s — действие. Удерживай %s для сводки смены."%[game.settings.key_name("interact"),game.settings.key_name("summary")],17))
 	body.add_child(label("В кармане 500 ₽. До конца смены нужно освоить сборку и получить первый расчёт.",17))
-	body.add_child(button("Подойти к проходной",close_menu))
+	body.add_child(button("Начать смену",close_menu))
 
 func metal_view()->void:
 	var post=game.metal;var st=post.state;var id:String=post.selected;var m:Dictionary=st.machines[id]

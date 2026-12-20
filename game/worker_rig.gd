@@ -115,7 +115,7 @@ func strand(parent:Node3D,a:Vector3,b:Vector3,c:Vector3,d:Vector3,width:float,de
 			var angle:=TAU*u
 			var offset:=width*cos(angle)*lateral+depth*sin(angle)*outward
 			v.append((center+radius*offset)*.001)
-			colors.append(base.lightened(.042+.039*sin(angle*5.+.6*t)).srgb_to_linear())
+			colors.append(Real.vertex_tint(base.lightened(.042+.039*sin(angle*5.+.6*t))))
 			uv.append(Vector2(u*.32,t))
 			if j and row:
 				var k:=row*17+j
@@ -151,14 +151,6 @@ func portrait_details(head:Node3D)->void:
 			strand(fringe,Vector3(side*49,131,61),Vector3(side*75,105,66),Vector3(side*70,63,46),Vector3(side*63,32,55),5.5,2.4,shade)
 		strand(fringe,Vector3(-direction*36,137,68),Vector3(-direction*12,111,118),Vector3(direction*46,83,108),Vector3(direction*69,84,38),9.,3.4,shade)
 		strand(fringe,Vector3(-direction*39,130,68),Vector3(-direction*4,129,117),Vector3(direction*35,95,107),Vector3(direction*64,87,56),10.,3.6,shade)
-	elif identity in [1,7,9]:
-		var s:=1 if identity==1 else -1
-		for j in 6:
-			strand(fringe,Vector3(s*(41+j*2),130+j*.9,70-j*1.5),Vector3(s*24,159-j*4.5,105+j),Vector3(-s*38,130-j*6,110),Vector3(-s*(65-j*5),103-j*3.4,63+j*6),6.5+j*.35,3.8,shade)
-	elif identity in [2,8]:
-		for j in 8:
-			var x:=j*10-35
-			strand(fringe,Vector3(x-9,145,58),Vector3(x-13,130,107),Vector3(x+7,111,108),Vector3(x+13,91+6*sin(j*4.),94-absf(x)*.21),6.7,3.3,shade)
 
 func setup(job:String,variant:int=0,person:int=-1)->void:
 	face_time=.5;role=job;body_variant=variant%3;identity=person if person>=0 else (9+body_variant if job=="trainee" else [1,3,7][body_variant]);add_child(geo);geo.setup();add_child(skeleton)
@@ -287,7 +279,9 @@ func setup(job:String,variant:int=0,person:int=-1)->void:
 	geo.mesh(helmet,Anatomy.loft([[.104,.108,.12,.012],[.109,.109,.123,.012],[.113,.105,.119,.012]]),Vector3.ZERO,"collar")
 	glasses=geo.node(head);shield=geo.node(head)
 	for side in [-1,1]:
-		var lens:=ell(glasses,Vector3(side*.034,ec.y,.108),Vector3(.069,.038,.010),"visor");lens.rotation.y=side*.19
+		var lens:=ell(glasses,Vector3(side*.034,ec.y,.114),Vector3(.069,.040,.008),"visor");lens.rotation.y=side*.19
+		var rim:=geo.ring(glasses,Vector3(side*.034,ec.y,.115),.035,.0337,.0025,"trim",Vector3(PI/2,side*.19,0))
+		rim.scale.z=.63
 		geo.box(glasses,Vector3(side*.071,.055,.042),Vector3(.004,.005,.111),"collar",Vector3(0,-side*.14,0))
 	geo.box(glasses,Vector3(0,.057,.115),Vector3(.020,.004,.006),"collar")
 	geo.mesh(shield,Anatomy.loft([[-.060,.09,.021,.145],[.036,.102,.018,.148],[.128,.104,.015,.135]],40),Vector3.ZERO,"visor")
@@ -362,6 +356,13 @@ func build_work_tools()->void:
 	geo.box(cal,Vector3(.036,-.02,0),Vector3(.055,.017,.013),"steel")
 	for row in 10:geo.box(cal,Vector3(.015,-.09+row*.012,.005),Vector3(.008,.001,.001),"dark")
 	geo.box(cal,Vector3(.018,-.015,.009),Vector3(.030,.033,.009),"dark")
+	var hub:=geo.node(h,Vector3(0,-.074,.042));work_tools.lathe=hub
+	geo.ring(hub,Vector3.ZERO,.047,.021,.051,"steel",Vector3(PI/2,0,0))
+	var spanner:=geo.node(h,Vector3(0,-.04,.028));work_tools.assembly=spanner
+	geo.box(spanner,Vector3.ZERO,Vector3(.013,.18,.009),"steel")
+	for side in [-1,1]:geo.ring(spanner,Vector3(0,.092*side,0),.018,.011,.01,"steel",Vector3(PI/2,0,0))
+	var mould:=geo.node(h,Vector3(0,-.072,.026));work_tools.casting=mould
+	geo.ring(mould,Vector3.ZERO,.065,.044,.035,"dark",Vector3(PI/2,0,0))
 	for key in work_tools:work_tools[key].hide()
 func solve_contact(world_target:Vector3,world_normal:Vector3,weight:float)->float:
 	# Two-bone analytic IK. All calculations are in skeleton space, including nonuniform avatar scale.
@@ -450,9 +451,9 @@ func animate(dt:float,speed:float,mode:String="idle",target:Vector3=Vector3.INF,
 	contact_weight=lerpf(contact_weight,1. if mode=="panel" and not walking and target.is_finite() else 0.,1.-exp(-dt*12.))
 	contact_error=INF
 	var rhythm:=phase*(.81+.045*(identity%7))+identity*1.41
-	var nod:=.052*sin(rhythm*1.85) if mode=="talk" else .019*sin(rhythm)
+	var nod:=.045*sin(rhythm*1.85)+.017*sin(rhythm*3.1) if mode=="talk" else .019*sin(rhythm)
 	var tilt:float=[.018,-.031,.057,-.04,.012,-.024,.0,.064,-.037,.028,-.05,.023][identity]
-	pose("head",nod+(.15 if mode=="weld" else 0.),.08*sin(rhythm*.6),tilt+.012*sin(rhythm*.38))
+	pose("head",nod+(.15 if mode=="weld" else 0.),(.032 if mode=="talk" else .15)*sin(rhythm*.6),tilt+.012*sin(rhythm*.38))
 	pose("chest",.022*sin(phase)+(.065 if mode in ["inspect","panel"] else 0.),.060*sin(phase*.5)*stride)
 	var hip_y:=.91-.061*stride+absf(sin(phase))*stride*.006
 	skeleton.set_bone_pose_position(bones.hips,Vector3(0,hip_y,0))
@@ -468,7 +469,7 @@ func animate(dt:float,speed:float,mode:String="idle",target:Vector3=Vector3.INF,
 	var blink:=smoothstep(0.,.068,cycle)*(1.-smoothstep(.078,.178,cycle))
 	var glance:=smoothstep(.8,.96,cycle)*(1.-smoothstep(1.48,1.67,cycle))
 	var watching:=mode in ["lathe","assembly","casting","weld","work","inspect","clipboard","panel"]
-	var gaze_y:=-.14 if watching else .012*sin(beat*.92)
+	var gaze_y:=-.115 if watching else .012*sin(beat*.92)
 	var gaze_x:=.018*sin(beat*.84)+glance*(.025 if watching else .052)*cos(floor(beat/3.35)+identity)
 	var softness:=1.-exp(-dt*8.)
 	var warmth:float=[.32,.56,.27,.68,.38,.19,.25,.58,.45,.43,.65,.31][identity]

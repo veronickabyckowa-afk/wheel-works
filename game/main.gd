@@ -1,4 +1,5 @@
 extends Node3D
+var shift_hud=preload("res://shift_hud.gd").new()
 var player: CharacterBody3D
 var camera: Camera3D
 var yaw := 0.0
@@ -57,6 +58,7 @@ var slot_armed := false
 var last_snapshot_ms := 0
 
 func _ready() -> void:
+	get_window().title="Wheel Works"
 	settings.read()
 	slot_armed=not store.has_files(settings.active_slot)
 	reset_autosave_timer()
@@ -222,6 +224,7 @@ func _ready() -> void:
 	logistics=preload("res://logistics_world.gd").new();add_child(logistics);logistics.setup(self,hud)
 	upgrades=preload("res://upgrade_world.gd").new();add_child(upgrades);upgrades.setup(self)
 	art=Art.new();add_child(art);art.setup(self,hall)
+	shift_hud.setup(self,hud)
 	end_screen=ColorRect.new()
 	end_screen.color=Color("191728f5")
 	hud.add_child(end_screen)
@@ -271,6 +274,16 @@ func pressed(event: InputEvent, action: String) -> bool:
 
 func _unhandled_input(event:InputEvent) -> void:
 	if not is_instance_valid(player) or not is_instance_valid(menu) or menu.visible:return
+	if event is InputEventKey and event.physical_keycode==settings.bindings.summary and not event.echo:
+		shift_hud.detail=event.pressed
+		return
+	if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_RIGHT and not end_screen.visible and logistics.active=="" and not practice.inspecting and career.chat_menu():return
+	if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED:
+		var key:=InputEventKey.new();key.physical_keycode=settings.bindings.interact;key.pressed=true
+		var focus:String=handling.ray()
+		if focus.begins_with("bolt") and handling.state.held()=="wrench":key.physical_keycode=settings.bindings.tool_use
+		elif focus.begins_with("home_") and handling.state.held()!="":key.physical_keycode=settings.bindings.place
+		_unhandled_input(key);return
 	if pressed(event,"load"):
 		menu.open_menu("load")
 		return
@@ -281,8 +294,8 @@ func _unhandled_input(event:InputEvent) -> void:
 		if practice.inspecting:
 			practice.rotate_inspection(event.relative)
 			return
-		yaw-=event.relative.x*.0024*settings.sensitivity/100.
-		pitch=clamp(pitch-event.relative.y*.0024*settings.sensitivity/100.,-1.35,1.35)
+		yaw-=event.screen_relative.x*.0024*settings.sensitivity/100.
+		pitch=clamp(pitch-event.screen_relative.y*.0024*settings.sensitivity/100.,-1.35,1.35)
 		player.rotation.y=yaw
 		camera.rotation.x=pitch
 	if event is InputEventKey and event.pressed and not event.echo:
@@ -315,7 +328,9 @@ func _unhandled_input(event:InputEvent) -> void:
 
 func _physics_process(delta:float) -> void:
 	if not is_instance_valid(player):return
+	shift_hud.visible=not (end_screen.visible or menu.visible)
 	if end_screen.visible or menu.visible:
+		shift_hud.detail=false
 		if is_instance_valid(art):art.mute();art.mixer.menu_tick(delta)
 		handling.pause(true)
 		return
@@ -348,8 +363,12 @@ func _physics_process(delta:float) -> void:
 	if practice.inspecting:speed=0.0
 	if career.state.kit==1:speed=minf(speed,2.0)
 	if career.state.active and facility.management.rank<3 and facility.state.energy<20.:speed=minf(speed,1.8)
-	player.velocity.x=d.x*speed
-	player.velocity.z=d.z*speed
+	var walk:=Vector2(player.velocity.x,player.velocity.z)
+	var desired:=Vector2(d.x,d.z)*speed
+	walk=walk.move_toward(desired,delta*(30. if v.is_zero_approx() else 20.))
+	if speed==0. or logistics.active!="" or handling.carrying_cart:walk=Vector2.ZERO
+	player.velocity.x=walk.x
+	player.velocity.z=walk.y
 	player.velocity.y-=9.8*delta
 	if player.is_on_floor():player.velocity.y=0
 	if logistics.active!="":logistics.drive(delta,v.normalized())
@@ -382,6 +401,8 @@ func _physics_process(delta:float) -> void:
 		inspected=false
 	else:
 		zone_label.text=str(nearest["title"])+( "\n"+str(nearest["desc"]) if inspected else "   ["+settings.key_name("inspect")+"]")
+
+	shift_hud.tick(delta)
 
 const route = [13,1,10,8,7,27,16,14,0]
 const jobs = ["Отрезать заготовку","Выточить ступицу","Подготовить поверхность","Залить колесо","Выдержать и извлечь отливки","Подать воздух","Запрессовать подшипники","Собрать и проверить партию","Упаковать и отгрузить"]
@@ -512,7 +533,7 @@ func check_helmet():
 		session.emit_event("safety","Штраф за отсутствие каски: 100 ₽")
 
 func update_shift(dt):
-	if player.position.y<2 and -player.position.z>5 and player.position.x<9:check_helmet()
+	if player.position.y<2 and -player.position.z>5 and player.position.x<9 and not (career.state.active and career.state.mission<3):check_helmet()
 	status.text=("КАСКА НАДЕТА" if helmet else "БЕЗ КАСКИ    /    "+settings.key_name("helmet")+"   Надеть")+"     ·     Штрафы за смену   "+str(fines)+" ₽"
 	status.modulate=Color.WHITE if helmet else Color("ff969a")
 	if busy>0:
@@ -521,6 +542,7 @@ func update_shift(dt):
 		if busy==0:complete_step()
 
 func restart():
+	priority_until=0;subtitle_until=0;subtitles_label.hide();art.mixer.voice.stop();shift_hud.path.clear();shift_hud.retry=0.
 	session.reset()
 	practice.reset()
 	handling.reset()
@@ -561,9 +583,11 @@ func notify_player(message: String) -> void:
 	notice.text=message
 	until_ms=Time.get_ticks_msec()+2700
 
+var priority_until:=0
 func speak(message:String,essential:bool=true)->void:
 	if is_instance_valid(art):
-		if not essential and art.mixer.voice.essential_playing and art.mixer.voice.active():return
+		if not essential and ((art.mixer.voice.essential_playing and art.mixer.voice.active()) or (Time.get_ticks_msec()<priority_until)):return
+		if essential:priority_until=Time.get_ticks_msec()+maxi(3000,message.length()*50)
 		art.mixer.voice.speak(message,essential)
 	if settings.subtitles:
 		subtitles_label.text=message;subtitles_label.show()

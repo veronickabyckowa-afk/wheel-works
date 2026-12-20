@@ -1,4 +1,16 @@
 extends Node3D
+const Lines=preload("res://crew_lines.gd")
+var selected_speaker:=0
+const STOPS=[
+[Vector3(-3.13,0,-5.28)],
+[Vector3(-4.75,0,-6.98),Vector3(-4.5,0,-10.5),Vector3(-5.5,0,-10.5),Vector3(-4.5,0,-7.)],
+[Vector3(6.5,0,-27.65),Vector3(4.,0,-27.5),Vector3(5.,0,-28.)],
+[Vector3(4.05,0,-5.72),Vector3(4.5,0,-4.5),Vector3(6.,0,-5.5)],
+[Vector3(18.45,0,-8.8),Vector3(16.,0,-9.),Vector3(17.,0,-9.5)],
+[Vector3(-6.3,0,-29.95),Vector3(-4.5,0,-30.),Vector3(-3.5,0,-28.5)],
+[Vector3(-4.3,3.65,-31),Vector3(-5.5,3.65,-32.),Vector3(-3.5,3.65,-31.)],
+[Vector3(5.8,0,7.8),Vector3(4.5,0,6.5),Vector3(3.,0,4.),Vector3(4.,0,6.)],
+[Vector3(7.,0,7.8),Vector3(4.5,0,8.5),Vector3(2.,0,8.5),Vector3(3.,0,9.)]]
 const State=preload("res://career_state.gd")
 const Rig=preload("res://worker_rig.gd")
 const Model=preload("res://practice_model.gd")
@@ -47,13 +59,13 @@ func setup(owner:Node,hud:CanvasLayer)->void:
 	game=owner;add_child(geo);geo.setup()
 	geo.material("navy","283748",.08,.7);geo.material("cream","e2d9c9",.0,.8);geo.material("asphalt","4e5159",0.,.95)
 	geo.material("bronze","ae865f",.2,.7);geo.material("glass","9db0ba",.1,.2)
-	geo.material("card","b0926c",0.,.84)
+	geo.material("card","b0926c",0.,.84);geo.material("paper_card","ede4d3",0.,.9)
 	build_yard();build_locker();build_signs();build_kit()
 	for i in HOME.size():
 		var body:=CharacterBody3D.new();body.collision_layer=1;body.collision_mask=1|4|8;body.position=HOME[i];add_child(body)
 		var c:=CollisionShape3D.new();var sh:=CapsuleShape3D.new();sh.radius=.24;sh.height=1.72;c.shape=sh;c.position.y=.86;body.add_child(c)
 		var rig:=Rig.new();body.add_child(rig);rig.setup(JOBS[i],[0,2,1,1,2,0,0,2,1][i],i)
-		workers.append({"body":body,"rig":rig,"home":HOME[i],"leg":0,"wait":float(i)*.45+2.,"period":"","path":[],"stuck":0.,"talk":0.,"dialog":-1.,"skill":SKILLS[i],"intent":"","goal":HOME[i],"retry":float(i)*.08,"blocked":false,"avoid_dynamic":false,"station":"","activity":"idle","peer":-1,"line_seq":0})
+		workers.append({"body":body,"rig":rig,"home":HOME[i],"leg":0,"wait":float(i)*.23+.3,"period":"","path":[],"stuck":0.,"talk":0.,"dialog":-1.,"skill":SKILLS[i],"intent":"","goal":HOME[i],"retry":float(i)*.08,"blocked":false,"avoid_dynamic":false,"station":"","activity":"idle","peer":-1,"line_seq":0})
 		game.people.append(body)
 		if i==0:
 			mentor=body
@@ -73,6 +85,9 @@ func mark(id:String,text:String,p:Vector3,rot:float=0.)->void:
 	geo.box(n,Vector3(0,-p.y+.023,0),Vector3(.24,.046,.16),"dark")
 	geo.box(n,Vector3(-.44,0,.024),Vector3(.065,.33,.007),"red")
 	geo.text_plate(n,Vector3(.028,0,.032),text,48,.00175)
+	var pin:=geo.node(n,Vector3(0,.256,0));pin.name="ReadMarker"
+	geo.box(pin,Vector3.ZERO,Vector3(.47,.118,.032),"red")
+	geo.text_plate(pin,Vector3(0,0,.021),"ОСМОТР",30,.0021)
 	targets[id]=geo.target(n,"career:"+id,Vector3(0,0,.045),Vector3(.95,.36,.15))
 func build_yard()->void:
 	block(Vector3(0,-.13,5.3),Vector3(18,.26,10.6),"asphalt")
@@ -88,7 +103,21 @@ func build_yard()->void:
 	block(Vector3(-2.14,2.13,5.1),Vector3(.12,.74,2.6),"navy")
 	var kiosk:=geo.node(self,Vector3(-2.05,1.32,5.1));kiosk.rotation.y=PI/2
 	geo.box(kiosk,Vector3.ZERO,Vector3(.72,.40,.08),"navy")
-	geo.text_plate(kiosk,Vector3(0,0,.05),"КПП / ПРОПУСК",24,.00155)
+	geo.text_plate(kiosk,Vector3(0,.037,.05),"ПРОПУСК",36,.0021)
+	geo.box(kiosk,Vector3(0,-.096,.055),Vector3(.31,.041,.013),"dark")
+	geo.box(kiosk,Vector3(0,-.099,.071),Vector3(.128,.009,.057),"paper_card")
+	geo.box(kiosk,Vector3(0,-.28,.045),Vector3(2.42,.061,.24),"steel")
+	for side in [-1,1]:
+		geo.box(kiosk,Vector3(side*.51,.03,-.01),Vector3(.036,.83,.052),"cream")
+		for y in [-.19,.19]:geo.cylinder(kiosk,Vector3(side*.329,y,.043),.008,.009,"steel",Vector3(PI/2,0,0),8)
+	geo.box(kiosk,Vector3(0,.86,.06),Vector3(2.66,.35,.08),"red")
+	geo.text_plate(kiosk,Vector3(0,.86,.112),"ПРОХОДНАЯ",58,.0032)
+	geo.box(kiosk,Vector3(0,1.12,.19),Vector3(2.78,.075,.52),"navy")
+	geo.box(kiosk,Vector3(0,1.078,.25),Vector3(1.45,.018,.095),"white")
+	for j in 3:
+		geo.box(kiosk,Vector3(-.84,-.235+j*.012,.025),Vector3(.26,.012,.155),"paper_card",Vector3(0,.06*j,0))
+	geo.cylinder(kiosk,Vector3(.82,-.191,.046),.042,.108,"red")
+	geo.ring(kiosk,Vector3(.872,-.189,.046),.029,.021,.01,"red",Vector3(PI/2,0,0))
 	targets.gate=geo.target(kiosk,"career:gate",Vector3(0,0,.08),Vector3(.75,.42,.18))
 	barrier=geo.node(self,Vector3(-1.6,.98,.85))
 	geo.box(barrier,Vector3(1.6,0,0),Vector3(3.2,.11,.08),"cream")
@@ -143,7 +172,7 @@ func start(n:String,a:int)->bool:
 func reset()->void:
 	state.reset();clock=0.;talking=0.;locker_open=false;conversation={};conversation_count=0;ambient_wait=8.
 	for w in workers:
-		w.body.position=w.home;w.leg=0;w.wait=2.;w.period="";w.path=[];w.stuck=0.;w.talk=0.;w.intent="";w.goal=w.home;w.retry=0.;w.blocked=false;w.avoid_dynamic=false;w.station="";w.activity="idle";w.peer=-1;w.line_seq=0;w["anim_dt"]=0.;w["anim_mode"]="";w.rig.reset_motion()
+		w.body.position=w.home;w.leg=0;w.wait=.4+float(workers.find(w))*.19;w.period="";w.path=[];w.stuck=0.;w.talk=0.;w.intent="";w.goal=w.home;w.retry=0.;w.blocked=false;w.avoid_dynamic=false;w.station="";w.activity="idle";w.peer=-1;w.line_seq=0;w.topic_0=0;w.topic_1=0;w.topic_2=0;w["anim_dt"]=0.;w["anim_mode"]="";w.rig.reset_motion()
 	sync()
 func ray()->String:
 	var p:Vector3=game.camera.global_position
@@ -199,19 +228,14 @@ func operate(id:String)->bool:
 				game.probation.finish();game.notify_player("Поставка принята: 4 подшипника.");game.session.emit_event("mission","Принята поставка подшипников")
 			else:game.session.items=saved_items;game.notify_player("Освободи место в инвентаре.")
 		else:
-			cancel_conversation();workers[i].talk=3.;workers[i].peer=-1
-			var period:String=game.session.period()
-			var line:String=personal_line(i,period)
-			workers[i].line_seq+=1
-			game.speak(PERSON_NAMES[i]+": "+line)
-			game.session.emit_event("dialogue",PERSON_NAMES[i]+": "+line)
+			chat(i,0)
 	elif id=="locker":
 		if m!=2:return false
 		game.helmet=true;game.production.state.glasses=true;game.production.state.gloves=true;game.production.state.shield=true
 		locker_open=true;advance_story();game.notify_player("Комплект СИЗ получен. Вернись к Сергею.")
 	elif id in State.SIGNS:
 		if state.sign(id):game.notify_player("Участки изучены: %d/4"%state.visited.size())
-		else:game.notify_player("Указатель: "+id)
+		else:game.notify_player("Участок «"+game.shift_hud.NAMES[id]+"»"+(" уже отмечен" if id in state.visited else ""))
 	elif id=="kit":
 		if not game.handling.owns_hands() and game.practice.state.held().is_empty() and game.forms.state.held==0 and state.take_kit():game.notify_player("Комплект взят. Доставь к учебному посту.")
 		else:return false
@@ -224,7 +248,8 @@ func input_action(action:String)->bool:
 	if not state.active:return false
 	var id:=ray()
 	if action in ["interact","place"] and not id.is_empty():
-		operate(id);return true
+		if operate(id):return true
+		return false
 	if state.kit==1:
 		game.notify_player("Сначала доставь коробку.");return true
 	return false
@@ -288,7 +313,7 @@ func scheduled_motion(i:int,dt:float)->float:
 		if not w.blocked:w.goal=w.path[-1]
 	if w.path.is_empty():return 0.
 	# Speaking interrupts walking briefly; next frame resumes the same route.
-	if w.talk>0.:return 0.
+	if w.talk>0. or w.peer>=0:return 0.
 	var dest:Vector3=w.path[0];var dir:Vector3=dest-body.position
 	if dir.length()<.045:w.path.pop_front();return 0.
 	var fatigue:=0.
@@ -311,13 +336,45 @@ func assignment_ready(i:int,id:String)->bool:
 	var front:float=(-horizontal).dot(panel.normal)
 	# Physical proximity and correct side of the control panel.
 	return horizontal.length()<=.72 and front>.18
-func personal_line(i:int,period:String)->String:
+func chat(i:int,topic:int)->void:
+	cancel_conversation()
 	var w:Dictionary=workers[i]
-	if Behavior.is_rest(period):return Behavior.line(i,game.session.day(),w.line_seq)
-	if Behavior.absent_period(period):return "Смена закончилась. До следующего рабочего дня."
-	if w.blocked and not w.station.is_empty():return "Не могу пройти к назначенному посту. Проверь проход и ворота."
-	if not w.station.is_empty():return "На заказе. "+COMMENTS[i][w.line_seq%2]
-	return COMMENTS[i][posmod(game.session.day()+w.line_seq,COMMENTS[i].size())]
+	var pool:Array=[Lines.CHAT[i],COMMENTS[i],Behavior.PARTNER_LINES[i]][topic]
+	var key:="topic_%d"%topic
+	var n:int=w.get(key,0)
+	var line:String=pool[posmod(n+game.session.day()*2,pool.size())]
+	w[key]=n+1;w.line_seq+=1
+	w.talk=clampf(line.length()*.065,2.1,6.);w.peer=-1
+	var message:String=PERSON_NAMES[i]+": "+line
+	game.speak(message);game.session.emit_event("dialogue",message)
+func chat_menu()->bool:
+	var hit:=ray()
+	if not state.active or not (hit.begins_with("worker") or hit=="mentor"):return false
+	selected_speaker=int(hit.trim_prefix("worker")) if hit!="mentor" else 0
+	game.menu.open_menu("crew_chat");return true
+func rounds(i:int,dt:float)->float:
+	var w:Dictionary=workers[i];var body:CharacterBody3D=w.body
+	if i==0 or w.talk>0. or w.peer>=0:return 0.
+	if w.wait>0.:w.wait-=dt;return 0.
+	if w.path.is_empty():
+		w.leg=(w.leg+1)%STOPS[i].size()
+		var dest:Vector3=STOPS[i][w.leg]
+		w.path=staff_path(i,dest)
+		if w.path.is_empty():w.wait=1.6;return 0.
+	var vec:Vector3=w.path[0]-body.position
+	if vec.length()<.05:
+		w.path.pop_front()
+		if w.path.is_empty():w.wait=2.3+fposmod(i*1.7+w.leg,3.);w.stuck=0.
+		return 0.
+	var last:=body.position
+	body.move_and_collide(vec.limit_length(dt*Behavior.pace(i)))
+	var speed:=last.distance_to(body.position)/maxf(dt,.001)
+	if speed>.05:
+		body.rotation.y=lerp_angle(body.rotation.y,atan2(vec.x,vec.z),1.-exp(-dt*9.));w.stuck=0.
+	else:
+		w.stuck+=dt
+		if w.stuck>.85:w.path.clear();w.wait=.55;w.stuck=0.
+	return speed
 func employed(i:int)->bool:
 	return not is_instance_valid(game.facility) or not game.facility.management.active or not game.facility.management.staff.has(i) or game.facility.management.staff[i].employed
 func staff_status(i:int)->String:
@@ -354,7 +411,7 @@ func ambient_dialogue(dt:float)->void:
 			if conversation.turn==0:
 				conversation.turn=1;conversation.left=3.4
 				workers[a].talk=0.;workers[b].talk=3.4
-				say_ambient(b,Behavior.reply(b))
+				say_ambient(b,Lines.PAIRS[conversation.topic][1])
 			else:cancel_conversation()
 		return
 	ambient_wait-=dt
@@ -374,8 +431,8 @@ func ambient_dialogue(dt:float)->void:
 			var q:=PhysicsRayQueryParameters3D.create(a.body.position+Vector3.UP*1.35,b.body.position+Vector3.UP*1.35,1|4|8,exclude)
 			if not get_world_3d().direct_space_state.intersect_ray(q).is_empty():continue
 			a.peer=j;b.peer=i;a.talk=3.4;b.talk=0.
-			conversation={"a":i,"b":j,"turn":0,"left":3.4}
-			say_ambient(i,Behavior.line(i,game.session.day(),conversation_count))
+			conversation={"a":i,"b":j,"turn":0,"left":3.4,"topic":posmod(conversation_count+game.session.day(),Lines.PAIRS.size())}
+			say_ambient(i,Lines.PAIRS[conversation.topic][0])
 			conversation_count+=1
 			return
 func tick(dt:float)->void:
@@ -387,24 +444,27 @@ func tick(dt:float)->void:
 		w.talk=maxf(0.,w.talk-dt)
 		var scheduled:bool=(state.active and state.mission==8 and game.probation.qualified()) or (is_instance_valid(game.facility) and game.facility.management.active)
 		# Collision-checked local patrols and dwell at posts, outside major traffic lanes.
-		if scheduled:speed=scheduled_motion(i,dt)
-		elif state.active and i>=2 and i!=6:
-			if w.wait>0.:w.wait=maxf(0.,w.wait-dt)
-			else:
-				var dest:Vector3=w.home+PATROL[i]*float(w.leg==0)
-				var motion:Vector3=(dest-body.position).limit_length(dt*1.35)
-				if body.position.distance_to(dest)<.045:
-					w.leg=1-w.leg;w.wait=3.+i*.4
-				elif motion.length()>.001:
-					var prior:=body.position;body.move_and_collide(motion);speed=prior.distance_to(body.position)/maxf(dt,.001)
-					if speed>.05:body.rotation.y=lerp_angle(body.rotation.y,atan2(motion.x,motion.z),minf(1.,dt*5.))
+		var regular:bool=Behavior.is_rest(game.session.period()) or Behavior.absent_period(game.session.period())
+		var use_schedule:bool=(scheduled and (regular or not assignment_id(i).is_empty())) or (Behavior.is_rest(game.session.period()) and state.active and i!=0 and i!=6)
+		if use_schedule:
+			speed=scheduled_motion(i,dt)
+		else:
+			if w.intent!="rounds":w.intent="rounds";w.path.clear();w.station="";w.blocked=false
+			speed=rounds(i,dt)
+
 		if i==0 and speed<.05:
 			var diff:Vector3=game.player.position-body.position
 			if diff.length()<4.:body.rotation.y=lerp_angle(body.rotation.y,atan2(diff.x,diff.z),minf(1.,dt*4.))
-		var pause:bool=scheduled and (Behavior.is_rest(game.session.period()) or Behavior.absent_period(game.session.period()))
+		var pause:bool=use_schedule and (Behavior.is_rest(game.session.period()) or Behavior.absent_period(game.session.period()))
 		var mode:="idle"
 		var target:=Vector3.INF;var normal:=Vector3.ZERO
-		if speed<.05 and not pause and not w.blocked:mode=Behavior.WORK_STYLE[i]
+		if speed<.05 and not pause and not w.blocked:
+			mode=Behavior.WORK_STYLE[i]
+			if i in [1,2,3,5] and w.path.is_empty() and w.leg==0 and w.talk<=0.:
+				mode=["","lathe","assembly","casting","","inspect"][i]
+				var post:Vector3=[Vector3.ZERO,Vector3(-6.2,0,-8.),Vector3(5.1,0,-29.3),Vector3(4.75,0,-3.45),Vector3.ZERO,Vector3(-5.3,0,-32.)][i]
+				var face:=post-body.position
+				body.rotation.y=lerp_angle(body.rotation.y,atan2(face.x,face.z),1.-exp(-dt*5.))
 		if not w.station.is_empty() and assignment_ready(i,w.station) and speed<.05:
 			var p:=panel_contact(w.station);var direction:Vector3=-p.normal
 			body.rotation.y=lerp_angle(body.rotation.y,atan2(direction.x,direction.z),1.-exp(-dt*8.))
@@ -434,9 +494,14 @@ func tick(dt:float)->void:
 	sync()
 	var id:=ray()
 	focus_hud.visible=state.active and not id.is_empty()
-	focus_hud.text=game.settings.key_name("interact")+"  ·  "+(PERSON_NAMES[int(id.trim_prefix("worker"))] if id.begins_with("worker") else {"gate":"КПП","mentor":"Поговорить с Сергеем","locker":"Получить спецодежду","kit":"Взять комплект","receive":"Передать комплект"}.get(id,"Прочитать указатель"))
+	focus_hud.text="ЛКМ / "+game.settings.key_name("interact")+"  ·  "+(PERSON_NAMES[int(id.trim_prefix("worker"))] if id.begins_with("worker") else {"gate":"КПП","mentor":"Поговорить с Сергеем","locker":"Получить спецодежду","kit":"Взять комплект","receive":"Передать комплект"}.get(id,"Прочитать указатель"))
+	if id.begins_with("worker") or id=="mentor":focus_hud.text+="    ·    ПКМ   Выбрать тему"
+	if id in State.SIGNS:focus_hud.text+=" «"+game.shift_hud.NAMES[id]+"»"+("   ✓" if id in state.visited else "")
 func sync()->void:
 	if not is_instance_valid(kit_mesh):return
+	for id in State.SIGNS:
+		var pin=targets[id].get_parent().get_node("ReadMarker")
+		pin.visible=state.active and state.mission==4 and id not in state.visited
 	var closed:bool=state.active and state.mission==0
 	barrier.rotation.z=0. if closed else PI*.48
 	gate_body.collision_layer=1 if closed else 0
@@ -452,7 +517,9 @@ func sync()->void:
 		var p=game.probation
 		mission_hud.text="%s · %s  |  %d XP  |  %d ₽\n%s"%[state.name_text,game.facility.management.role() if is_instance_valid(game.facility) and game.facility.management.active else p.rank(),state.xp+p.xp,state.balance+p.wallet-(game.facility.state.spent if is_instance_valid(game.facility) else 0),p.TASKS[p.stage][2] if p.stage<8 else "Самостоятельные заказы доступны"]
 	for key in targets:
-		if key!="kit":targets[key].collision_layer=2 if state.active else 0
+		if key!="kit":
+			var enabled:bool=state.active and (key!="locker" or state.mission==2) and (key!="receive" or (state.mission==5 and state.kit==1))
+			targets[key].collision_layer=2 if enabled else 0
 	for i in workers.size():
 		var present:=employed(i)
 		workers[i].body.visible=present;workers[i].body.collision_layer=1 if present else 0
@@ -462,5 +529,5 @@ func restore(d:Dictionary)->void:
 	state.restore(d);locker_open=state.mission>=3
 	cancel_conversation()
 	for w in workers:
-		w.body.position=w.home;w.period="";w.path=[];w.stuck=0.;w.intent="";w.retry=0.;w.blocked=false;w.avoid_dynamic=false;w.station="";w.talk=0.;w.peer=-1;w.activity="idle";w.line_seq=0;w["anim_dt"]=0.;w["anim_mode"]="";w.rig.reset_motion()
+		w.body.position=w.home;w.period="";w.path=[];w.stuck=0.;w.intent="";w.retry=0.;w.blocked=false;w.avoid_dynamic=false;w.station="";w.talk=0.;w.peer=-1;w.activity="idle";w.line_seq=0;w.topic_0=0;w.topic_1=0;w.topic_2=0;w["anim_dt"]=0.;w["anim_mode"]="";w.rig.reset_motion()
 	sync()
