@@ -11,6 +11,17 @@ func run():
 	var w=g.walker
 	w.enter();assert(w.active and not g.side.visible and w.hint.visible)
 	assert(w.external and g.shop.avatar.visible)
+	var start=w.position
+	for z in [.92,2.4,4.52]:
+		for x in [-1.25,0.,6.,12.,18.,24.,25.24]:
+			for angle in 16:
+				w.position=Vector3(x,0,z);w.yaw=angle*PI/8.
+				for p in [-.5,-.15,.22]:
+					w.pitch=p;w.view()
+					var v=g.cam.position
+					assert(v.is_finite() and v.x>=-4.2 and v.x<=25.35 and v.z>.66 and v.z<4.56 and v.y<3.36)
+					assert(not g.cam.is_position_behind(w.position+Vector3.UP))
+	w.position=start;w.pitch=-.18
 	var e=InputEventKey.new();e.physical_keycode=g.settings.bindings.inspect;e.pressed=true
 	g._unhandled_input(e);assert(not w.third and not g.shop.avatar.visible)
 	g._unhandled_input(e);assert(w.third and g.shop.avatar.visible)
@@ -44,6 +55,7 @@ func run():
 	assert(g.d.cash==1300 and g.order.own("contract") and g.shop.new_parts[2].visible)
 	g.order.advance("heat");g.post=4;g.refresh();g.main_button.pressed.emit();assert(g.total==1.3)
 	g._process(2.)
-	for i in 70:await process_frame
+	var until=Time.get_ticks_msec()+250
+	while Time.get_ticks_msec()<until:await process_frame
 	print("PASS workshop: opening shots, walking, physical pickup, grip, upgrades, contract, persistence, frame report")
 	quit()

@@ -73,13 +73,11 @@ func follow(cam):
 		if absf(dir[a])<.001:continue
 		var edge=Vector3(25.3,3.21,4.52)[a] if dir[a]>0 else Vector3(-4.18,.57,.72)[a]
 		fraction=minf(fraction,(edge-pivot[a])/dir[a])
-	if fraction<.32:
-		cam.position=pivot+Vector3(0,1.77,0)+dir*maxf(0.,fraction*.69)
-		cam.look_at(position+Vector3.UP*.86+aim*Vector3(0,0,-.22))
-		external=true;return
-	cam.position=pivot+dir*fraction
-	cam.look_at(pivot+aim*Vector3(.24,-.1,-1.2))
-	cam.fov=55;external=true
+	var lift=1.-smoothstep(.18,.56,fraction)
+	cam.position=pivot+dir*maxf(0.,fraction)*(1.-.31*lift)
+	cam.position.y=lerpf(cam.position.y,3.10,lift)
+	cam.look_at((pivot+aim*Vector3(.24,-.1,-1.2)).lerp(position+Vector3.UP*.86+aim*Vector3(0,0,-.22),lift))
+	cam.fov=55.+10.*lift;external=true
 func character(dt):
 	var a=g.shop.avatar
 	a.visible=external
