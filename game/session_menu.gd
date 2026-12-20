@@ -29,6 +29,7 @@ const INK := Color("1c2433")
 const PAPER := Color("f3eee7")
 const ACCENT := Color("9c3e55")
 
+var opening=preload("res://opening.gd").new()
 var panel:PanelContainer
 func setup(owner_game: Node) -> void:
 	game=owner_game
@@ -87,6 +88,7 @@ func setup(owner_game: Node) -> void:
 	footer=label("",14)
 	card.add_child(footer)
 	title_screen=TitleScreen.new();add_child(title_screen);move_child(title_screen,0);title_screen.setup(self)
+	add_child(opening);opening.setup(self)
 	hide()
 func label(value: String, size: int=17) -> Label:
 	var l:=Label.new()
@@ -128,6 +130,7 @@ func open_menu(which: String) -> void:
 	show()
 	show_tab(which)
 func close_menu() -> void:
+	opening.stop()
 	awaiting_key=""
 	pending_action=""
 	selected_item=-1
@@ -137,6 +140,7 @@ func close_menu() -> void:
 	hide()
 	Input.mouse_mode=mouse_before
 func back()->void:
+	if opening.visible:opening.finish();return
 	if awaiting_key!="":
 		awaiting_key="";refresh();return
 	if front:
@@ -152,6 +156,7 @@ func clear_body() -> void:
 		body.remove_child(child)
 		child.queue_free()
 func show_tab(which: String) -> void:
+	opening.stop()
 	tab=which
 	if which!="save":leave_after_save=false
 	body_scroll.scroll_vertical=0
@@ -529,6 +534,7 @@ func profile_view()->void:
 			var slot:=free_slot()
 			var saved:bool=slot>=0 and game.save_to_slot(slot)
 			show_tab("intro")
+			opening.play(false)
 			if not saved:footer.text="Карьера пока не сохранена. Выбери слот через меню сохранения."
 		else:footer.text="Проверь имя персонажа."))
 func mission_view()->void:
@@ -597,6 +603,7 @@ func portrait(appearance:int,h:bool,g:bool,shield:bool,gloves:bool,height:float)
 	var env:=WorldEnvironment.new();env.environment=Environment.new();env.environment.background_mode=Environment.BG_COLOR;env.environment.background_color=Color("514c4c");env.environment.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR;env.environment.ambient_light_color=Color("eee3d7");env.environment.ambient_light_energy=.7;scene.add_child(env)
 
 func _process(dt:float)->void:
+	if opening.visible:opening.advance(dt);return
 	if visible and is_instance_valid(preview_rig) and tab in ["profile","skills"]:
 		preview_rig.animate(dt,preview_speed if tab=="profile" else 0.)
 

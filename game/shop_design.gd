@@ -168,6 +168,7 @@ func setup(hall:Node3D)->void:
 	lettering(Vector3(6.7,5.48,.35),0.,"ЦЕХ   01",.58)
 	for x in [-1.79,1.79]:
 		piece(Vector3(x,2.11,.255),Vector3(.036,4.12,.029),"strip")
+	roof_and_entry()
 	var props=preload("res://shop_props.gd").new()
 	props.setup(self)
 	prop_groups=props.groups.duplicate()
@@ -190,3 +191,40 @@ func switch_lights(on:bool)->void:
 	if powered==on:return
 	powered=on
 	finishes.strip.emission_energy_multiplier=1.65 if on else 0.
+
+# Flanged columns, knee braces and truss webs share the existing static batches.
+func beam(a:Vector3,b:Vector3,w:float,d:float,id:String)->void:
+	var axis:Vector3=(b-a).normalized()
+	var face:=Vector3.BACK
+	var basis:=Basis(axis,face.cross(axis),face)
+	batches[id].append_from(unit,0,Transform3D(basis*Basis.from_scale(Vector3(a.distance_to(b),w,d)),(a+b)*.5))
+func roof_and_entry()->void:
+	for z in [-1.4,-6.4,-11.4,-16.4,-21.4,-26.4,-31.4]:
+		for side in [-1.,1.]:
+			var x:float=8.68*side
+			piece(Vector3(x,4.76,z),Vector3(.18,3.8,.12),"slate")
+			for off in [-.09,.09]:piece(Vector3(x+off,4.76,z),Vector3(.033,3.8,.32),"ink")
+			piece(Vector3(x,5.69,z),Vector3(.47,.055,.47),"steel")
+			beam(Vector3(x,4.62,z),Vector3(x-side*1.41,5.92,z),.114,.105,"slate")
+		for y in [5.92,6.57]:
+			piece(Vector3(0,y,z),Vector3(17.25,.126,.112),"slate")
+			for off in [-.068,.068]:piece(Vector3(0,y+off,z),Vector3(17.25,.021,.23),"ink")
+		for j in 16:
+			var start:float=-8.48+1.06*j
+			beam(Vector3(start,5.98 if j%2==0 else 6.51,z),Vector3(start+1.06,6.51 if j%2==0 else 5.98,z),.066,.07,"steel")
+			if j%2==1:piece(Vector3(start,6.51,z+.08),Vector3(.18,.16,.017),"slate")
+		for x in [-7.2,7.2]:
+			piece(Vector3(x,5.77,z),Vector3(.24,.18,.3),"wine")
+	for x in [-7.2,7.2]:
+		piece(Vector3(x,5.62,-17.9),Vector3(.12,.21,35.6),"ink")
+		piece(Vector3(x,5.5,-17.9),Vector3(.25,.035,35.6),"steel")
+	# Entry canopy, edge flashing, ribs and insulated light fixtures.
+	piece(Vector3(0,4.29,1.02),Vector3(4.74,.12,1.65),"slate")
+	piece(Vector3(0,4.24,1.85),Vector3(4.8,.21,.068),"wine")
+	for x in [-2.18,-1.09,0.,1.09,2.18]:
+		piece(Vector3(x,4.18,1.04),Vector3(.08,.14,1.62),"ink")
+	for x in [-1.58,1.58]:
+		piece(Vector3(x,4.18,1.13),Vector3(.16,.06,1.07),"strip")
+	for i in 36:
+		var x:float=-8.74+.5*i
+		if absf(x)>2.5:piece(Vector3(x,2.31,.16),Vector3(.047,4.56,.058),"slate")

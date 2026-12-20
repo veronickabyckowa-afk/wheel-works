@@ -167,7 +167,10 @@ func build_kit()->void:
 func start(n:String,a:int)->bool:
 	if not state.begin(n,a):return false
 	game.helmet=false;game.production.state.glasses=false;game.production.state.gloves=false;game.production.state.shield=false
-	game.player.position=Vector3(0,.04,8.2);game.player.velocity=Vector3.ZERO;game.yaw=0.;game.pitch=0.;game.player.rotation=Vector3.ZERO;game.camera.rotation=Vector3.ZERO
+	game.player.position=Vector3(0,.04,8.2);game.player.velocity=Vector3.ZERO
+	var view:Vector3=targets.gate.global_position-game.camera.global_position
+	game.yaw=atan2(-view.x,-view.z);game.pitch=asin(view.normalized().y)
+	game.player.rotation=Vector3(0,game.yaw,0);game.camera.rotation=Vector3(game.pitch,0,0)
 	state.fine_base=game.fines;game.session.emit_event("mission","Первый день: "+n);sync();return true
 func reset()->void:
 	state.reset();clock=0.;talking=0.;locker_open=false;conversation={};conversation_count=0;ambient_wait=8.
@@ -209,14 +212,14 @@ func operate(id:String)->bool:
 		if m==8 and game.probation.last_pay_day==game.session.day():game.menu.open_menu("gate_shift")
 	elif id=="mentor":
 		cancel_conversation();talking=3.
-		if m==1:advance_story();game.speak("Сергей: Добро пожаловать! Сначала в раздевалку, потом ко мне.")
+		if m==1:advance_story();game.speak("Сергей: Слышишь скрип? Это Паша. Зайди в раздевалку за формой, потом ко мне.")
 		elif m==3:game.menu.open_menu("briefing")
 		elif m==6:
 			if not game.helmet or not game.production.state.glasses:
 				game.speak("Сергей: сначала надень каску и очки.")
 			elif not game.handling.state.complete():game.speak("Сергей: проверь все четыре крепления учебного колеса.")
 			elif game.handling.state.locations.wrench!="home_wrench" or game.handling.state.locations.impact!="home_impact":game.speak("Сергей: верни инструмент на место.")
-			else:advance_story();game.speak("Сергей: узел принят. Отличная первая работа.")
+			else:advance_story();game.speak("Сергей: Люфта нет. Теперь Паше придётся здороваться. Раньше за него колесо скрипело.")
 		elif m==8:game.menu.open_menu("probation")
 		else:game.speak("Сергей: "+State.TASKS[m][2])
 	elif id.begins_with("worker"):
@@ -496,6 +499,7 @@ func tick(dt:float)->void:
 	focus_hud.visible=state.active and not id.is_empty()
 	focus_hud.text="ЛКМ / "+game.settings.key_name("interact")+"  ·  "+(PERSON_NAMES[int(id.trim_prefix("worker"))] if id.begins_with("worker") else {"gate":"КПП","mentor":"Поговорить с Сергеем","locker":"Получить спецодежду","kit":"Взять комплект","receive":"Передать комплект"}.get(id,"Прочитать указатель"))
 	if id.begins_with("worker") or id=="mentor":focus_hud.text+="    ·    ПКМ   Выбрать тему"
+	if id=="gate" and state.mission==0:focus_hud.text="ЛКМ    Взять пропуск"
 	if id in State.SIGNS:focus_hud.text+=" «"+game.shift_hud.NAMES[id]+"»"+("   ✓" if id in state.visited else "")
 func sync()->void:
 	if not is_instance_valid(kit_mesh):return

@@ -145,11 +145,14 @@ func objective()->String:
 			return p.TASKS[p.stage][1]+("   ·   %d / 3 партий"%[g.production.state.shipments-p.shipment_base] if p.stage==4 else "")+"\n"+job()
 		return p.TASKS[p.stage][1]+"\n"+p.TASKS[p.stage][2]
 	match st.mission:
-		0:return "Получи пропуск на КПП\nСлева у входа  ·  ЛКМ по табличке"
-		1:return "Познакомься с Сергеем\nМастер ждёт у токарного участка"
+		0:
+			if g.career.ray()=="gate":return "Получи пропуск на КПП"
+			if near:return "Посмотри на табличку «Пропуск»\nНаведи на неё центр экрана"
+			return "Подойди к окну проходной\n"+g.settings.key_name("move_forward")+"   Идти вперёд    ·    Мышь   Осмотреться"
+		1:return "Пройди за шлагбаум\nСергей ждёт у токарных станков"
 		2:return "Забери спецодежду\nРаздевалка, шкафчик 01"
 		3:return "Вернись к Сергею\nПройди вводный инструктаж"
-		4:return "Экскурсия    %d / 4\nПрочитай указатель «%s»"%[st.visited.size(),NAMES.get(goal,"")]
+		4:return "Маршрут колеса    %d / 4\nПрочитай указатель «%s»"%[st.visited.size(),NAMES.get(goal,"")]
 		5:return "Отнеси коробку на сборку\nСтойка «Комплект»" if st.kit==1 else "Забери коробку на складе\nИщи надпись «Учебный»"
 		6:
 			var h=g.handling.state

@@ -399,7 +399,7 @@ func solve_contact(world_target:Vector3,world_normal:Vector3,weight:float)->floa
 func ground_step(side:int,hip_y:float,stride:float)->void:
 	var suf:="L" if side<0 else "R"
 	var cycle:=fposmod(phase/TAU+(0.5 if side<0 else 0.),1.)
-	var half:=.32*stride
+	var half:=.37*stride
 	var z:=lerpf(half,-half,cycle/.62) if cycle<.62 else lerpf(-half,half,smoothstep(.62,1.,cycle))
 	var lift:=0. if cycle<.62 else sin(PI*(cycle-.62)/.38)*.09*stride
 	var hip:=Vector3(side*.099,hip_y-.06,0.)
@@ -422,10 +422,11 @@ func reset_motion()->void:
 func animate(dt:float,speed:float,mode:String="idle",target:Vector3=Vector3.INF,normal:Vector3=Vector3.ZERO)->void:
 	pose_mode=mode
 	var gait:float=[.91,.86,1.08,.97,.94,.88,.84,1.05,1.12,1.,1.03,.96][identity]
-	var wanted_stride:=clampf(speed/2.5,0.,1.)
+	var cadence:float=(4.5+speed*1.65)*gait
+	var wanted_stride:=clampf(speed*TAU*.62/(.74*cadence),0.,1.)
 	stride_weight=lerpf(stride_weight,wanted_stride,1.-exp(-dt*12.))
 	var stride:=stride_weight
-	phase+=dt*lerpf(2.,(4.5+speed*1.65)*gait,smoothstep(.02,.24,speed))
+	phase+=dt*lerpf(2.,cadence,smoothstep(.02,.24,speed))
 	var walking:=speed>.05
 	for side in [-1,1]:
 		var suf:="L" if side<0 else "R"
@@ -439,7 +440,12 @@ func animate(dt:float,speed:float,mode:String="idle",target:Vector3=Vector3.INF,
 		if not walking and mode in ["work","lathe","assembly","casting","warehouse","weld","driver","director"]:
 			var reach:float={"lathe":-.55,"assembly":-.88,"casting":-.65,"warehouse":-.32,"weld":-.78,"driver":-.36,"director":-.24}.get(mode,-.72)
 			var amp:float={"lathe":.08,"assembly":.24,"casting":.12,"warehouse":.29,"weld":.06,"driver":.11,"director":.08}.get(mode,.13)
-			pose("arm"+suf,reach+amp*sin(phase*2.+side),0.,side*.18);pose("fore"+suf,-.80+amp*cos(phase*2.+side))
+			var work_cycle:=fposmod(phase*(.21+.014*(identity%4))+.09*side,1.)
+			var press:=smoothstep(.08,.39,work_cycle)*(1.-smoothstep(.55,.88,work_cycle))
+			var effort:=amp*(1.-2.*press)*(1. if side>0 else .48)
+			pose("arm"+suf,reach+effort,0.,side*.18)
+			pose("fore"+suf,-.81-effort*.74)
+			pose("hand"+suf,-.11*press,side*press*(.34 if mode=="assembly" else .13),.04*side)
 		if not walking and mode in ["inspect","clipboard"]:
 			pose("arm"+suf,-.38 if side<0 else -.28,0.,side*.12)
 			pose("fore"+suf,-1.15 if side<0 else -.40-.15*sin(phase))
@@ -454,9 +460,9 @@ func animate(dt:float,speed:float,mode:String="idle",target:Vector3=Vector3.INF,
 	var nod:=.045*sin(rhythm*1.85)+.017*sin(rhythm*3.1) if mode=="talk" else .019*sin(rhythm)
 	var tilt:float=[.018,-.031,.057,-.04,.012,-.024,.0,.064,-.037,.028,-.05,.023][identity]
 	pose("head",nod+(.15 if mode=="weld" else 0.),(.032 if mode=="talk" else .15)*sin(rhythm*.6),tilt+.012*sin(rhythm*.38))
-	pose("chest",.022*sin(phase)+(.065 if mode in ["inspect","panel"] else 0.),.060*sin(phase*.5)*stride)
-	var hip_y:=.91-.061*stride+absf(sin(phase))*stride*.006
-	skeleton.set_bone_pose_position(bones.hips,Vector3(0,hip_y,0))
+	pose("chest",.022*sin(phase)+(.065 if mode in ["inspect","panel"] else 0.),.085*cos(phase)*stride,.032*sin(phase)*stride)
+	var hip_y:=.91-.061*stride+sin(phase*2.-.72)*stride*.009
+	skeleton.set_bone_pose_position(bones.hips,Vector3(.016*stride*sin(phase),hip_y,0))
 	if stride>.025:
 		for side in [-1,1]:ground_step(side,hip_y,stride)
 	if last_contact.is_finite() and contact_weight>.008:

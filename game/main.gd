@@ -106,6 +106,12 @@ func _ready() -> void:
 	sun.light_energy = 0.75
 	add_child(sun)
 	daylight_sun=sun
+	for z in [-5.,-15.,-25.]:
+		var wash:=SpotLight3D.new();add_child(wash)
+		wash.position=Vector3(-8.52,4.75,z);wash.look_at(Vector3(-3.2,.35,z-1.6))
+		wash.spot_range=9.;wash.spot_angle=42.;wash.spot_angle_attenuation=1.6
+		wash.light_color=Color("cadfff");wash.light_specular=.48
+		window_lights.append(wash)
 	for x in [-5.5,0.,5.5,17.,23.]:
 		var end_z := 35 if x<10 else 27
 		for y in range(3,end_z,6):
@@ -113,7 +119,7 @@ func _ready() -> void:
 			lamp.position=Vector3(x,6.35 if x<10 else 5.1,-y)
 			lamp.omni_range=10.
 			lamp.omni_attenuation=0.8
-			lamp.light_energy=1.87
+			lamp.light_energy=1.53 if x<10. else 1.77
 			lamp.light_color=Color("fff0d9") if x<10. else Color("deebff")
 			add_child(lamp);ceiling_lamps.append(lamp)
 	for x in [-5.5,0.,5.5]:
@@ -620,9 +626,11 @@ func apply_display_settings()->void:
 	AudioServer.set_bus_volume_db(0,linear_to_db(maxf(.001,settings.volume/100.)))
 	art.mixer.apply()
 
+var window_lights:Array[SpotLight3D]=[]
 func update_daylight() -> void:
 	if not is_instance_valid(daylight_sun):return
 	var factor:=session.daylight()
+	for lamp in window_lights:lamp.light_energy=1.9*factor if settings.quality>0 else 0.
 	daylight_sun.light_energy=lerpf(.025,.80,factor)
 	world_env.ambient_light_energy=lerpf(.23,.49,factor)
 	world_env.ambient_light_color=Color("9babcb").lerp(Color("e5e8ef"),factor)

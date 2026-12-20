@@ -5,10 +5,10 @@ static var source:Dictionary={}
 static var cache:Dictionary={}
 # male youth / female youth / older male, weights, asymmetry and individual shape.
 const IDENTITIES=[
- [0,.62,.0,.035,.012], [0,.12,.0,.075,.005], [0,.22,.0,-.045,.025],
+ [0,.62,.0,.035,.012], [0,.43,.0,.075,.005], [0,.34,.0,-.045,.025],
  [1,0.,.0,-.035,-.008], [0,.45,.0,.03,-.015], [0,.72,.0,.055,.022],
- [0,.58,.0,-.015,.010], [0,.06,.0,.02,-.018], [0,.04,.0,-.07,.008],
- [0,.025,.0,.046,-.032], [1,0.,.0,.049,.016], [0,.28,.0,-.038,.033]]
+ [0,.58,.0,-.015,.010], [0,.29,.0,.02,-.018], [0,.16,.0,-.07,.008],
+ [0,.23,.0,.046,-.032], [1,0.,.0,.049,.016], [0,.28,.0,-.038,.033]]
 const SKIN=["b98770","c7977b","d1a996","d8ab94","b68a71","ba947e","c49c87","bd907a","d6ae94","b47c60","e1b09c","95634f"]
 const HAIR=["514139","594333","382e28","533a2e","453631","3c3531","65584f","6a513b","302a27","251e21","753e32","211d24"]
 const IRIS=["5a6757","6b523b","637982","685a44","59554a","4d6569","7c7d68","6e5847","536b78","60432f","426589","432c25"]
@@ -41,6 +41,10 @@ static func position(i:int,id:int)->Vector3:
 	p.z+=jaw*.047*gauss(p.x,p.y,0.,-.048,.033,.020)*smoothstep(.04,.09,p.z)
 	var mood:float=[.002,.005, .001,.005,.002,-.001,.0,.006,.003,.004,.005,.001][id]
 	p.y+=(mood+.0015*signf(p.x))*gauss(absf(p.x),p.y,.024,-.021,.013,.012)*smoothstep(.065,.092,p.z)
+	var maturity:float=[.85,.64,.34,.46,.74,.92,.95,.48,.25,.36,.33,.51][id]
+	var fold:=gauss(absf(p.x),p.y,.021-.32*p.y,-.014,.0038,.018)*smoothstep(.064,.090,p.z)
+	p.z-=.00135*fold*maturity
+	p.z+=.0023*maturity*gauss(absf(p.x),p.y,.033,.062,.025,.01)*smoothstep(.055,.078,p.z)
 	var upper:=gauss(absf(p.x),p.y,.031,.054,.013,.004)*smoothstep(.074,.086,p.z)
 	p.y+=upper*(.0006 if id in [3,10] else .0021)
 	var cheek:=gauss(absf(p.x),p.y,.042,.017,.024,.021)*smoothstep(.046,.075,p.z)
@@ -85,7 +89,9 @@ static func skin_color(q:Vector3,id:int,p:Vector3)->Color:
 	var ear:=smoothstep(.66,.85,x)*gauss(x,q.y,.79,7.06,.22,.43)
 	col=col.lerp(Color("c6655e"),clampf(.41*cheek+.30*nose+.40*ear,0.,.4))
 	col=col.lerp(Color("9e625e"),lip*.92)
-	col=col.lerp(Color("826f68"),orbit*.37)
+	var age:float=IDENTITIES[id][1]
+	var lid:=gauss(x,q.y,.338,7.108,.178,.043)*front
+	col=col.lerp(Color("735754"),orbit*.32+lid*(.08+age*.16))
 	col=col.lerp(Color(HAIR[id%IDENTITIES.size()]),brow*.15)
 	if id in [0,1,4,5,6,7]:
 		var beard:=gauss(x,q.y,.39,6.45,.50,.31)*front+gauss(x,q.y,.18,6.79,.18,.07)*front

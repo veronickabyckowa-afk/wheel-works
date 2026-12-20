@@ -54,13 +54,14 @@ static func maps(kind:String)->Array:
 				"concrete":
 					var pits:=pow(maxf(0.,fine),3.)
 					var aggregate:=smoothstep(.41,.72,absf(fine))
-					v=.91+.115*f-.15*pits-.064*aggregate
+					var stain:=smoothstep(.16,.46,-f)*smoothstep(-.2,.26,coarse)
+					v=.91+.115*f-.15*pits-.064*aggregate-.13*stain
 					h=.22*f-.18*pits+.052*aggregate
-					r=.74+.13*f+.09*aggregate
+					r=.74+.13*f+.09*aggregate-.18*stain
 				"paint":
 					var speck:=pow(maxf(0.,fine),5.)
 					var flecks:=smoothstep(.24,.43,coarse)*smoothstep(.08,.27,f)*smoothstep(-.2,.34,fine)
-					v=.965+.035*f-.09*speck-.16*flecks
+					v=.965+.035*f-.09*speck-.23*flecks
 					h=.09*f-.15*speck-.12*flecks
 					r=.48+.12*f+.13*speck+.21*flecks
 			heights[y*SIZE+x]=h;v=clampf(v,.47,1.);r=clampf(r,.12,.98)

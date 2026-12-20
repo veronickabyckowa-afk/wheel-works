@@ -48,5 +48,6 @@ run beta_balance_test.gd
 run beta_ui_test.gd
 run shift_review_test.gd
 run guided_test.gd
+run opening_test.gd
 python clearance.py
 

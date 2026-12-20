@@ -9,7 +9,7 @@ def color(value):
     return '#' + value[:6], int(value[6:8],16)/255 if len(value)==8 else 1
 def render(key,items):
     out=['<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1440" height="900" viewBox="0 0 1440 900">',
-         '<defs><linearGradient id="veil"><stop offset="0" stop-color="#111b29"/><stop offset=".26" stop-color="#111b29"/><stop offset=".39" stop-color="#111b29" stop-opacity=".937"/><stop offset=".61" stop-color="#111b29" stop-opacity=".22"/><stop offset="1" stop-color="#111b29" stop-opacity=".16"/></linearGradient></defs>']
+         '<defs><linearGradient id="veil"><stop offset="0" stop-color="#080f1c"/><stop offset=".21" stop-color="#080f1c"/><stop offset=".38" stop-color="#080f1c" stop-opacity=".73"/><stop offset=".55" stop-color="#080f1c" stop-opacity=".03"/><stop offset="1" stop-color="#080f1c" stop-opacity=".07"/></linearGradient></defs>']
     def rect(x,y,w,h,c,opacity=1,rx=0):
         out.append(f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="{rx}" fill="{c}" fill-opacity="{opacity}"/>')
     for item in items:

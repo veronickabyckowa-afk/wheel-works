@@ -1,6 +1,6 @@
 extends Control
 ## The home screen shares the exact save and settings actions of the in-game menu.
-const BACKDROP=preload("res://assets/ui/workshop_title.jpg")
+const BACKDROP=preload("res://assets/ui/wheel.jpg")
 const REGULAR=preload("res://assets/ui/Manrope-Regular.ttf")
 const BOLD=preload("res://assets/ui/Manrope-Bold.ttf")
 const BG=Color("101825")
@@ -23,10 +23,10 @@ func setup(owner:Control)->void:
 	photo.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	add_child(photo)
 	photo.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	photo.anchor_left=.17
+	photo.anchor_left=0.
 	var veil:=TextureRect.new();var ramp:=Gradient.new()
-	ramp.offsets=PackedFloat32Array([0.,.26,.39,.61,1.])
-	ramp.colors=PackedColorArray([BG,BG,Color("101825ef"),Color("10182538"),Color("10182528")])
+	ramp.offsets=PackedFloat32Array([0.,.21,.38,.55,1.])
+	ramp.colors=PackedColorArray([Color("080f1cf9"),Color("0a1220f3"),Color("0a1220bb"),Color("10182508"),Color("10182512")])
 	var tex:=GradientTexture2D.new();tex.gradient=ramp;tex.width=1024;tex.height=8
 	veil.texture=tex;veil.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	add_child(veil);veil.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -36,22 +36,23 @@ func setup(owner:Control)->void:
 	var column:=VBoxContainer.new();column.add_theme_constant_override("separation",0);margin.add_child(column)
 	var top:=HBoxContainer.new();column.add_child(top)
 	var fill:=Control.new();fill.size_flags_horizontal=Control.SIZE_EXPAND_FILL;top.add_child(fill)
-	top.add_child(copy("0.31",15,TEXT,true))
+	top.add_child(copy("0.32",15,MUTED))
 	var middle:=HBoxContainer.new();middle.size_flags_vertical=Control.SIZE_EXPAND_FILL;column.add_child(middle)
-	var left:=VBoxContainer.new();left.custom_minimum_size.x=442;left.alignment=BoxContainer.ALIGNMENT_CENTER;middle.add_child(left)
+	var left:=VBoxContainer.new();left.custom_minimum_size.x=386;left.alignment=BoxContainer.ALIGNMENT_CENTER;middle.add_child(left)
 	left.add_theme_constant_override("separation",10)
-	var stripe:=ColorRect.new();stripe.color=Color("9c3e55");stripe.custom_minimum_size=Vector2(62,5);stripe.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN;left.add_child(stripe)
-	var logo:=copy("WHEEL\nWORKS",66,TEXT,true);logo.add_theme_constant_override("line_spacing",-12);left.add_child(logo)
-	left.add_child(copy("От первой детали до своего цеха",17,MUTED))
+	var stripe:=ColorRect.new();stripe.color=Color("c45068");stripe.custom_minimum_size=Vector2(92,5);stripe.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN;left.add_child(stripe)
+	var logo:=copy("WHEEL\nWORKS",86,TEXT,true);logo.add_theme_constant_override("line_spacing",-21);left.add_child(logo)
+	left.add_child(copy("Симулятор производства",17,MUTED))
 	var gap:=Control.new();gap.custom_minimum_size.y=12;left.add_child(gap)
 	actions=VBoxContainer.new();actions.add_theme_constant_override("separation",7);left.add_child(actions)
 	continue_button=action("Продолжить карьеру",func():menu.continue_latest(),true);actions.add_child(continue_button)
 	new_button=action("Начать карьеру",func():menu.show_tab("profile"),true);actions.add_child(new_button)
 	actions.add_child(action("Загрузить сохранение",func():menu.show_tab("load")))
-	actions.add_child(action("Свободный цех без обучения",func():menu.start_free()))
+	actions.add_child(action("Свободный цех",func():menu.start_free()))
+	actions.add_child(action("Посмотреть вступление",func():menu.opening.play(true)))
 	actions.add_child(action("Настройки",func():menu.show_tab("display")))
 	actions.add_child(action("Выход",func():menu.show_tab("quit")))
-	status=copy("",14,MUTED);status.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;status.custom_minimum_size.x=442;left.add_child(status)
+	status=copy("",14,MUTED);status.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;status.custom_minimum_size.x=386;left.add_child(status)
 	var foot:=HBoxContainer.new();column.add_child(foot)
 	foot.add_child(copy("WHEEL WORKS   ©   2026",13,MUTED))
 	var gap2:=Control.new();gap2.size_flags_horizontal=Control.SIZE_EXPAND_FILL;foot.add_child(gap2)
@@ -64,7 +65,7 @@ func copy(value:String,size:int,color:Color,bold:=false)->Label:
 
 func action(value:String,callback:Callable,primary:=false)->Button:
 	var b:=Button.new();b.text=value;b.alignment=HORIZONTAL_ALIGNMENT_LEFT
-	b.custom_minimum_size=Vector2(422,48);b.add_theme_font_override("font",BOLD);b.add_theme_font_size_override("font_size",19)
+	b.custom_minimum_size=Vector2(386,46);b.add_theme_font_override("font",BOLD);b.add_theme_font_size_override("font_size",19)
 	style_action(b,primary)
 	b.pressed.connect(callback)
 	return b
@@ -72,12 +73,12 @@ func action(value:String,callback:Callable,primary:=false)->Button:
 func style_action(b:Button,primary:bool)->void:
 	for state in ["normal","hover","pressed","focus","disabled"]:
 		var s:=StyleBoxFlat.new()
-		s.bg_color=Color("84334b") if primary else Color("263447e8")
+		s.bg_color=Color("91324a") if primary else Color.TRANSPARENT
 		if state=="hover":s.bg_color=Color("a14b62") if primary else Color("43556c")
 		if state=="pressed":s.bg_color=Color("683047")
 		if state=="disabled":s.bg_color=Color("233041")
 		s.content_margin_left=20;s.content_margin_right=20;s.content_margin_top=8;s.content_margin_bottom=8
-		if state=="focus":s.bg_color=Color.TRANSPARENT;s.border_color=Color("f1e9d9");s.set_border_width_all(2)
+		if state=="focus":s.bg_color=Color.TRANSPARENT;s.border_color=Color("f1e9d9");s.border_width_left=4
 		b.add_theme_stylebox_override(state,s)
 	b.add_theme_color_override("font_color",TEXT);b.add_theme_color_override("font_hover_color",TEXT);b.add_theme_color_override("font_pressed_color",TEXT)
 	b.add_theme_color_override("font_focus_color",TEXT);b.add_theme_color_override("font_disabled_color",Color("8292a4"))
@@ -96,7 +97,7 @@ func refresh()->void:
 	actions.get_child(2).visible=resume_slot>=0
 	style_action(new_button,resume_slot<0)
 	continue_button.text="Продолжить" if resume_slot>=0 else "Продолжить"
-	status.text="В первой смене ты соберёшь колесо с мастером."
+	status.text=""
 	if resume_slot>=0:
 		var data:Array=latest.data
 		var person:String=data[20].name if data[0]>=10 and data[20].active else "Свободный цех"

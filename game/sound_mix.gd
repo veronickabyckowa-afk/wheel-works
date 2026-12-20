@@ -45,9 +45,14 @@ func fade(a:AudioStreamPlayer,db:float,dt:float)->void:
 	a.volume_db=lerpf(a.volume_db,db,1.-exp(-dt*5.))
 	if db<=-55. and a.volume_db< -54. and a.playing:a.stop()
 func menu_tick(dt:float)->void:
-	fade(music,-13. if game.menu.title_screen.visible else -60.,dt);fade(outside,-60.,dt);fade(ventilation,-60.,dt)
+	fade(music,-13. if game.menu.title_screen.visible else -60.,dt)
+	if not game.menu.opening.visible:fade(outside,-60.,dt);fade(ventilation,-60.,dt)
 	foot.stop()
-	if game.menu.title_screen.visible:voice.stop()
+	if game.menu.opening.visible:
+		var ext:bool=game.menu.opening.shot in [0,4]
+		fade(outside,-19. if ext else -60.,dt);fade(ventilation,-60. if ext else -22.,dt)
+		voice.tick()
+	elif game.menu.title_screen.visible:voice.stop()
 	else:voice.tick()
 	for a in switcher:a.stop()
 	before=Vector3.INF;distance=0.;active.clear()
