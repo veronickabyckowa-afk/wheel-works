@@ -94,6 +94,12 @@ func next_action()->String:
 			elif not p.all_flag("assembled"):verb="assemble"
 			elif not p.all_flag("checked"):verb="measure"
 			else:return ""
+		8:
+			if "packing" not in state.installed or not p.all_flag("checked") or p.shipped:return ""
+			zone="dispatch"
+			if not p.packed:verb="pack"
+			elif not p.labelled:verb="label"
+			else:return "" # Shipment remains an explicit player action.
 		_:return ""
 	if zone=="" or not state.can_work(zone):return ""
 	if zone not in p.checked_stations:return zone+":check"

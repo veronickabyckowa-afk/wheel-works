@@ -13,6 +13,8 @@ var targets:Dictionary={}
 var doors:Dictionary={}
 var door_mesh:Dictionary={}
 var machine_groups:Dictionary={}
+var machine_colliders:Dictionary={}
+var daylight_lamps:Array=[]
 var displays:Dictionary={}
 var workpieces:Dictionary={}
 var work_lights:Array=[]
@@ -24,6 +26,8 @@ func setup(owner:Node,hall:Node3D,hud:CanvasLayer)->void:
 	game=owner;add_child(geo);geo.setup();geo.material("plaster","d8cbb8",0.,.92);geo.material("concrete","8f8980",0.,.88);geo.material("glass","a4c4d2",0.,.12)
 	var glass:StandardMaterial3D=geo.colors.glass;glass.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA;glass.albedo_color.a=.30
 	architecture(hall);build_services();build_rooms();build_advanced()
+	for id in machine_groups:machine_colliders[id]=machine_groups[id].find_children("*","StaticBody3D",true,false)
+	daylight_lamps=get_tree().get_nodes_in_group("window_daylight")
 	focus=Label.new();focus.add_theme_constant_override("outline_size",6);focus.add_theme_font_size_override("font_size",17);focus.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER;hud.add_child(focus);focus.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM);focus.offset_left=-420;focus.offset_right=420;focus.offset_top=-290;focus.offset_bottom=-250;focus.hide()
 	needs_hud=Label.new();needs_hud.position=Vector2(26,365);needs_hud.add_theme_font_size_override("font_size",16);needs_hud.add_theme_constant_override("outline_size",5);hud.add_child(needs_hud)
 	sync()
@@ -202,14 +206,19 @@ func sync()->void:
 		doors[id].collision_layer=0 if open else 1
 		door_mesh[id].position.y=(4.3 if id=="gate" else 3.5 if id=="annex" else 2.4) if open else 0.
 	for l in work_lights:l.light_energy=2. if state.power else 0.
-	for l in get_tree().get_nodes_in_group("window_daylight"):l.light_energy=game.session.daylight()*1.25
+	var light:float=game.session.daylight()*1.25
+	for l in daylight_lamps:
+		if not is_equal_approx(l.light_energy,light):l.light_energy=light
 	cabinet_door.rotation.y=-1.3 if state.cabinet else 0.
 	for id in machine_groups:
 		var installed:bool=id in business.installed;machine_groups[id].visible=installed;targets[id].collision_layer=2 if installed else 0
-		for b in machine_groups[id].find_children("*","StaticBody3D",true,false):b.collision_layer=1 if installed else 0
+		for b in machine_colliders[id]:
+			var layer:=1 if installed else 0
+			if b.collision_layer!=layer:b.collision_layer=layer
 		var m:Dictionary=business.machines[id];workpieces[id].visible=m.loaded
 		if m.running:workpieces[id].rotation.y+=.05
-		displays[id].text="ГОТОВО" if m.ready else ("%.1f с"%m.left if m.running else "ПРОГ. %d"%(m.program+1))
+		var caption:="ГОТОВО" if m.ready else ("%.1f с"%m.left if m.running else "ПРОГ. %d"%(m.program+1))
+		if displays[id].text!=caption:displays[id].text=caption
 	needs_hud.visible=game.career.state.active and management.rank<3;needs_hud.text="Здоровье %d · Еда %d · Вода %d · Энергия %d · Кошелёк %d ₽"%[state.health,state.food,state.water,state.energy,personal()]
 func reset()->void:state.reset();business.reset();management.reset();sync()
 func restore(d:Dictionary,b:Dictionary)->void:state.restore(d);business.restore(b);sync()

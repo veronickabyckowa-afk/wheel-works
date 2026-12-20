@@ -1,0 +1,21 @@
+{
+  "method": "Godot 4.8 headless; 60 warmup + 240 measured calls to _physics_process(1/60), same position, free mode; CPU wall time only, single run per version",
+  "before": {
+    "mean_cpu_ms": 1.25812916666667,
+    "nodes": 8904.0,
+    "p50_cpu_ms": 1.124,
+    "p95_cpu_ms": 1.592,
+    "p99_cpu_ms": 2.282,
+    "samples": 240,
+    "startup_ms": 11652.201
+  },
+  "after": {
+    "mean_cpu_ms": 1.191875,
+    "nodes": 8904.0,
+    "p50_cpu_ms": 1.156,
+    "p95_cpu_ms": 1.537,
+    "p99_cpu_ms": 1.777,
+    "samples": 240,
+    "startup_ms": 10990.057
+  }
+}

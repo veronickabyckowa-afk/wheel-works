@@ -35,7 +35,15 @@ func run():
 	game.menu.open_menu("home")
 	await process_frame;await process_frame
 	var data:Dictionary={}
-	for page in ["home","display","audio"]:
+	var pages:=["home","display","audio"]
+	if "enterprise" in OS.get_cmdline_user_args():
+		game.menu.front=false
+		game.facility.management.start(0)
+		game.facility.management.search(0,game.session.minutes)
+		game.facility.management.enqueue(game.facility.management.offers[0].id,game.session.minutes)
+		game.facility.business.order_from("electrode",5,game.session.minutes,"economy")
+		pages=["market","queue","enterprise_supply","finance"]
+	for page in pages:
 		game.menu.show_tab(page)
 		await process_frame;await process_frame
 		var items:Array=[];nodes(game.menu,items);data[page]=items

@@ -2,8 +2,8 @@ extends RefCounted
 ## Purchased modules, shop-wide uptime and wear. Game balance only.
 const POSTS=["saw","prep","manual","auto","oven0","oven1","oven2","oven3","air","press","assembly","dispatch","lathe","mill","drill","weld","grind","dip","edm","super","cnc_lathe","cnc_mill","laser"]
 const EXTRA=["saw","prep","manual","auto","oven0","oven1","oven2","oven3","air","press","assembly","dispatch"]
-const PRICES={"table":800,"tool":650,"saw":1000,"prep":900,"lathe":1400,"auto":1600,"oven":1600,"press":1400,"robot":2500}
-const TITLES={"table":"Гидравлический стол","tool":"Точный гайковёрт","saw":"Привод пилы","prep":"Привод дробеструя","lathe":"Привод токарного","auto":"Автодозатор","oven":"Блок управления печами","press":"Цикл пресса","robot":"Роботизированная сборка"}
+const PRICES={"table":800,"tool":650,"saw":1000,"prep":900,"lathe":1400,"auto":1600,"oven":1600,"press":1400,"robot":2500,"packing":1800}
+const TITLES={"table":"Гидравлический стол","tool":"Точный гайковёрт","saw":"Привод пилы","prep":"Привод дробеструя","lathe":"Привод токарного","auto":"Автодозатор","oven":"Блок управления печами","press":"Цикл пресса","robot":"Роботизированная сборка","packing":"Пост упаковки и маркировки"}
 var installed:Array=[]
 var enabled:=false
 var wear:Dictionary={}
@@ -30,6 +30,7 @@ func reset()->void:
 func buy(b,id:String)->bool:
 	if not PRICES.has(id) or id in installed:return false
 	if id=="robot" and not ["auto","oven","press"].all(func(k):return k in installed):return false
+	if id=="packing" and "robot" not in installed:return false
 	if not b.debit("purchase",TITLES[id],PRICES[id]):return false
 	b.purchases+=PRICES[id];installed.append(id);return true
 func speed(id:String)->float:return 1.45 if id in installed else 1.

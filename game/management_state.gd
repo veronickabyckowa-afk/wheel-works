@@ -48,9 +48,13 @@ var returns:=0
 var refund_due:=0
 var refunds:=0
 var notice:=""
+var strategy:Dictionary={}
+var supply_timer:=0.
+static func default_strategy()->Dictionary:
+	return {"supplier":"standard","reserve":500,"reorder":2,"wins":0,"losses":0,"expired":0}
 func _init()->void:reset()
 func reset()->void:
-	active=false;rank=0;staff={}
+	active=false;rank=0;staff={};strategy=default_strategy();supply_timer=0.
 	for i in STAFF:staff[i]={"employed":true,"skill":4 if i in [2,4] else 5,"xp":0,"salary":220,"motivation":80,"fatigue":0.}
 	learner=-1;instructor=-1;training_until=-1.;trained=0;assigned=-1;cooldown=0.;visual_action="";visual_station="";visual_remaining=0.;team_done=0;wages=0;arrears=0;pay_day=-1;rating=50;brand=0;debt=0;borrowed=0;principal_paid=0;interest=0;loan_day=-1;owned=false;recovered=false;insolvency=false;auto_buy=false;market_day=-1;next_id=1;offers=[];queue=[];history=[];current={};completed=0;late=0;bonuses=0;penalties=0;returns=0;refund_due=0;refunds=0;notice=""
 func start(day:int)->bool:
@@ -95,14 +99,72 @@ func competing_price(recipe:String,index:int,day:int)->int:
 	return E.REVENUE[recipe]+((day+index*3)%5-2)*100
 func search(day:int,now:float)->bool:
 	if not active or market_day==day:return false
-	market_day=day;offers=[]
+	strategy.expired+=offers.size();market_day=day;offers=[]
 	for i in 3:
 		var recipe:String=E.RECIPE.keys()[(day+i)%3]
 		var batches:=2 if rank>=3 and rating>=60 and i==0 else 1
-		var price:=competing_price(recipe,i,day)+brand*100+rating-50
+		var price:=market_quote(recipe,i,day)+brand*100+rating-50
 		offers.append({"id":next_id,"recipe":recipe,"customer":CUSTOMERS[(day+i)%3],"price":price,"batches":batches,"done":0,"due":now+(180. if i==0 else 420.)*batches,"urgent":i==0,"quality":100,"cost":0})
 		next_id+=1
 	return true
+func demand(recipe:String,day:int)->int:
+	return 100+((day*7+E.RECIPE.keys().find(recipe)*11)%5-2)*5
+func market_quote(recipe:String,index:int,day:int)->int:
+	return roundi(competing_price(recipe,index,day)*demand(recipe,day)/100.)
+func rival_quote(j:Dictionary)->int:
+	var index:int=posmod(j.id-1,3)
+	return market_quote(j.recipe,index,market_day)
+func bid(id:int,now:float,percent:int)->bool:
+	if percent not in [-5,8] or queue.size()>=6:return false
+	for i in offers.size():
+		var j:Dictionary=offers[i]
+		if j.id!=id or j.due<=now:continue
+		var price:=roundi(j.price*(100+percent)/100.)
+		# Buyers give a measurable premium for reliability; each has a different tolerance.
+		var tolerance:int=[2,5,8][CUSTOMERS.find(j.customer)]
+		var ceiling:=roundi(rival_quote(j)*(100+tolerance+maxi(0,rating-50)/5.+brand*2)/100.)
+		if price>ceiling:
+			strategy.losses+=1;offers.remove_at(i);notice="Тендер проигран: конкурент предложил лучшие условия";return false
+		j.price=price;strategy.wins+=1;queue.append(offers.pop_at(i));notice="Тендер выигран";return true
+	return false
+func set_supply_policy(supplier:String,reserve:int,reorder:int)->bool:
+	if not E.SUPPLIERS.has(supplier) or reserve not in [500,1500,3000] or reorder not in [2,4,6]:return false
+	strategy.supplier=supplier;strategy.reserve=reserve;strategy.reorder=reorder;return true
+func plan(b)->Dictionary:
+	var needs:Dictionary={}
+	for id in E.SUPPLIES:needs[id]=0
+	var missing:Array=[]
+	var receipts:=0
+	var direct:=0
+	var jobs:Array=queue.duplicate()
+	if not current.is_empty():jobs.push_front(current)
+	for j in jobs:
+		var count:int=j.batches-j.done
+		receipts+=count*j.price
+		for idx in E.RECIPE[j.recipe].size():
+			var machine:String=E.RECIPE[j.recipe][idx]
+			if machine not in b.installed or (E.PRICE[machine]>0 and not b.rented):
+				if machine not in missing:missing.append(machine)
+			var n:=count
+			var loaded:=false
+			if not current.is_empty() and j.id==current.id and b.contract==j.recipe:
+				if idx<b.phase:n-=1
+				elif idx==b.phase:loaded=b.machines[machine].loaded
+			needs[E.MATERIALS[machine]]+=n-(1 if loaded else 0)
+			direct+=(n-(1 if loaded else 0))*b.unit_cost(E.MATERIALS[machine])
+			direct+=(n-(1 if loaded and (b.machines[machine].running or b.machines[machine].ready) else 0))*E.POWER[machine]
+	var shortage:Dictionary={}
+	for id in needs:
+		var incoming:=0
+		for d in b.deliveries:
+			if d.id==id:incoming+=d.qty
+		shortage[id]=maxi(0,needs[id]-b.stock[id]-incoming)
+	return {"needs":needs,"shortage":shortage,"receipts":receipts,"direct":direct,"missing":missing}
+func payroll_forecast()->int:
+	var amount:=0
+	for w in staff.values():
+		if w.employed:amount+=w.salary
+	return amount
 func enqueue(id:int,now:float)->bool:
 	if queue.size()>=6:return false
 	for i in offers.size():
@@ -154,6 +216,7 @@ func work(b,dt:float,working:bool,power:bool)->void:
 		acted=b.action(id,"unload",true,true)
 		if acted:
 			w.xp+=1;w.fatigue=minf(100.,w.fatigue+15.)
+			if w.xp%8==0:w.skill=mini(5,w.skill+1)
 			current.quality=mini(current.quality,clampi(73+w.skill*5+int(w.motivation/20.)-int(w.fatigue/9.),0,100))
 	else:
 		if m.wear>=90:
@@ -224,9 +287,13 @@ func payroll(b,day:int,minute:float)->void:
 		insolvency=true
 func supply(b,now:float)->void:
 	if not auto_buy or insolvency:return
+	var forecast:=plan(b)
 	for id in E.SUPPLIES:
-		if b.stock[id]<2 and not b.deliveries.any(func(d):return d.id==id):
-			b.order(id,5,now,false)
+		var target:int=mini(20,maxi(strategy.reorder,forecast.needs[id]+strategy.reorder))
+		if b.stock[id]<target and not b.deliveries.any(func(d):return d.id==id):
+			var qty:=mini(20,maxi(5,target-b.stock[id]))
+			var q:Dictionary=b.quote(id,qty,strategy.supplier)
+			if not q.is_empty() and b.budget-q.cost>=strategy.reserve:b.order_from(id,qty,now,strategy.supplier)
 func tick(b,dt:float,day:int,minute:float,now:float,working:bool,power:bool,at_station:bool=true)->void:
 	visual_remaining=maxf(0.,visual_remaining-dt)
 	if not active:return
@@ -239,10 +306,13 @@ func tick(b,dt:float,day:int,minute:float,now:float,working:bool,power:bool,at_s
 	if arrears==0 and b.budget>=500:insolvency=false
 	for i in STAFF:
 		if i!=assigned or not working:staff[i].fatigue=maxf(0.,staff[i].fatigue-dt*.3)
-	supply(b,now);work(b,dt,working and at_station,power)
+	supply_timer-=dt
+	if supply_timer<=0.:
+		supply_timer=1.;supply(b,now)
+	work(b,dt,working and at_station,power)
 func snapshot()->Dictionary:
 	var d={}
-	for k in ["active","rank","staff","learner","instructor","training_until","trained","assigned","cooldown","team_done","wages","arrears","pay_day","rating","brand","debt","borrowed","principal_paid","interest","loan_day","owned","recovered","insolvency","auto_buy","market_day","next_id","offers","queue","history","current","completed","late","bonuses","penalties","returns","refund_due","refunds"]:
+	for k in ["active","rank","staff","learner","instructor","training_until","trained","assigned","cooldown","team_done","wages","arrears","pay_day","rating","brand","debt","borrowed","principal_paid","interest","loan_day","owned","recovered","insolvency","auto_buy","market_day","next_id","offers","queue","history","current","completed","late","bonuses","penalties","returns","refund_due","refunds","strategy"]:
 		var v=get(k);d[k]=v.duplicate(true) if v is Array or v is Dictionary else v
 	return d
 static func valid_job(j:Variant,done:bool=false)->bool:
@@ -272,6 +342,11 @@ static func valid(d:Variant)->bool:
 	if d.training_until<0. and d.instructor!=-1:return false
 	if not d.current is Dictionary or (not d.current.is_empty() and not valid_job(d.current)):return false
 	if d.assigned!=-1 and (not d.staff.has(d.assigned) or not d.staff[d.assigned].employed or d.current.is_empty()):return false
+	if d.has("strategy"):
+		var st=d.strategy
+		if not st is Dictionary or not st.has_all(default_strategy().keys()) or not E.SUPPLIERS.has(st.supplier) or st.reserve not in [500,1500,3000] or st.reorder not in [2,4,6]:return false
+		for k in ["wins","losses","expired"]:
+			if not st[k] is int or st[k]<0:return false
 	var ids:Array=[]
 	if not d.current.is_empty():ids.append(d.current.id)
 	for k in ["offers","queue","history"]:
@@ -282,4 +357,6 @@ static func valid(d:Variant)->bool:
 	return true
 func restore(d:Dictionary)->void:
 	visual_action="";visual_station="";visual_remaining=0.
-	for k in snapshot():set(k,d[k].duplicate(true) if d[k] is Array or d[k] is Dictionary else d[k])
+	strategy=default_strategy();supply_timer=0.
+	for k in snapshot():
+		if d.has(k):set(k,d[k].duplicate(true) if d[k] is Array or d[k] is Dictionary else d[k])

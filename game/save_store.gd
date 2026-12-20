@@ -84,6 +84,7 @@ func write(path: String,data: Array, backup: bool=false) -> bool:
 	var absolute:=ProjectSettings.globalize_path(path)
 	if DirAccess.make_dir_recursive_absolute(absolute.get_base_dir())!=OK:return false
 	var payload:=var_to_bytes(data)
+	if payload.size()+32>MAX_BYTES:return false
 	var out:=FileAccess.open(path+".tmp",FileAccess.WRITE)
 	if not out:return false
 	out.store_buffer(sha256(payload))
@@ -91,7 +92,8 @@ func write(path: String,data: Array, backup: bool=false) -> bool:
 	out.flush()
 	var ok:=out.get_error()==OK
 	out.close()
-	if not ok or read(path+".tmp").is_empty():return false
+	if not ok or read(path+".tmp").is_empty():
+		DirAccess.remove_absolute(absolute+".tmp");return false
 	# Only rotate a verified primary, never replace a good backup with corruption.
 	if backup and not read(path).is_empty():
 		if DirAccess.copy_absolute(absolute,absolute+".bak.tmp")!=OK:return false

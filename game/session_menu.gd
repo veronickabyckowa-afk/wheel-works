@@ -705,11 +705,21 @@ func enterprise_orders()->void:
 func enterprise_supply()->void:
 	title_label.text="Закупки и склад"
 	var b=game.facility.business;var names={"steel":"Металл","insert":"Оснастка","electrode":"Электроды","blank":"Заготовки","water":"Вода"}
+	var m=game.facility.management
+	body.add_child(label("Касса: %d ₽  ·  цена закупки за 5 единиц"%b.budget,18))
 	for k in b.SUPPLIES:
-		var r:=HBoxContainer.new();body.add_child(r);var l:=label("%s: %d · %d ₽/шт."%[names[k],b.stock[k],b.SUPPLIES[k]],16);l.size_flags_horizontal=Control.SIZE_EXPAND_FILL;r.add_child(l)
-		r.add_child(button("Базовый · 5 шт.",func():b.order(k,5,game.session.minutes,false);refresh()))
-		r.add_child(button("Экспресс · 5 шт.",func():b.order(k,5,game.session.minutes,true);refresh()))
-	body.add_child(label("В пути: %d поставок · Базовый 120 мин / Экспресс 30 мин (+150 ₽)"%b.deliveries.size(),15))
+		var r:=HBoxContainer.new();body.add_child(r)
+		var incoming:=0
+		for d in b.deliveries:
+			if d.id==k:incoming+=d.qty
+		var l:=label("%s: %d (+%d в пути) · учёт %d ₽/шт."%[names[k],b.stock[k],incoming,b.unit_cost(k)],15);l.size_flags_horizontal=Control.SIZE_EXPAND_FILL;r.add_child(l)
+		for supplier in b.SUPPLIERS:
+			var q:Dictionary=b.quote(k,5,supplier)
+			r.add_child(button("%s · %d ₽"%[b.SUPPLIERS[supplier],q.cost],func():mg_action(func():return b.order_from(k,5,game.session.minutes,supplier))))
+	body.add_child(label("Эконом: 240 мин / Стандарт: 120 мин / Экспресс: 30 мин",15))
+	for d in b.deliveries:
+		body.add_child(label("%s ×%d · %s · через %.0f мин"%[names[d.id],d.qty,b.SUPPLIERS[d.get("supplier","standard")],maxf(0.,d.due-game.session.minutes)],14))
+	if m.active:body.add_child(button("Политика автозакупок",func():show_tab("finance")))
 	body.add_child(button("Назад",func():show_tab("enterprise")))
 func enterprise_machines()->void:
 	title_label.text="Расширение / оборудование"
@@ -783,19 +793,32 @@ func market_view()->void:
 	for j in m.offers:
 		var r:=HBoxContainer.new();body.add_child(r)
 		var l:=label("%s · %s ×%d · %d ₽/партия"%[j.customer,m.TITLES[j.recipe],j.batches,j.price],15);l.size_flags_horizontal=Control.SIZE_EXPAND_FILL;r.add_child(l)
-		r.add_child(button("В очередь",func():mg_action(func():return m.enqueue(j.id,game.session.minutes))))
-		body.add_child(label("Осталось %.0f мин · %s · рыночный ориентир %d ₽"%[maxf(0.,j.due-game.session.minutes),"Срочный" if j.urgent else "Обычный",b.REVENUE[j.recipe]],14))
+		r.add_child(button("Принять",func():mg_action(func():return m.enqueue(j.id,game.session.minutes))))
+		r.add_child(button("Торг −5%",func():market_bid(j.id,-5)))
+		r.add_child(button("Торг +8%",func():market_bid(j.id,8)))
+		body.add_child(label("Осталось %.0f мин · %s · конкурент %d ₽ · спрос %d%%"%[maxf(0.,j.due-game.session.minutes),"Срочный" if j.urgent else "Обычный",m.rival_quote(j),m.demand(j.recipe,m.market_day)],14))
 	for i in 3:
 		var recipe:String=b.RECIPE.keys()[i]
-		body.add_child(label("%s · предложение конкурента %d ₽ / %s"%[m.COMPETITORS[i],m.competing_price(recipe,i,game.session.day()),m.TITLES[recipe]],14))
+		body.add_child(label("%s · предложение конкурента %d ₽ / %s"%[m.COMPETITORS[i],m.market_quote(recipe,i,game.session.day()),m.TITLES[recipe]],14))
 	if game.campaign.available(game):body.add_child(button("Тендер / конкуренты",func():show_tab("tender")))
 	body.add_child(button("Очередь заказов",func():show_tab("queue")))
 	body.add_child(button("Назад",func():show_tab("management")))
+func market_bid(id:int,percent:int)->void:
+	var m=game.facility.management
+	var ok:bool=m.bid(id,game.session.minutes,percent)
+	refresh();footer.text="Тендер выигран" if ok else m.notice if not m.notice.is_empty() else "Предложение недоступно"
 func queue_view()->void:
 	title_label.text="Диспетчерская / очередь"
 	var m=game.facility.management;var b=game.facility.business
 	if not m.active:body.add_child(button("Начать управление",func():show_tab("management")));return
 	body.add_child(label("Узкое место: "+m.bottleneck(b,game.facility.state.power),15))
+	var plan:Dictionary=m.plan(b)
+	body.add_child(label("Остаток выручки %d ₽ · предстоящие прямые затраты ≈ %d ₽"%[plan.receipts,plan.direct],15))
+	var deficits:Array[String]=[]
+	for id in plan.shortage:
+		if plan.shortage[id]>0:deficits.append("%s ×%d"%[id,plan.shortage[id]])
+	if not deficits.is_empty():body.add_child(label("Дефицит с учётом поставок: "+", ".join(deficits),15))
+	if not plan.missing.is_empty():body.add_child(label("Недоступные посты: "+", ".join(plan.missing.map(func(id):return b.NAMES[id])),15))
 	if not m.current.is_empty():
 		var j:Dictionary=m.current
 		body.add_child(label("№%d · %s · партия %d/%d · операция %d/2"%[j.id,m.TITLES[j.recipe],j.done+1,j.batches,b.phase],19))
@@ -847,7 +870,14 @@ func finance_view()->void:
 	row.add_child(button("Кредит 5 000 ₽",func():mg_action(func():return m.finance(b,5000,game.session.day()))))
 	row.add_child(button("Погасить 1 000 ₽",func():mg_action(func():return m.repay(b))))
 	row.add_child(button("Оплатить возвраты",func():mg_action(func():return m.refund(b))))
-	body.add_child(button("Автозаказ при остатке <2: "+("вкл." if m.auto_buy else "выкл."),func():m.auto_buy=not m.auto_buy;refresh()))
+	body.add_child(label("Денежный поток: %+d ₽ · ближайший ФОТ %d ₽ · свободно после обязательств %d ₽"%[b.revenue-b.expense,m.payroll_forecast(),b.budget-m.arrears-m.refund_due-m.payroll_forecast()],15))
+	body.add_child(label("Тендеры: %d выиграно · %d проиграно · %d не принято при обновлении"%[m.strategy.wins,m.strategy.losses,m.strategy.expired],15))
+	body.add_child(button("Автозакупка по очереди: "+("вкл." if m.auto_buy else "выкл."),func():m.auto_buy=not m.auto_buy;refresh()))
+	var policy:=HBoxContainer.new();body.add_child(policy)
+	for supplier in b.SUPPLIERS:
+		policy.add_child(button(("✓ " if m.strategy.supplier==supplier else "")+b.SUPPLIERS[supplier],func():mg_action(func():return m.set_supply_policy(supplier,m.strategy.reserve,m.strategy.reorder))))
+	body.add_child(button("Резерв кассы: %d ₽ (изменить)"%m.strategy.reserve,func():mg_action(func():return m.set_supply_policy(m.strategy.supplier,[1500,3000,500][[500,1500,3000].find(m.strategy.reserve)],m.strategy.reorder))))
+	body.add_child(button("Страховой запас: %d шт. (изменить)"%m.strategy.reorder,func():mg_action(func():return m.set_supply_policy(m.strategy.supplier,m.strategy.reserve,[4,6,2][[2,4,6].find(m.strategy.reorder)]))))
 	body.add_child(button("Выкупить помещение · 14 000 ₽" if not m.owned else "Помещение в собственности",func():mg_action(func():return m.buy_property(b,game.session.day()))))
 	body.add_child(button("Продвижение бренда · 600 ₽ · уровень %d/5"%m.brand,func():mg_action(func():return m.advertise(b))))
 	if m.insolvency:body.add_child(button("Антикризисная помощь",func():mg_action(func():return m.rescue(b,game.session.day()))))

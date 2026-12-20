@@ -246,7 +246,8 @@ func sync()->void:
 	table.visible=te;table.collision_layer=8 if te else 0;targets.table.collision_layer=2 if te else 0
 	if table_motion==0.:table.position=TABLE_A.lerp(TABLE_B,state.table_dock)
 	table_deck.position.y=.48+state.table_height*.55
-	table_shape.shape.size.y=.55+state.table_height*.55;table_shape.position.y=table_shape.shape.size.y*.5+.03
+	var height:float=.55+state.table_height*.55
+	if not is_equal_approx(table_shape.shape.size.y,height):table_shape.shape.size.y=height;table_shape.position.y=height*.5+.03
 	for pair in table_arms:
 		pair[0].position.y=.26+state.table_height*.275;pair[0].rotation.x=pair[1]*(.3+state.table_height*.55)
 	var opened:bool=state.hall and game.facility.business.rented
@@ -257,7 +258,9 @@ func sync()->void:
 		var w:Dictionary=state.fleet[id];var b:CharacterBody3D=bodies[id];b.visible=w.bought;b.collision_layer=8 if w.bought else 0;targets[id].collision_layer=2 if w.bought else 0
 		b.position=w.pos;b.rotation.y=w.yaw;shells[id].rotation.z=.85 if w.fault else clampf(w.tilt*.15,-.15,.15)
 		forks[id].position.y=.07+w.lift
-		cargo_shapes[id].disabled=state.carrier!=id;cargo_shapes[id].position.y=.40+w.lift
+		var disabled:bool=state.carrier!=id
+		if cargo_shapes[id].disabled!=disabled:cargo_shapes[id].disabled=disabled
+		cargo_shapes[id].position.y=.40+w.lift
 	cargo.visible=state.cargo!="idle";cargo_body.collision_layer=1 if state.cargo=="source" else 0
 	deck.position.y=State.DEST.y+state.platform
 	if state.cargo=="carried":

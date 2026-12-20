@@ -13,7 +13,10 @@ var budget:=30000
 var installed:Array=["edm","super"]
 var rented:=false
 var rent_day:=-1
+const SUPPLIERS={"standard":"Стандарт","economy":"Эконом","express":"Экспресс"}
 var stock:Dictionary={}
+var inventory_value:Dictionary={}
+var inventory_qty:Dictionary={}
 var deliveries:Array=[]
 var machines:Dictionary={}
 var contract:=""
@@ -36,6 +39,8 @@ func blank()->Dictionary:return {"checked":false,"loaded":false,"secured":false,
 func reset()->void:
 	budget=30000;installed=["edm","super"];rented=false;rent_day=-1;stock={"steel":8,"insert":6,"electrode":6,"blank":4,"water":4};deliveries=[];machines={}
 	for id in NAMES:machines[id]=blank()
+	inventory_value={};inventory_qty=stock.duplicate()
+	for id in SUPPLIES:inventory_value[id]=stock[id]*SUPPLIES[id]
 	contract="";phase=0;contract_cost=0;last_cost=0;last_profit=0;last_contract="";contracts_done=0;revenue=0;expense=0;energy=0;repairs=0;purchases=0;rent_cost=0;shipment_base=0;ledger=[]
 func append_ledger(kind:String,name:String,value:int)->void:
 	ledger.append({"kind":kind,"name":name,"amount":value})
@@ -58,14 +63,37 @@ func buy(id:String)->bool:
 	if not rented or not PRICE.has(id) or id in installed:return false
 	if not debit("purchase",NAMES[id],PRICE[id]):return false
 	purchases+=PRICE[id];installed.append(id);return true
-func change_stock(id:String,delta:int)->bool:
+func reconcile_stock(id:String)->void:
+	# Imports and older integrations can adjust stock directly; value the difference at nominal cost.
+	var old:int=inventory_qty.get(id,0)
+	if old!=stock[id]:
+		inventory_value[id]=maxi(0,inventory_value.get(id,0)+(stock[id]-old)*SUPPLIES[id])
+		if stock[id]==0:inventory_value[id]=0
+		inventory_qty[id]=stock[id]
+func unit_cost(id:String)->int:
+	reconcile_stock(id)
+	return roundi(float(inventory_value[id])/stock[id]) if stock[id]>0 else SUPPLIES[id]
+func change_stock(id:String,delta:int,receipt_cost:int=-1)->bool:
 	if not stock.has(id) or stock[id]+delta<0:return false
-	stock[id]+=delta;stock_changed.emit();return true
+	reconcile_stock(id)
+	if delta<0:inventory_value[id]-=roundi(float(inventory_value[id])*(-delta)/stock[id])
+	else:inventory_value[id]+=receipt_cost if receipt_cost>=0 else delta*SUPPLIES[id]
+	stock[id]+=delta;inventory_qty[id]=stock[id]
+	stock_changed.emit();return true
+func quote(id:String,qty:int,supplier:String)->Dictionary:
+	if not SUPPLIES.has(id) or qty<1 or qty>20 or not SUPPLIERS.has(supplier):return {}
+	var nominal:int=SUPPLIES[id]*qty
+	match supplier:
+		"economy":return {"cost":roundi(nominal*.85),"seconds":240.}
+		"express":return {"cost":nominal+150,"seconds":30.}
+	return {"cost":nominal,"seconds":120.}
+func order_from(id:String,qty:int,now:float,supplier:String)->bool:
+	var q:=quote(id,qty,supplier)
+	if q.is_empty() or deliveries.size()>=12 or not is_finite(now) or now<0:return false
+	if not debit("purchase",id+" / "+SUPPLIERS[supplier],q.cost):return false
+	purchases+=q.cost;deliveries.append({"id":id,"qty":qty,"due":now+q.seconds,"supplier":supplier,"cost":q.cost});return true
 func order(id:String,qty:int,now:float,fast:bool=false)->bool:
-	if not SUPPLIES.has(id) or qty<1 or qty>20 or deliveries.size()>=12:return false
-	var cost:int=SUPPLIES[id]*qty+(150 if fast else 0)
-	if not debit("purchase",id,cost):return false
-	purchases+=cost;deliveries.append({"id":id,"qty":qty,"due":now+(30. if fast else 120.)});return true
+	return order_from(id,qty,now,"express" if fast else "standard")
 func accept(id:String)->bool:
 	if not RECIPE.has(id) or not contract.is_empty():return false
 	for m in RECIPE[id]:
@@ -89,7 +117,7 @@ func action(id:String,verb:String,permit:bool,ppe:bool)->bool:
 			m.checked=true;return true
 		"load":
 			if not m.checked or m.loaded or m.ready or next_station()!=id or stock[MATERIALS[id]]<1:return false
-			change_stock(MATERIALS[id],-1);contract_cost+=SUPPLIES[MATERIALS[id]];m.loaded=true;return true
+			contract_cost+=unit_cost(MATERIALS[id]);change_stock(MATERIALS[id],-1);m.loaded=true;return true
 		"program":
 			if m.running or m.ready:return false
 			m.program=(m.program+1)%3;return true
@@ -112,7 +140,7 @@ func ship(price:int=-1)->bool:
 func tick(dt:float,now:float)->void:
 	for i in range(deliveries.size()-1,-1,-1):
 		var d:Dictionary=deliveries[i]
-		if now>=d.due:change_stock(d.id,d.qty);deliveries.remove_at(i)
+		if now>=d.due:change_stock(d.id,d.qty,d.get("cost",d.qty*SUPPLIES[d.id]));deliveries.remove_at(i)
 	for id in NAMES:
 		var m:Dictionary=machines[id]
 		if m.running:
@@ -126,7 +154,9 @@ func sync_shipments(count:int)->void:
 		debit("cost","Материалы основной партии",500)
 		debit("energy","Энергия основной партии",150);energy+=150
 		last_contract="Основная партия";last_cost=650;last_profit=1350
-func snapshot()->Dictionary:return {"contract_cost":contract_cost,"last_cost":last_cost,"last_profit":last_profit,"last_contract":last_contract,"budget":budget,"installed":installed.duplicate(),"rented":rented,"rent_day":rent_day,"stock":stock.duplicate(),"deliveries":deliveries.duplicate(true),"machines":machines.duplicate(true),"contract":contract,"phase":phase,"contracts_done":contracts_done,"revenue":revenue,"expense":expense,"energy":energy,"repairs":repairs,"purchases":purchases,"rent_cost":rent_cost,"shipment_base":shipment_base,"ledger":ledger.duplicate(true)}
+func snapshot()->Dictionary:
+	for id in SUPPLIES:reconcile_stock(id)
+	return {"inventory_value":inventory_value.duplicate(),"contract_cost":contract_cost,"last_cost":last_cost,"last_profit":last_profit,"last_contract":last_contract,"budget":budget,"installed":installed.duplicate(),"rented":rented,"rent_day":rent_day,"stock":stock.duplicate(),"deliveries":deliveries.duplicate(true),"machines":machines.duplicate(true),"contract":contract,"phase":phase,"contracts_done":contracts_done,"revenue":revenue,"expense":expense,"energy":energy,"repairs":repairs,"purchases":purchases,"rent_cost":rent_cost,"shipment_base":shipment_base,"ledger":ledger.duplicate(true)}
 static func valid(d:Variant)->bool:
 	if not d is Dictionary or not d.has_all(["contract_cost","last_cost","last_profit","last_contract","budget","installed","rented","rent_day","stock","deliveries","machines","contract","phase","contracts_done","revenue","expense","energy","repairs","purchases","rent_cost","shipment_base","ledger"]):return false
 	if not d.last_contract is String or not d.last_profit is int:return false
@@ -143,6 +173,13 @@ static func valid(d:Variant)->bool:
 		if not d.stock[id] is int or d.stock[id]<0:return false
 	for a in d.deliveries:
 		if not a is Dictionary or not a.has_all(["id","qty","due"]) or not SUPPLIES.has(a.id) or not a.qty is int or a.qty<1 or a.qty>20 or not a.due is float or not is_finite(a.due) or a.due<0:return false
+	if d.has("inventory_value"):
+		if not d.inventory_value is Dictionary or d.inventory_value.size()!=SUPPLIES.size() or not d.inventory_value.has_all(SUPPLIES.keys()):return false
+		for id in SUPPLIES:
+			if not d.inventory_value[id] is int or d.inventory_value[id]<0 or (d.stock[id]==0 and d.inventory_value[id]!=0):return false
+	for a in d.deliveries:
+		if a.has("supplier")!=a.has("cost"):return false
+		if a.has("supplier") and (not SUPPLIERS.has(a.supplier) or not a.cost is int or a.cost<=0):return false
 	if not d.contract is String or (d.contract!="" and not RECIPE.has(d.contract)) or d.phase>2 or (d.contract=="" and d.phase!=0):return false
 	if not d.machines is Dictionary or d.machines.size()!=NAMES.size() or not d.machines.has_all(NAMES.keys()) or not d.ledger is Array or d.ledger.size()>50:return false
 	for a in d.ledger:
@@ -156,4 +193,9 @@ static func valid(d:Variant)->bool:
 		if (m.running or m.ready) and (not m.loaded or not m.secured or not m.checked) or m.running and (m.ready or m.left<=0) or not m.running and m.left!=0.:return false
 	return true
 func restore(d:Dictionary)->void:
-	for k in snapshot():set(k,d[k].duplicate(true) if d[k] is Array or d[k] is Dictionary else d[k])
+	for k in snapshot():
+		if d.has(k):set(k,d[k].duplicate(true) if d[k] is Array or d[k] is Dictionary else d[k])
+	inventory_qty=stock.duplicate()
+	if not d.has("inventory_value"):
+		inventory_value={}
+		for id in SUPPLIES:inventory_value[id]=stock[id]*SUPPLIES[id]

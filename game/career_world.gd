@@ -143,7 +143,7 @@ func start(n:String,a:int)->bool:
 func reset()->void:
 	state.reset();clock=0.;talking=0.;locker_open=false;conversation={};conversation_count=0;ambient_wait=8.
 	for w in workers:
-		w.body.position=w.home;w.leg=0;w.wait=2.;w.period="";w.path=[];w.stuck=0.;w.talk=0.;w.intent="";w.goal=w.home;w.retry=0.;w.blocked=false;w.avoid_dynamic=false;w.station="";w.activity="idle";w.peer=-1;w.line_seq=0;w.rig.reset_motion()
+		w.body.position=w.home;w.leg=0;w.wait=2.;w.period="";w.path=[];w.stuck=0.;w.talk=0.;w.intent="";w.goal=w.home;w.retry=0.;w.blocked=false;w.avoid_dynamic=false;w.station="";w.activity="idle";w.peer=-1;w.line_seq=0;w["anim_dt"]=0.;w["anim_mode"]="";w.rig.reset_motion()
 	sync()
 func ray()->String:
 	var p:Vector3=game.camera.global_position
@@ -420,7 +420,13 @@ func tick(dt:float)->void:
 			var diff:=other-body.position
 			if speed<.05 and diff.length()<4.:body.rotation.y=lerp_angle(body.rotation.y,atan2(diff.x,diff.z),1.-exp(-dt*7.))
 		w.activity=mode
-		w.rig.animate(dt,speed,mode,target,normal)
+		# Preserve navigation and interactions at full physics rate; only distant pose updates are reduced.
+		var dist:=body.position.distance_squared_to(game.player.position)
+		var interval:=0. if dist<144. or mode in ["panel","talk"] else (1./30. if dist<625. else 1./15.)
+		w["anim_dt"]=w.get("anim_dt",0.)+dt
+		if w.anim_dt>=interval-.00001 or w.get("anim_mode","")!=mode:
+			w.rig.animate(w.anim_dt,speed,mode,target,normal)
+			w.anim_dt=0.;w["anim_mode"]=mode
 
 	sync()
 	var id:=ray()
@@ -453,5 +459,5 @@ func restore(d:Dictionary)->void:
 	state.restore(d);locker_open=state.mission>=3
 	cancel_conversation()
 	for w in workers:
-		w.body.position=w.home;w.period="";w.path=[];w.stuck=0.;w.intent="";w.retry=0.;w.blocked=false;w.avoid_dynamic=false;w.station="";w.talk=0.;w.peer=-1;w.activity="idle";w.line_seq=0;w.rig.reset_motion()
+		w.body.position=w.home;w.period="";w.path=[];w.stuck=0.;w.intent="";w.retry=0.;w.blocked=false;w.avoid_dynamic=false;w.station="";w.talk=0.;w.peer=-1;w.activity="idle";w.line_seq=0;w["anim_dt"]=0.;w["anim_mode"]="";w.rig.reset_motion()
 	sync()
